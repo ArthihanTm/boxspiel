@@ -82,7 +82,9 @@ export function makeBoard(index) {
       case 'punch':
         if (e.name==='special' && e.who!==0) say('Achtung!',.43,'bad');
         break;
-      case 'miss': if (!mine&&e.counterReady) say('Jetzt kontern!',.63,'good'); break;
+      case 'miss':
+        if (mine&&e.short) say('Zu weit weg!',.5);
+        if (!mine&&e.counterReady) say('Jetzt kontern!',.63,'good'); break;
       case 'pop':
         say(e.who===0 ? PARTS[e.part]+' weg!' : ['Autsch!','Plopp!','Abflug!'][e.index%3],.77,e.who===0?'bad':'good');
         break;
@@ -107,7 +109,7 @@ export function makeBoard(index) {
     say('',0);
     deltaTime=awardTime=0; text(delta,''); award.hidden=true; flash?.cancel();
     text(tap,touch?'Tippen, wenn der Strich im grünen Feld ist!':`Aufstehen! ${duo&&index===1?'Enter':'Leertaste'} im grünen Feld drücken.`);
-    text(hotkey,touch?'Tippen':duo?index===1?'L':'T':'R');
+    text(hotkey,touch?'Tippen':duo?index===1?'L':'V':'R');
   }
   function draw(m,dt) {
     const [f,b]=m.fighters, c=m.chaos, other=duo?'Spieler '+(2-index):opponent;
@@ -159,27 +161,29 @@ export function makeBoard(index) {
     blind.classList.toggle('right',injury?.side===1);
     blind.classList.toggle('bloody',blood());
     splat.style.opacity=String(Math.min(1,f.splat*2).toFixed(2));
-    const tips=mode==='online'&&m.specials?'Leertaste blockt · R für Randale':'J / K schlagen · A / D ausweichen · Leertaste blockt';
+    const tips=mode==='online'&&m.specials?'Leertaste blockt · R für Randale':'WASD laufen · Q / E ausweichen · Maus zielt und schlägt · Leertaste blockt';
     text(hint,!m.practice&&!touch&&!duo&&fight&&m.round===1&&m.clock>81?tips:'');
   }
   return {reset,onEvent,draw,say};
 }
 
 const lessons = [
+  ['Laufen', 'Lauf mit WASD um den Sandsack', 'Schiebe den Steuerknüppel', null],
   ['Jab', 'Linksklick oder J', 'Tippe auf Jab', e=>e.type==='hit'&&e.name==='jab'],
   ['Cross', 'Rechtsklick oder K', 'Tippe auf Cross', e=>e.type==='hit'&&e.name==='cross'],
-  ['Haken', 'Drücke Q', 'Tippe auf Haken', e=>e.type==='hit'&&e.name==='hook'],
-  ['Uppercut', 'Drücke E', 'Tippe auf Uppercut', e=>e.type==='hit'&&e.name==='uppercut'],
-  ['Körpertreffer', 'Halte F und drücke J', 'Schalte Kopf auf Körper und triff', e=>e.type==='hit'&&e.body],
-  ['Ausweichen', 'Drücke A, S oder D', 'Tippe auf einen Pfeil', e=>e.type==='dodgeStart'],
+  ['Haken', 'Umschalt + Linksklick oder U', 'Tippe auf Haken', e=>e.type==='hit'&&e.name==='hook'],
+  ['Uppercut', 'Umschalt + Rechtsklick oder I', 'Tippe auf Uppercut', e=>e.type==='hit'&&e.name==='uppercut'],
+  ['Körpertreffer', 'Ziele mit der Maus tief und schlage', 'Schalte Kopf auf Körper und triff', e=>e.type==='hit'&&e.body],
+  ['Ausweichen', 'Drücke Q oder E', 'Tippe auf einen Pfeil', e=>e.type==='dodgeStart'],
   ['Randale', 'Bei voller Leiste R drücken', 'Bei voller Leiste auf Randale tippen', e=>e.type==='hit'&&e.name==='special'],
 ];
 export function training() {
-  let stage=0;
+  let stage=0, walked=0;
   const [title,detail,stats]=$('lesson').children;
   return {
-    onEvent(e){ if (lessons[stage]?.[3](e)) stage++; },
-    draw(f,touch) {
+    onEvent(e){ if (lessons[stage]?.[3]?.(e)) stage++; },
+    draw(f,touch,dt) {
+      if (stage===0 && (walked+=Math.hypot(f.vx,f.vz)*dt)>1.2) stage++;
       const l=lessons[stage];
       text(title,l ? (stage+1)+'/'+lessons.length+' · '+l[0] : 'Freies Training');
       text(detail,l ? l[touch?2:1] : touch?'Zum Beenden auf Pause tippen':'Mit Esc zurück ins Menü');

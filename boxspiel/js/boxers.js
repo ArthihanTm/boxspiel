@@ -207,7 +207,7 @@ export function makeOwnArms(parent,id) {
   return {root, arms:sides.map(k => ({k, f:limb(root,.094,.078,spec.fur), g:glove(root,spec,-k)}))};
 }
 
-function shorts(p, spec) {
+export function shorts(p, spec) {
   const belt = group(p);
   for (const k of sides) {
     const leg = add(belt,band(.174,.308,.044),spec.suit,[k*.136,.666,0],[1,1,1.08]);
@@ -237,7 +237,7 @@ export function shoe(parent, spec, k) {
   return bake(g);
 }
 
-export function makeBoxer(parent,id) {
+export function makeBoxer(parent,id,hand = glove) {
   const spec = BOXERS[id], {fur} = spec;
   const root = group(parent);
   const body = group(root);
@@ -253,7 +253,7 @@ export function makeBoxer(parent,id) {
   shorts(body,spec);
   const head = makeHead(body,id,spec);
   const arms = sides.map(k => ({
-    k, up:limb(body,.113,.092,fur), fo:limb(body,.094,.082,fur), g:glove(body,spec,k),
+    k, up:limb(body,.113,.092,fur), fo:limb(body,.094,.082,fur), g:hand(body,spec,k),
   }));
   const legs = sides.map(k => {
     const boot = shoe(root,spec,k);

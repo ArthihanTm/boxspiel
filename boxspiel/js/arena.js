@@ -146,9 +146,15 @@ function mat(g,w) {
   g.strokeRect(-radius+34,-radius+34,w-68,w-68);
 }
 
-function ropeScene(scene) {
+function platform(scene) {
+  add(scene,rbox(6.8,.64,6.8,.11),C.plum,[0,-.33,0]);
+  const floor = new T.MeshBasicMaterial({ map:canvasTex(1536,1536,mat) });
+  plane(scene,6.68,6.68,floor,[0,0,0],[-Math.PI/2,0,0]);
+}
+
+// Eine Seilseite mit Eckpfosten. Vier davon ergeben den Ring.
+function ropeSide(scene,color) {
   const ring = group(scene);
-  add(ring,rbox(6.8,.64,6.8,.11),C.plum,[0,-.33,0]);
   const ropes = [];
   for (const [j,c] of [C.teal,C.cream,C.red].entries()) {
     const y = .46+.37*j;
@@ -157,25 +163,22 @@ function ropeScene(scene) {
     const r = add(scene,new T.TubeGeometry(path,32,.042,12),c,[0,y,-3.03],undefined,1.85);
     ropes.push({r,y});
     for (const k of sides) {
-      add(ring,tube(.042,6.13),c,[k*3.08,y,0],undefined,1.8).rotation.x = Math.PI/2;
       add(ring,band(.054,.131),C.ink,[k*1.69,y-.022,-3.03],undefined,1.1).rotation.z = Math.PI/2;
     }
   }
-  for (const k of sides) {
-    add(ring,band(.025,.81),C.ink,[k*1.69,.81,-3.03],undefined,1.1);
-    const post = group(ring,[k*3.09,.83,-3.05]);
+  for (const k of sides) add(ring,band(.025,.81),C.ink,[k*1.69,.81,-3.03],undefined,1.1);
+  {
+    const k = 1, post = group(ring,[k*3.09,.83,-3.05]);
     post.rotation.y = -k*.57;
     add(post,band(.119,1.69,.04),C.ink);
     add(post,band(.123,.155,.028),C.steel,[0,.783,0]);
     oval(post,C.yellow,[0,.923,0],[.112,.106,.112],2,16);
     for (const y of [-.38,0,.38]) {
-      add(post,rbox(.43,.344,.312,.093), k===1 ? C.red:C.teal,[0,y,.094]);
+      add(post,rbox(.43,.344,.312,.093), color,[0,y,.094]);
       add(post,starShape(5,.124),C.cream,[0,y,.253],undefined,0);
     }
   }
   bake(ring);
-  const floor = new T.MeshBasicMaterial({ map:canvasTex(1536,1536,mat) });
-  plane(scene,6.68,6.68,floor,[0,0,0],[-Math.PI/2,0,0]);
   return ropes;
 }
 
@@ -231,33 +234,22 @@ export function makeTomato(parent) {
   return bake(g);
 }
 
-export function makeArena(scene) {
-  scene.background = new T.Color(0x271d5a);
-  const stand = canvasTex(3584,1408,grandstand);
-  plane(scene,28,11,new T.MeshBasicMaterial({map:stand}),[0,1.62,-8.9]);
-  const ropes = ropeScene(scene);
+function makeSide(scene,n,standMat,flash,beamTex) {
+  plane(scene,28,11,standMat,[0,1.62,-8.9]);
+  const ropes = ropeSide(scene,n%2 ? C.teal:C.red);
   const rail = group(scene);
-  add(rail,rbox(16,1.16,.19,.075),C.plum,[0,.218,-3.83]);
-  add(rail,rbox(16,.135,.21,.06),0xb690ff,[0,.798,-3.83]);
-  for (let i=-15;i<=15;i++) add(rail,starShape(5,.127),0xc096fe,[i*.49,.554,-3.728],undefined,0);
+  add(rail,rbox(7.8,1.16,.19,.075),C.plum,[0,.218,-3.83]);
+  add(rail,rbox(7.8,.135,.21,.06),0xb690ff,[0,.798,-3.83]);
+  for (let i=-7;i<=7;i++) add(rail,starShape(5,.127),0xc096fe,[i*.49,.554,-3.728],undefined,0);
   bake(rail);
   const fans = [];
-  for (let i=0;i<18;i++) {
-    const fan = makeFan(scene,i,(i-8.5)*.68,1.12+(i*7%5)*.088,-4.46-(i%3)*.17);
-    if (i===4 || i===13 || i===1 || i===16) {
-      const [word,color] = ({1:['JA!','#59d9d0'],4:['BÄM!','#ffbd54'],13:['K.O.!','#ff89a1'],16:['LOS!','#f3c1ff']})[i];
-      placard(fan.hands[i<9?0:1],word,color);
-    }
+  const signs = n%2 ? {4:['JA!','#59d9d0'],13:['LOS!','#f3c1ff']} : {4:['BÄM!','#ffbd54'],13:['K.O.!','#ff89a1']};
+  for (let i=3;i<15;i++) {
+    const fan = makeFan(scene,i+n*5,(i-8.5)*.68,1.12+(i*7%5)*.088,-4.46-(i%3)*.17);
+    if (signs[i]) placard(fan.hands[i<9?0:1],...signs[i]);
     fans.push(fan);
   }
-  const flash = canvasTex(128,128,g => { glow(g,64,64,64,'#f4eaffed'); star(g,'#fff7ed',64,64,52,4,.16); });
-  const bulbs = Array.from({length:12},(_,i) => plane(scene,.5,.5,new T.MeshBasicMaterial({map:flash,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),[(i-5.5)*1.24,1.73+(i*11%7)*.14,-6.4]));
-  const beamTex = canvasTex(192,512,(g,w,h) => {
-    const grad = g.createLinearGradient(0,0,0,h);
-    grad.addColorStop(0,'#fff6e375'); grad.addColorStop(.44,'#f6dbff28'); grad.addColorStop(1,'#c6b2ff00');
-    g.fillStyle = grad; g.beginPath();
-    g.moveTo(.39*w,0);g.lineTo(.61*w,0);g.lineTo(w,h);g.lineTo(0,h);g.fill();
-  });
+  const bulbs = Array.from({length:12},(_,i) => plane(scene,.5,.5,new T.MeshBasicMaterial({map:flash,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),[(i-5.5)*1.05,1.73+(i*11%7)*.14,-6.4]));
   const beams = [];
   for (const k of sides) for (let j=0;j<3;j++) {
     const pivot = group(scene,[k*(2.44+j*.69),4.42+j*.1,-6.18]);
@@ -265,13 +257,36 @@ export function makeArena(scene) {
     plane(pivot,1.68,4.75,mat,[0,-2.375,0]);
     beams.push({pivot,k,j});
   }
+  return {ropes,fans,bulbs,beams};
+}
+
+export function makeArena(scene) {
+  scene.background = new T.Color(0x271d5a);
+  // Die Boxer bestimmen das Koordinatensystem der Szene (siehe view.js).
+  // Wenn sie sich bewegen, verschiebt und dreht sich deshalb die Halle.
+  const root = group(scene);
+  platform(root);
+  const standMat = new T.MeshBasicMaterial({map:canvasTex(3584,1408,grandstand)});
+  const flash = canvasTex(128,128,g => { glow(g,64,64,64,'#f4eaffed'); star(g,'#fff7ed',64,64,52,4,.16); });
+  const beamTex = canvasTex(192,512,(g,w,h) => {
+    const grad = g.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,'#fff6e375'); grad.addColorStop(.44,'#f6dbff28'); grad.addColorStop(1,'#c6b2ff00');
+    g.fillStyle = grad; g.beginPath();
+    g.moveTo(.39*w,0);g.lineTo(.61*w,0);g.lineTo(w,h);g.lineTo(0,h);g.fill();
+  });
+  const tribunes = [0,1,2,3].map(n => {
+    const node = group(root);
+    node.rotation.y = n*Math.PI/2;
+    return {node, ...makeSide(node,n,standMat,flash,beamTex)};
+  });
   const tomatoes = [makeTomato(scene), makeTomato(scene)];
   const start = V(), end = V();
-  function animate(time, cheer, bounce, m, cam, calm) {
-    const c = m.chaos, active = c?.kind === 'tomato', wave = active ? Math.min(c.wave,throws.length-1) : 0;
-    const flight = active ? (c.t - throws[wave])/FLIGHT : -10;
-    const side = wave%2 ? 1 : -1;
-    fans.forEach(({root,hands,y,i}) => {
+  const eye = V();
+  let thrower = null;
+  // Wie weit eine Tribüne hinter dem Gegner liegt. Der steht im Ursprung, die Kamera auf +z.
+  const facing = t => Math.cos(root.rotation.y+t.node.rotation.y);
+  function liven({fans,ropes,beams,bulbs},n,time,cheer,bounce,calm) {
+    for (const {root,hands,y,i} of fans) {
       const f = time*(2.15+i%3*.4)+i*1.721;
       root.position.y = y+(calm?.026:.05+cheer*.13)*Math.sin(f);
       root.rotation.z = .064*Math.sin(f*1.33);
@@ -279,11 +294,27 @@ export function makeArena(scene) {
         h.position.y = .04+.157*Math.sin(j*3+f*1.62)+cheer*.077;
         h.rotation.z = .17*Math.sin(f*1.32+j*2);
       }
-    });
+    }
+    for (const {r,y} of ropes) r.position.y = y + .041*bounce*Math.sin(time*36+y*12);
+    for (const {pivot,k,j} of beams) pivot.rotation.z = k*(-.45+(j-1)*.425+.126*Math.sin(time*.61+j));
+    for (const [i,lamp] of bulbs.entries()) {
+      const t = (time*.72+i*.791+n*1.7)%3.3;
+      lamp.visible = !calm && t<.15;
+      lamp.material.opacity = (.58+cheer*.25)*clamp(1-t/.15);
+    }
+  }
+  function animate(time, cheer, bounce, m, cam, calm) {
+    const c = m.chaos, active = c?.kind === 'tomato', wave = active ? Math.min(c.wave,throws.length-1) : 0;
+    const flight = active ? (c.t - throws[wave])/FLIGHT : -10;
+    const side = wave%2 ? 1 : -1;
+    // Seiten hinter der Kamera sind nie zu sehen und würden im Hochformat stören.
+    for (const t of tribunes) t.node.visible = t.node.worldToLocal(eye.copy(cam.position)).z > -2.9;
+    if (!thrower || flight < -.62 || flight >= 1) thrower = tribunes.reduce((a,b) => facing(a)>facing(b)?a:b);
+    tribunes.forEach((t,n) => { if (t.node.visible) liven(t,n,time,cheer,bounce,calm); });
     for (const [i,fruit] of tomatoes.entries()) {
       fruit.visible = flight>-.62 && flight<1;
       if (!fruit.visible) continue;
-      const k = i===0 ? side:-side, hand = fans[k>0?12:5].hands[k>0?0:1];
+      const k = i===0 ? side:-side, hand = thrower.fans[k>0?9:2].hands[k>0?0:1];
       const u = clamp(flight);
       hand.position.y = .16+.25*clamp(1-Math.abs(flight)*3);
       hand.getWorldPosition(start);
@@ -296,13 +327,6 @@ export function makeArena(scene) {
       fruit.position.x += k*.54*Math.sin(Math.PI*u);
       fruit.rotation.set(2*u,6*u,k*u*8);
     }
-    for (const {r,y} of ropes) r.position.y = y + .041*bounce*Math.sin(time*36+y*12);
-    for (const {pivot,k,j} of beams) pivot.rotation.z = k*(-.45+(j-1)*.425+.126*Math.sin(time*.61+j));
-    for (const [i,lamp] of bulbs.entries()) {
-      const t = (time*.72+i*.791)%3.3;
-      lamp.visible = !calm && t<.15;
-      lamp.material.opacity = (.58+cheer*.25)*clamp(1-t/.15);
-    }
   }
-  return {animate};
+  return {animate,root};
 }

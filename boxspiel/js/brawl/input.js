@@ -1,0 +1,92 @@
+// Tastatur, Maus und Touch für die Arena. Liefert dieselben Eingaben wie ein Bot.
+import { $ } from '../menu.js';
+import { clamp } from '../art.js';
+
+const KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyJ: 'attack' };
+const TAPS = { Space: 'jump', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyF: 'ult', KeyR: 'ult', KeyC: 'ability', KeyG: 'taunt' };
+const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128 };
+const SHOULDER = .72, FAR = 14;
+
+export function controls({ playing, pause, pick, lockOn }) {
+  const canvas = $('c'), held = new Set(), taps = new Map();
+  let yaw = 0, pitch = -.08, touch = false, speed = 1, stick = [0, 0], target = null, captured = false;
+
+  const capture = () => { if (!touch && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
+  const reset = () => { held.clear(); taps.clear(); stick = [0, 0]; $('stick').firstElementChild.style.transform = ''; for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed'); };
+  const tap = a => taps.set(a, .14); // kurz merken, damit Eingaben während eines Schlags nicht verloren gehen
+  const turn = (dx, dy, k) => { if (target !== null && !touch) return; yaw -= dx * k * speed; pitch = clamp(pitch - dy * k * speed, -1, .75); };
+
+  addEventListener('keydown', e => {
+    if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); pause(); return; }
+    if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) lockOn(); return; }
+    if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); return; }
+    if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) tap(TAPS[e.code]); return; }
+    if (/^Digit\d$/.test(e.code) && !e.repeat) pick((Number(e.code[5]) + 9) % 10);
+  });
+  addEventListener('keyup', e => { if (KEYS[e.code]) held.delete(KEYS[e.code]); });
+  addEventListener('blur', reset);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('mousedown', e => {
+    if (!playing() || touch) return;
+    if (document.pointerLockElement !== canvas) capture();
+    if (e.button === 0) held.add('attack');
+    if (e.button === 2) tap('ability');
+    if (e.button === 1) { e.preventDefault(); lockOn(); }
+  });
+  addEventListener('mouseup', e => { if (e.button === 0) held.delete('attack'); });
+  addEventListener('mousemove', e => { if (playing() && !touch && Math.abs(e.movementX) < 400) turn(e.movementX, e.movementY, .0023); });
+  document.addEventListener('pointerlockchange', () => {
+    const now = document.pointerLockElement === canvas;
+    if (captured && !now && playing()) pause();
+    captured = now; document.body.classList.toggle('captured', now);
+  });
+
+  // Touch: links laufen, rechts umsehen
+  const zone = $('look'), s = $('stick'); let lookId = null, stickId = null, lx = 0, ly = 0;
+  zone.addEventListener('pointerdown', e => { if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; zone.setPointerCapture(lookId); } });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === lookId) { turn(e.clientX - lx, e.clientY - ly, .0062); lx = e.clientX; ly = e.clientY; } });
+  const drag = e => { const b = s.getBoundingClientRect(), x = (e.clientX - b.x) / b.width * 2 - 1, y = (e.clientY - b.y) / b.height * 2 - 1, n = Math.max(1, Math.hypot(x, y)); stick = [x / n, -y / n]; s.firstElementChild.style.transform = `translate(${x / n * 34}px,${y / n * 34}px)`; };
+  s.addEventListener('pointerdown', e => { stickId = e.pointerId; s.setPointerCapture(stickId); drag(e); });
+  s.addEventListener('pointermove', e => { if (e.pointerId === stickId) drag(e); });
+  for (const t of ['pointerup', 'pointercancel']) {
+    zone.addEventListener(t, e => { if (e.pointerId === lookId) lookId = null; });
+    s.addEventListener(t, e => { if (e.pointerId === stickId) { stickId = null; stick = [0, 0]; s.firstElementChild.style.transform = ''; } });
+  }
+  for (const b of document.querySelectorAll('#touch [data-do]')) {
+    const a = b.dataset.do;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('pressed'); if (a === 'attack') held.add(a); else if (a === 'lock') lockOn(); else tap(a); });
+    for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { b.classList.remove('pressed'); held.delete(a); });
+  }
+
+  return {
+    capture, reset,
+    release() { captured = false; if (document.pointerLockElement) document.exitPointerLock(); },
+    set touch(v) { touch = v; reset(); }, get touch() { return touch; }, set speed(v) { speed = v; },
+    face(y) { yaw = y; pitch = -.08; target = null; },
+    set target(t) { target = t; }, get target() { return target; },
+    // Blick nachführen, wenn ein Gegner anvisiert ist
+    track(f, foe, dt) {
+      if (!foe) return;
+      const dx = foe.x - f.x, dz = foe.z - f.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz) + Math.atan2(SHOULDER, Math.max(2.5, d)) * .8, k = 1 - Math.exp(-11 * dt);
+      yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * k;
+      pitch += (clamp(Math.atan2(foe.y - f.y - .75, Math.max(2, d)), -.5, .4) - pitch) * k;
+    },
+    aim(f, foe) {
+      const s = Math.sin(yaw), c = Math.cos(yaw);
+      if (foe) return { yaw, pitch, face: Math.atan2(foe.x - f.x, foe.z - f.z), tilt: Math.atan2(foe.y - f.y, Math.hypot(foe.x - f.x, foe.z - f.z)) };
+      // Die Figur zielt auf den Punkt unter dem Fadenkreuz, nicht parallel zur Kamera
+      const far = FAR * Math.cos(pitch), x = -c * SHOULDER + s * far, z = s * SHOULDER + c * far;
+      return { yaw, pitch, face: Math.atan2(x, z), tilt: Math.atan2(.75 + Math.sin(pitch) * FAR, Math.hypot(x, z)) };
+    },
+    read(aim, dt) {
+      const axis = (a, b) => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
+      const m = [clamp(axis('right', 'left') + stick[0], -1, 1), clamp(axis('up', 'down') + stick[1], -1, 1)];
+      let b = 0; for (const a of held) b |= BIT[a] ?? 0; for (const a of taps.keys()) b |= BIT[a];
+      if (touch && stick[1] > .82) b |= BIT.sprint;
+      for (const [a, t] of taps) if (t - dt <= 0) taps.delete(a); else taps.set(a, t - dt);
+      return { m, y: aim.face, p: aim.tilt, b };
+    },
+    used(a) { taps.delete(a); },
+  };
+}

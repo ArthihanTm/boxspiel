@@ -4,21 +4,26 @@ import { collection, COINS, gain, missing, popPart, recover, spend } from './ars
 
 export const RULES = { rounds: 3, roundTime: 90, introTime: 2.6, breakTime: 12, tkoDowns: 3 };
 
-// Ein Schlag trifft genau am Ende von `windup` (Sekunden bei Tempo 1).
+// Ein Schlag trifft genau am Ende von `windup` (Sekunden bei Tempo 1),
+// sofern der Gegner dann höchstens `range` entfernt ist.
 export const PUNCHES = {
-  jab:      { label: 'Jab',      hand: 'L', windup: 0.17, recover: 0.2,  dmg: 2.5,  cost: 6,  heavy: false },
-  cross:    { label: 'Cross',    hand: 'R', windup: 0.27, recover: 0.32, dmg: 4.5,  cost: 11, heavy: true },
-  hook:     { label: 'Haken',    hand: 'L', windup: 0.35, recover: 0.4,  dmg: 6.5, cost: 16, heavy: true },
-  uppercut: { label: 'Uppercut', hand: 'R', windup: 0.43, recover: 0.5,  dmg: 9, cost: 22, heavy: true },
-  special:  { label: 'Randale',  hand: 'R', windup: 0.52, recover: 0.55, dmg: 12, cost: 0, heavy: true },
+  jab:      { label: 'Jab',      range: 2.3,  hand: 'L', windup: 0.17, recover: 0.2,  dmg: 2.5,  cost: 6,  heavy: false },
+  cross:    { label: 'Cross',    range: 2.25, hand: 'R', windup: 0.27, recover: 0.32, dmg: 4.5,  cost: 11, heavy: true },
+  hook:     { label: 'Haken',    range: 2.05, hand: 'L', windup: 0.35, recover: 0.4,  dmg: 6.5, cost: 16, heavy: true },
+  uppercut: { label: 'Uppercut', range: 2,    hand: 'R', windup: 0.43, recover: 0.5,  dmg: 9, cost: 22, heavy: true },
+  special:  { label: 'Randale',  range: 2.35, hand: 'R', windup: 0.52, recover: 0.55, dmg: 12, cost: 0, heavy: true },
 };
 export const DODGE = { time: 0.5, from: 0.04, to: 0.4, cost: 8 };
+
+// Der Ring liegt um den Ursprung. Beide Boxer schauen sich immer an.
+export const RING = { half: 2.3, start: 1.87, min: 1.45 };
+export const MOVE = { forward: 1.5, back: 1.15, side: 1.4, accel: 14 };
 
 const COUNTER_TIME = 0.9, COUNTER_POWER = 1.8, BUFFER = 0.35, EXHAUSTED = 8;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, k) => a + (b - a) * k;
 
-export const NO_INPUT = Object.freeze({ punch: null, body: false, block: false, dodge: null, tap: false });
+export const NO_INPUT = Object.freeze({ punch: null, body: false, block: false, dodge: null, tap: false, move: null });
 
 export function makeRng(seed) {
   let a = seed >>> 0;
@@ -32,6 +37,7 @@ export function makeRng(seed) {
 
 const makeFighter = (name, tempo, skin, profile) => ({
   name, tempo, skin, hp: 100, st: 100, stMax: 100,
+  x: 0, z: 0, vx: 0, vz: 0, side: 0, ahead: 0, // Ort, Tempo im Ring, Tempo aus eigener Sicht
   act: null, block: false, buffer: null,
   counter: 0, rest: 0, armor: 0,
   downs: 0, downsRound: 0, dealt: 0, thrown: 0, landed: 0,
@@ -41,7 +47,7 @@ const makeFighter = (name, tempo, skin, profile) => ({
 
 export function createMatch({ names = ['Du', 'Gegner'], tempo = [1, 1], seed = 1,
   skins = [0, 1], chaos = false, practice = false, profiles = [] } = {}) {
-  return {
+  const m = {
     fighters: names.map((n, i) => makeFighter(n, tempo[i], skins[i], profiles[i])),
     specials: chaos || practice, effectsRng: makeRng(seed ^ 0x5ca1), debris: [],
     // Unabhängige Zufallsfolge, damit Events das Aufstehen nicht beeinflussen.
@@ -49,6 +55,49 @@ export function createMatch({ names = ['Du', 'Gegner'], tempo = [1, 1], seed = 1
     phase: 'intro', timer: RULES.introTime, round: 1, clock: RULES.roundTime,
     tick: 0, down: null, cards: [], result: null, rng: makeRng(seed),
   };
+  toCorners(m);
+  return m;
+}
+
+export const gap = m => Math.hypot(m.fighters[0].x - m.fighters[1].x, m.fighters[0].z - m.fighters[1].z);
+
+function toCorners(m) {
+  const z = m.practice ? [RING.start, 0] : [RING.start / 2, -RING.start / 2];
+  m.fighters.forEach((f, i) => Object.assign(f, { x: 0, z: z[i], vx: 0, vz: 0, side: 0, ahead: 0 }));
+}
+
+// Im Ring bleiben und Mindestabstand halten. Der Sandsack weicht nicht.
+function separate(m, half = RING.half) {
+  const [a, b] = m.fighters, share = m.practice ? 1 : 0.5;
+  const inside = f => { f.x = clamp(f.x, -half, half); f.z = clamp(f.z, -half, half); };
+  inside(a); inside(b);
+  for (let k = 0; k < 6; k++) {
+    const d = gap(m), lack = RING.min - d;
+    if (lack <= 1e-6) break;
+    const x = d ? (a.x - b.x) / d : 0, z = d ? (a.z - b.z) / d : 1;
+    a.x += x * lack * share; a.z += z * lack * share;
+    b.x -= x * lack * (1 - share); b.z -= z * lack * (1 - share);
+    inside(a); inside(b);
+  }
+}
+
+// `move` ist [rechts, vorwärts] aus eigener Sicht, jeweils -1 bis 1.
+// Seitwärts geht es auf einer Kreisbahn um den Gegner.
+function walk(m, inputs, dt) {
+  const d = gap(m), from = m.fighters.map(f => ({ x: f.x, z: f.z }));
+  m.fighters.forEach((f, i) => {
+    if (m.practice && i === 1) return;
+    let [side, ahead] = inputs[i].move ?? [0, 0];
+    const length = Math.max(1, Math.hypot(side, ahead)), type = f.act?.type;
+    const pace = (type === 'flinch' || type === 'broken' ? 0 : type ? 0.5 : f.block ? 0.55 : 1) * (missing(f, 'leg') ? 0.6 : 1) / length;
+    const k = 1 - Math.exp(-MOVE.accel * dt);
+    f.side += (side * MOVE.side * pace - f.side) * k;
+    f.ahead += (ahead * (ahead > 0 ? MOVE.forward : MOVE.back) * pace - f.ahead) * k;
+    const o = from[1 - i], angle = Math.atan2(f.x - o.x, f.z - o.z) + f.side * dt / d, r = Math.max(RING.min, d - f.ahead * dt);
+    f.x = o.x + Math.sin(angle) * r; f.z = o.z + Math.cos(angle) * r;
+  });
+  separate(m);
+  m.fighters.forEach((f, i) => { f.vx = (f.x - from[i].x) / dt; f.vz = (f.z - from[i].z) / dt; });
 }
 
 // Position des Strichs beim Aufstehen, 0 bis 1 und zurück
@@ -64,7 +113,7 @@ export function step(m, inputs, dt) {
   else if (m.phase !== 'end') {
     m.timer -= dt;
     if (m.timer <= 0) {
-      if (m.phase === 'break') { m.round++; m.clock = RULES.roundTime; m.phase = 'intro'; m.timer = RULES.introTime; emit('intro', { round: m.round }); }
+      if (m.phase === 'break') { m.round++; m.clock = RULES.roundTime; toCorners(m); m.phase = 'intro'; m.timer = RULES.introTime; emit('intro', { round: m.round }); }
       else { if (m.phase === 'intro') emit('bell', { start: true }); m.phase = 'fight'; }
     }
   }
@@ -77,10 +126,11 @@ function stepFight(m, inputs, dt, emit) {
   if (!m.practice) m.clock = Math.max(0, m.clock - dt);
   advanceEvent(m, dt, emit);
   const effect = activeEvent(m);
+  if (effect === 'mirror') inputs = inputs.map(invert);
   const landing = [];
+  walk(m, inputs, dt);
   for (const i of [0, 1]) {
-    const input = effect === 'mirror' ? invert(inputs[i]) : inputs[i];
-    const act = advance(m.fighters[i], i, input, dt, emit, effect, m.specials);
+    const act = advance(m.fighters[i], i, inputs[i], dt, emit, effect, m.specials);
     if (act) landing.push([i, act]);
   }
   resolveTomatoes(m, evading, emit);
@@ -160,6 +210,8 @@ function resolve(m, i, act, emit) {
   const a = m.fighters[i], b = m.fighters[1 - i], p = PUNCHES[act.name], d = b.act;
   const info = { by: i, target: 1 - i, name: act.name, body: act.body, counter: act.counter, giant: act.giant, hand: act.hand, item: act.item };
 
+  if (gap(m) > p.range) { emit('miss', { ...info, short: true }); return; }
+
   // Haken erwischt seitliches Ausweichen, nur Zurückweichen hilft.
   if (evading(d) && (d.dir === 'back' || act.name !== 'hook')) {
     act.recover *= 1.35;
@@ -210,6 +262,7 @@ function knockdown(m, who, emit) {
   m.fighters[1 - who].earned += COINS.down;
   const f = m.fighters[who]; f.downs++; f.downsRound++;
   resetExchange(m);
+  separate(m, 1.6); // Platz zum Umfallen vor den Seilen
   emit('down', { who, total: f.downs });
   if (f.downsRound >= RULES.tkoDowns) return finish(m, 1 - who, 'tko', emit);
   m.phase = 'down';
@@ -219,7 +272,7 @@ function knockdown(m, who, emit) {
 function resetExchange(m) {
   clearEvent(m);
   for (const f of m.fighters) Object.assign(f, {
-    act: null, buffer: null, block: false, counter: 0, splat: 0, combo: 0, comboTime: 0, taunt: 0,
+    act: null, buffer: null, block: false, counter: 0, splat: 0, combo: 0, comboTime: 0, taunt: 0, vx: 0, vz: 0, side: 0, ahead: 0,
   });
 }
 

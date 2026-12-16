@@ -1,0 +1,172 @@
+// Arenaräume für bis zu vier Spieler. Clients senden nur Eingaben, alles andere
+// entscheidet der Server. Freie Plätze und Verbindungsabbrüche übernehmen Bots.
+import { randomBytes, randomInt } from 'node:crypto';
+import { createBrawl, step, snapshot, cleanInput, SEATS } from '../js/brawl/sim.js';
+import { MODES, TIMES, weaponId } from '../js/brawl/weapons.js';
+import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
+import { skinId } from '../js/roster.js';
+
+const DT = 1 / 60, HELD = 3; // Bits für Angriff und Sprint gelten, solange sie gehalten werden
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const makeCode = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('');
+const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 * 1024) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
+const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) : '') || 'Gladiator';
+
+export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } = {}) {
+  const rooms = new Map(), tokens = new Map();
+  const humans = room => room.seats.filter(p => p);
+  const online = room => humans(room).filter(p => p.ws);
+  const broadcast = (room, msg) => { const text = JSON.stringify(msg); for (const p of online(room)) send(p.ws, text); };
+
+  function info(room) {
+    const host = online(room)[0];
+    broadcast(room, { type: 'room', code: room.open ? null : room.code, options: room.options, playing: !!room.match,
+      left: room.open && !room.match ? Math.max(0, room.begin - Date.now()) : null,
+      players: room.seats.map(p => p && { name: p.name, skin: p.skin, weapon: p.weapon, away: !p.ws, host: p === host }) });
+  }
+  function drop(room) {
+    for (const p of humans(room)) { tokens.delete(p.token); if (p.ws) { p.ws.player = null; p.ws.close(1000); } }
+    rooms.delete(room.code);
+  }
+  function begin(room) {
+    const { options } = room, seed = randomInt(2 ** 32), names = botNames(SEATS, seed);
+    if (room.open) options.mode = Object.keys(MODES)[randomInt(Object.keys(MODES).length)];
+    const players = room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, bot: !p.ws }
+      : { name: names[i], skin: i, weapon: randomInt(10), bot: true });
+    room.match = createBrawl({ ...options, players, seed });
+    room.bots = players.map((_, i) => createBot(options.level, seed + i + 1));
+    room.events = []; room.over = 0;
+    for (const p of humans(room)) p.input = { b: 0 };
+    broadcast(room, { type: 'start', state: snapshot(room.match) });
+  }
+  function simulate(room) {
+    const m = room.match, inputs = room.seats.map((p, i) => {
+      if (!p?.ws) return room.bots[i](m, i, DT);
+      const input = cleanInput(p.input);
+      p.input.b &= HELD;
+      return input;
+    });
+    room.events.push(...step(m, inputs, DT));
+    if (m.tick % 3 === 0 && m.phase !== 'end' || room.events.some(e => e.type === 'end')) {
+      broadcast(room, { type: 'state', state: snapshot(m), events: room.events });
+      room.events = [];
+    }
+    if (m.phase === 'end') {
+      room.over ||= Date.now() + after;
+      if (Date.now() > room.over) { room.match = null; room.begin = Date.now() + wait; info(room); }
+    }
+  }
+
+  function assign(ws, room, msg) {
+    const seat = room.seats.findIndex(p => !p);
+    const p = { token: randomBytes(24).toString('hex'), seat, room, ws, name: cleanName(msg.name), skin: skinId(msg.skin), weapon: weaponId(msg.weapon), input: { b: 0 } };
+    room.seats[seat] = p; ws.player = p; tokens.set(p.token, p);
+    send(ws, { type: 'seat', seat, token: p.token });
+    const f = room.match?.fighters[seat];
+    if (f) { // Nachzügler übernehmen einen Bot
+      Object.assign(f, { bot: false, name: p.name, skin: p.skin, pick: p.weapon });
+      send(ws, { type: 'start', state: snapshot(room.match), late: true });
+    }
+    info(room);
+  }
+  function away(p, leaving) {
+    const { room } = p;
+    if (p.ws) p.ws.player = null;
+    p.ws = null; p.until = Date.now() + grace;
+    const f = room.match?.fighters[p.seat];
+    if (f) f.bot = true;
+    if (leaving) { room.seats[p.seat] = null; tokens.delete(p.token); }
+    if (!humans(room).length) drop(room); else info(room);
+  }
+
+  function onMessage(ws, msg) {
+    if (!msg || typeof msg.type !== 'string') return;
+    const p = ws.player, error = reason => send(ws, { type: 'error', reason });
+    if (p) {
+      const { room } = p, host = online(room)[0] === p;
+      if (msg.type === 'input') { p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & 255 : 0) }; return; }
+      if (msg.type === 'leave') { away(p, true); ws.close(1000); return; }
+      if (msg.type === 'pick') {
+        p.weapon = weaponId(msg.weapon); if ('skin' in msg && !room.match) p.skin = skinId(msg.skin);
+        if (room.match) room.match.fighters[p.seat].pick = p.weapon;
+        info(room);
+      }
+      if (msg.type === 'options' && host && !room.open && !room.match) {
+        const { mode, goal, time, level } = msg;
+        if (Object.hasOwn(MODES, mode)) room.options.mode = mode;
+        const { goals } = MODES[room.options.mode];
+        room.options.goal = goals.includes(goal) ? goal : goals[0];
+        if (TIMES.includes(time)) room.options.time = time;
+        if (Object.hasOwn(LEVELS, level)) room.options.level = level;
+        info(room);
+      }
+      if (msg.type === 'begin' && host && !room.match) begin(room);
+      return;
+    }
+    if (msg.type === 'resume') {
+      const back = tokens.get(msg.token);
+      if (!back || back.ws) return error('expired');
+      back.ws = ws; ws.player = back; back.input = { b: 0 };
+      send(ws, { type: 'seat', seat: back.seat, token: back.token });
+      if (back.room.match) {
+        back.room.match.fighters[back.seat].bot = false;
+        send(ws, { type: 'start', state: snapshot(back.room.match), late: true });
+      }
+      return info(back.room);
+    }
+    if (msg.type === 'join') {
+      const room = rooms.get(msg.code);
+      if (!room) return error('missing');
+      if (!room.seats.includes(null)) return error('taken');
+      return assign(ws, room, msg);
+    }
+    if (msg.type !== 'create' && msg.type !== 'search') return;
+    const open = msg.type === 'search';
+    if (open) {
+      const room = [...rooms.values()].find(r => r.open && r.seats.includes(null) && r.match?.phase !== 'end');
+      if (room) return assign(ws, room, msg);
+    }
+    if (rooms.size >= 128) return error('full');
+    let code;
+    do { code = makeCode(); } while (rooms.has(code));
+    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', goal: 15, time: 180, level: 'mittel' }, match: null, begin: Date.now() + wait, events: [] };
+    rooms.set(code, room);
+    assign(ws, room, msg);
+  }
+
+  wss.on('connection', ws => {
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('error', () => ws.terminate());
+    let since = Date.now(), count = 0;
+    ws.on('message', (data, binary) => {
+      if (Date.now() - since > 1000) { since = Date.now(); count = 0; }
+      if (binary || ++count > 120) { ws.close(1008); return; }
+      let msg;
+      try { msg = JSON.parse(data); } catch { ws.close(1003); return; }
+      onMessage(ws, msg);
+    });
+    ws.on('close', () => { if (ws.player?.ws === ws) away(ws.player, false); });
+  });
+
+  const health = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); }
+    }
+    for (const room of [...rooms.values()]) {
+      for (const p of humans(room)) if (!p.ws && Date.now() > p.until) { room.seats[p.seat] = null; tokens.delete(p.token); }
+      if (!humans(room).length) drop(room);
+    }
+  }, 4000);
+  let last = performance.now(), acc = 0;
+  const tick = setInterval(() => {
+    const now = performance.now();
+    acc += Math.min(.2, (now - last) / 1000); last = now;
+    for (; acc >= DT; acc -= DT) for (const room of rooms.values()) {
+      if (!online(room).length) continue;
+      if (room.match) simulate(room);
+      else if (room.open && (Date.now() > room.begin || !room.seats.includes(null))) begin(room);
+    }
+  }, 8);
+  return { stop() { clearInterval(health); clearInterval(tick); } };
+}

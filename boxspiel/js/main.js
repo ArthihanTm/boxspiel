@@ -15,6 +15,7 @@ let acc=0, freeze=0, endDelay=0, last=0, stamp=0, settled=false, left=false, wai
 const split=()=>kind==='couch', online=()=>kind==='online';
 const input=controls({
   online, send:msg=>{if(online())net.input(msg);}, pause,
+  aim:(x,y)=>view.aim(x,y),
   down:()=>match.phase==='down'&&match.down.who===0,
 });
 const menu=setupMenu(view,{
@@ -215,7 +216,7 @@ function frame(now) {
   boards[0].draw(state,dt);
   if (second) boards[1].draw(second,dt);
   input.display(state);
-  tutorial?.draw(match.fighters[0],menu.prefs.touch);
+  tutorial?.draw(match.fighters[0],menu.prefs.touch,dt);
 }
 
 $('loading').hidden=true;
