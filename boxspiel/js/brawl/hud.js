@@ -39,8 +39,7 @@ export function makeHud(view, onPick, owned) {
   function onEvent(e, m, me) {
     const name = i => i === me ? 'You' : m.fighters[i]?.name, f = m.fighters[e.who];
     switch (e.type) {
-      case 'entrance': say(e.who === me ? 'Your entrance!' : f.name, 'mid', 1); break;
-      case 'count': say(String(e.n), 'big', .55); break;
+      case 'count': say(String(e.n), 'big', .8); break;
       case 'start': say('Tear them apart!', 'big', 1.2); break;
       case 'hit':
         if (e.who === me) { pain = Math.min(1, pain + e.dmg / 60); splat = Math.min(1, splat + e.dmg / 90); }
@@ -76,7 +75,7 @@ export function makeHud(view, onPick, owned) {
   function update(m, me, dt, o) {
     const f = m.fighters[me], w = WEAPONS[f.weapon], team = m.mode === 'team', fight = m.phase === 'fight';
     if (sayT > 0 && (sayT -= dt) <= 0) $('say').textContent = '';
-    put($('clock'), 'text', m.phase === 'intro' ? String(Math.max(1, Math.ceil(INTRO - m.t))) : m.over ? '+' + Math.floor(m.over) : clockText(m.end === 'time' ? m.clock : Math.floor(LIMIT - m.clock))); put($('clock'), '.last', fight && m.clock < 30);
+    put($('clock'), 'text', m.phase === 'intro' ? String(clamp(Math.ceil(INTRO - m.t), 1, 3)) : m.over ? '+' + Math.floor(m.over) : clockText(m.end === 'time' ? m.clock : Math.floor(LIMIT - m.clock))); put($('clock'), '.last', fight && m.clock < 30);
     put($('modeName'), 'text', MODES[m.mode].name); put($('goalText'), 'text', m.mode === 'lives' ? 'Survive' : m.mode === 'ladder' ? `Weapon ${Math.min(m.goal, f.score + 1)} of ${m.goal}` : m.end === 'time' ? MODES[m.mode].timed : `Goal: ${m.goal} ${MODES[m.mode].unit}`);
     const units = ranking(m); // Einzelne Kämpfer oder zwei Teams
     rows.forEach((r, i) => {

@@ -8,7 +8,7 @@ export function brawlSound(e, near = 1, own = false) {
   const n = .12 + near * .88, b = (f, d, v, t, q) => burst(f, d, Math.max(.002, v * n), t, q), o = (f, g, d, v, t, w) => tone(f, g, d, Math.max(.002, v * n), t, w);
   const id = WEAPONS[e.weapon]?.id;
   switch (e.type) {
-    case 'entrance': bell(1); cheer(.3); break;
+    case 'entrance': if (!e.who) { bell(1); cheer(.4); } break;
     case 'count': tone(440, 430, .16, .2, 'square'); break;
     case 'start': tone(880, 870, .5, .22, 'square'); tone(1320, 1300, .5, .14, 'square'); cheer(.36); break;
     case 'attack':

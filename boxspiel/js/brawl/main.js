@@ -10,12 +10,14 @@ import { createBot, botNames, LEVELS } from './bots.js';
 import { createView } from './view.js';
 import { controls } from './input.js';
 import { makeHud, resultTable } from './hud.js';
+import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
 const DT = 1 / 60, view = createView($('c'));
 let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false, paid = false, prize = null;
+const tape = recorder(); let replay = null, filmed = false;
 let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false;
 const playing = () => mode === 'play' && !document.querySelector('dialog[open]');
 
@@ -87,10 +89,11 @@ $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () =
 
 // --- Ablauf ---
 function screen(next) {
-  closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
+  stopReplay(); closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
   if (next === 'play') { document.activeElement?.blur(); input.capture(); } else input.release();
 }
 function begin(m, seat, net = false) {
+  tape.reset(); filmed = false;
   match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
   view.reset(); hud.reset(); input.face(m.fighters[me].yaw); startAudio(); screen('play');
 }
@@ -105,11 +108,32 @@ function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); }
 function leave() { if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
+// --- Wiederholung des besten Moments ---
+function startReplay(clip) {
+  replay = player(clip); view.reset(); snapView = true; document.body.classList.add('replay'); $('replay').hidden = false;
+  $('replayWho').textContent = match.fighters[clip.who].name; $('replayWhat').textContent = clip.text; $('replaySkip').textContent = input.touch ? 'Tap to skip' : 'Click or press Space to skip';
+}
+function stopReplay() {
+  if (!replay) return;
+  replay = null; view.reset(); document.body.classList.remove('replay'); $('replay').hidden = true;
+}
+function playReplay(dt) {
+  const { state, events, who, at, slow, pace, done } = replay.step(dt), f = state.fighters[who];
+  for (const e of events) { const p = state.fighters[e.who] ?? e; view.onEvent(e, state, who); brawlSound(e, Math.max(0, 1 - Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) / 26), e.by === who); }
+  view.draw(state, dt * pace, who, { yaw: f.yaw, pitch: f.pitch }, { film: { who, at, slow }, snap: snapView }); snapView = false; noise(state);
+  if (done) stopReplay();
+}
+// Kurz warten, damit wildes Klicken aus dem Kampf nicht gleich alles überspringt
+const skip = () => { if (replay?.age > .8) stopReplay(); };
+addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (replay && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) skip(); } });
+
 function settle(dt) {
   if (!paid) { paid = true; const f = match.fighters[me]; // Kills des Bots, den man abgelöst hat, zählen nicht
     prize = reward(stash, online ? 'online' : setup.level, { won: match.result.winners.includes(me), ...placement(match, me), kills: f.kills - (f.before ?? 0) }, online ? match.key : null); save(); show(); }
   if (settled ? !match.late : false) return;
-  if ((endT += dt) < 3.4) return; settled = true; match.late = false; input.release();
+  endT += dt;
+  if (!filmed && !match.late && endT > 2.2) { filmed = true; const clip = tape.best(match.result.winners); if (clip) { endT = 9; startReplay(clip); return; } }
+  if (endT < 3.4) return; settled = true; match.late = false; input.release();
   const win = match.result.winners, won = win.includes(me);
   $('endTitle').textContent = !win.length ? 'Draw' : won ? 'You win!' : match.mode === 'team' ? 'Defeat' : `${match.fighters[win[0]].name} wins`;
   $('endText').textContent = won ? 'The crowd wipes the blood off their faces and cheers.' : 'At least there’s a bit of you everywhere.';
@@ -154,7 +178,7 @@ const net = network({
   },
   start(state) { state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false; },
   state(state, events) {
-    if (!online) return; state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); for (const e of events) emit(e);
+    if (!online) return; state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
     if ($('connection').open) { $('connection').close(); input.capture(); }
   },
   lost() { if (online) { input.release(); showDialog('connection'); } },
@@ -211,6 +235,7 @@ function advance(real, now) {
     if (!drag) turn += (Math.sin(time * .5) * .35 - .25 - turn) * (1 - Math.exp(-1.5 * real));
     const r = $('stage').getBoundingClientRect(); view.menu(real, pick, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, turn }); view.watchSpeed(real); return;
   }
+  if (replay) { playReplay(real); view.watchSpeed(real); return; }
   if (mode === 'pause') { view.draw(match, 0, me, input.aim(match.fighters[me])); return; }
   const f = match.fighters[me], foe = () => { const t = match.fighters[input.target]; return t?.alive ? t : null; };
   if (input.target !== null && !foe()) input.target = null;
@@ -222,7 +247,7 @@ function advance(real, now) {
     match = smooth(ahead(snap, (now - snapAt) / 1000), real);
   } else if ((freeze -= real) <= 0) {
     acc = Math.min(.1, acc + real);
-    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT, match.fighters[me], foe())) : { move: [0, 0] }; for (const e of step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT)) emit(e); }
+    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT, match.fighters[me], foe())) : { move: [0, 0] }; const news = step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT); tape.add(match, news); for (const e of news) emit(e); }
   }
   if (!match) return;
   aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
@@ -231,13 +256,13 @@ function advance(real, now) {
 }
 function hint() {
   if (input.touch || match.phase === 'end') return '';
-  if (match.phase === 'intro') return match.t > 3.6 ? 'G: hype the crowd' : '';
+  if (match.phase === 'intro') return '';
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   return f.alive && f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
-function noise() { // Motoren und Wind nach Entfernung
-  const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(match) === 'storm' ? 1 : 0 };
-  for (const f of match.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
+function noise(m = match) { // Motoren und Wind nach Entfernung
+  const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m) === 'storm' ? 1 : 0 };
+  for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
   engines(l);
 }
 show(); screen('menu'); $('loading').hidden = true;

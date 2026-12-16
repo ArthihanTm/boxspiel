@@ -247,6 +247,22 @@ export function createView(canvas) {
     roll = lerp(roll, lean * soft, 1 - Math.exp(-16 * dt));
     fov = lerp(fov, (f.sprint ? 80 : 72) + (f.ch?.kind === 'rush' ? 12 : 0), 1 - Math.exp(-8 * dt));
   }
+  const clear = (x, y, z) => Math.hypot(x, z) < R - .2 && y > .25 && !BLOCKS.some(b => y < b.h + .2 && Math.hypot(x - b.x, z - b.z) < b.r + .25);
+  // Wiederholung: schräg hinter dem Sieger, sein Opfer im Blick
+  let film = 0;
+  function shoot(m, c, dt, snap) {
+    const f = m.fighters[c.who], dx = c.at.x - f.x, dz = c.at.z - f.z, gap = Math.hypot(dx, dz), ease = k => snap ? 1 : 1 - Math.exp(-k * dt);
+    const want = gap > .5 ? Math.atan2(dx, dz) : film; film = snap ? want : film + Math.atan2(Math.sin(want - film), Math.cos(want - film)) * ease(3.5);
+    const far = c.slow ? 2.9 : 3.9, top = f.y + 1.5 * size(f);
+    let best = null;
+    for (const side of [.6, -.6, 1.1, -1.1, 0]) { // freie Seite suchen, rechts bevorzugt
+      const a = film + Math.PI + side; let d = .8; while (d < far && clear(f.x + Math.sin(a) * (d + .1), top + d * .16, f.z + Math.cos(a) * (d + .1))) d += .1;
+      if (!best || d > best.d + .7) best = { a, d };
+    }
+    tmp.set(f.x + Math.sin(best.a) * best.d, top + best.d * .16, f.z + Math.cos(best.a) * best.d); eye.lerp(tmp, ease(c.slow ? 7 : 5));
+    const k = Math.min(.5, 2.2 / Math.max(.1, gap)); tmp.set(f.x + dx * k, f.y + 1.15 + ((c.at.y ?? 0) - f.y) * k, f.z + dz * k); look.lerp(tmp, ease(8));
+    fov = snap ? 60 : lerp(fov, c.slow ? 48 : 60, ease(5)); roll = 0;
+  }
   // Nach dem eigenen Tod schaut man von außen zu, hinter Säulen und Wänden rückt die Kamera heran
   function follow(m, me, aim, dt, o) {
     const f = m.fighters[me], k = 1, dist = 4.1, side = .72;
@@ -255,7 +271,7 @@ export function createView(canvas) {
     const head = tmp.set(f.x, f.y + 1.75 * k, f.z).clone();
     right.set(-cy, 0, sy);
     const at = head.clone().addScaledVector(right, side); let d = .9;
-    const open = q => { const x = at.x - sy * cp * q, y = at.y - sp * q + .25, z = at.z - cy * cp * q; return Math.hypot(x, z) < R - .2 && y > .25 && !BLOCKS.some(b => y < b.h + .2 && Math.hypot(x - b.x, z - b.z) < b.r + .25); };
+    const open = q => clear(at.x - sy * cp * q, at.y - sp * q + .25, at.z - cy * cp * q);
     while (d < dist && open(d + .12)) d += .12; // von der Figur aus nach hinten tasten
     tmp2.set(at.x - sy * cp * d, Math.max(.3, at.y - sp * d + .25), at.z - cy * cp * d);
     const out = Math.hypot(tmp2.x, tmp2.z); if (out > R - .2) { tmp2.x *= (R - .2) / out; tmp2.z *= (R - .2) / out; }
@@ -286,7 +302,7 @@ export function createView(canvas) {
   function draw(m, dt, me, aim, o = {}) {
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) resize();
     time += dt; hero.holder.visible = false;
-    const ended = m.phase === 'end', first = !ended && m.fighters[me].alive; own = first ? me : -1;
+    const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1;
     const thrown = drawWorld(m, dt);
     actors.forEach((a, i) => {
       const f = m.fighters[i], k = marks[i]; if (!f) { a.holder.visible = k.g.visible = false; return; }
@@ -304,12 +320,13 @@ export function createView(canvas) {
       if (prize.visible && Math.random() < dt * 12) gore.puff(prize.position, 1, { ramp: [C.yellow, 0xffffff, 0xffec9c], speed: 1, size: .06, life: .6, grow: false });
     }
     if (ended) { const w = m.fighters[m.result.winners[0] ?? me], a = time * .35; tmp.set(w.x + Math.sin(a) * 4.6, 2.5, w.z + Math.cos(a) * 4.6); const r = Math.hypot(tmp.x, tmp.z); if (r > R - .3) { tmp.x *= (R - .3) / r; tmp.z *= (R - .3) / r; } eye.lerp(tmp, 1 - Math.exp(-3 * dt)); look.lerp(tmp2.set(w.x, w.y + 1.2, w.z), 1 - Math.exp(-6 * dt)); fov = lerp(fov, 55, .05); }
+    else if (o.film) shoot(m, o.film, dt, o.snap);
     else follow(m, me, aim, dt, o);
     if (first) {
       hands.update({ ...m.fighters[me], yaw: aim.yaw, pitch: aim.pitch, unarmed: thrown.has(me) }, dt, time, cam.aspect);
       cam.position.copy(eye); cam.lookAt(look); cam.updateMatrixWorld(); actors[me].muzzle.copy(hands.muzzle).applyMatrix4(cam.matrixWorld);
     }
-    const e = m.event; present(dt, e?.t >= 0 ? e.kind : null, e?.dir ?? 0, m.phase === 'intro' && m.t < 4.2, first);
+    const e = m.event; present(dt, e?.t >= 0 ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
   }
 
   // Startbild: der gewählte Kämpfer auf dem Podest

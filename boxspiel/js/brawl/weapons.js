@@ -98,15 +98,13 @@ export const SORTED = [...WEAPONS.keys()].sort((a, b) => {
   const rank = i => Object.keys(RARITY).indexOf(WEAPONS[i].rarity) * 100 + (STARTERS.includes(WEAPONS[i].id) ? STARTERS.indexOf(WEAPONS[i].id) : 10 + i);
   return rank(a) - rank(b);
 });
-// Gun Game: von der Axt bis zur besten Waffe, nach Seltenheit und darin nach Stärke
+// Gun Game: alle Waffen, von der Axt bis zur besten, nach Seltenheit und darin nach Stärke
 export const GUNGAME = ['wood', 'pan', 'shield', 'pistol', 'hook', 'hammer', 'machete', 'nailer', 'axe', 'bone', 'saw', 'flame', 'guitar', 'gnome', 'bees', 'laser', 'pizza', 'tesla', 'duck', 'lance'].map(indexOf);
-// Kurze Fassung: gleichmäßig verteilt, erste und letzte Waffe bleiben
-export const gunList = n => Array.from({ length: n }, (_, i) => GUNGAME[Math.round(i * (GUNGAME.length - 1) / (n - 1))]);
 export const weaponId = i => Number.isInteger(i) && i >= 0 && i < WEAPONS.length ? i : indexOf('wood');
 
 export const MODES = {
   ffa:    { name: 'Free for all', text: 'Everyone for themselves, every kill counts.', unit: 'kills', goals: [10, 15, 25, 40], timed: 'Most kills win' },
-  ladder: { name: 'Gun Game', text: 'Start with the axe, each kill gives you the next better weapon. A kill with the best one wins.', unit: 'weapons', goals: [20, 10] },
+  ladder: { name: 'Gun Game', text: 'Work through every weapon in the game. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [GUNGAME.length] },
   team:   { name: 'Team Carnage', text: 'Two against two. Kills count for the team.', unit: 'kills', goals: [20, 35, 50], timed: 'Most kills win' },
   crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you.', unit: 'seconds', goals: [30, 60, 90], timed: 'Longest reign wins' },
   lives:  { name: 'Last Meat Standing', text: 'Limited lives. The last one left wins.', unit: 'lives', goals: [3, 5, 8] },

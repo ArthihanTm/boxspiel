@@ -10,7 +10,7 @@ For bot matches and classic boxing without online play, `python -m http.server 8
 
 ## Arena
 
-Fights are in first person. Everyone walks in through their gate, gets cheered and then fights with their weapon only. If you die, you return after a short wait with a new body. Severed parts don't grow back until then: without legs you crawl, without arms you hold the weapon in your mouth.
+Fights are in first person. Everyone walks in through their gate while the countdown runs, and the fight starts as soon as they are inside. You fight with your weapon only. If you die, you return after a short wait with a new body. Severed parts don't grow back until then: without legs you crawl, without arms you hold the weapon in your mouth.
 
 | Key | Action |
 | --- | --- |
@@ -38,9 +38,10 @@ Fights are in first person. Everyone walks in through their gate, gets cheered a
 
 Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are only a few percent stronger on average.
 
-- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better of 20 (or 10) weapons, and a kill with the Unicorn Lance wins. Matches without a clock end after 20 minutes at the latest.
+- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon through all 20 in the game, and a kill with the Unicorn Lance wins. Matches without a clock end after 20 minutes at the latest.
 - **Play without a mouse** (when starting a match and in the settings) always aims at the nearest enemy. Tab switches targets. J, K and L are attack, ability and ultimate.
 - Events: Thunderstorm, Ice Age with drifting controls, Sawmill, Meteor Shower, Moon Gravity, Blood Frenzy, Blackout and Weapon Roulette.
+- After a match, a short highlight replay shows the winner's best moment, such as a multikill, a clutch at low health or the winning kill. A click or Space skips it. There is none after a draw or if the winner has no kills.
 - Online there are private rooms with a code and link, and a quick match. Bots fill empty spots. If you lose connection, your spot is kept for 45 seconds.
 - The settings can replace blood and organs with confetti and turn off camera shake.
 

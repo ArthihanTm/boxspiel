@@ -134,6 +134,16 @@ body[data-mode=play].captured #c { cursor: none; }
 #picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 10px; }
 #picks button { position: relative; width: 62px; height: 62px; background: #fff6e3; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: inset 0 -6px 0 var(--r); }
 #picks .on { background: var(--c); } #picks img { width: 100%; height: 100%; } #picks kbd { position: absolute; left: -5px; top: -7px; font-size: 12px; }
+/* Wiederholung: Kinobalken, sonst nichts */
+.replay #game > :not(#replay) { display: none !important; }
+#replay { inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 0 max(26px,env(safe-area-inset-left)) calc(max(9vh,44px) + 16px); }
+#replay[hidden] { display: none; }
+#replay::before, #replay::after { content: ''; position: absolute; left: 0; right: 0; height: max(9vh,44px); background: #120a2c; z-index: -1; }
+#replay::before { top: 0; } #replay::after { bottom: 0; }
+#replay b { background: #d3122f; color: #fff; border-radius: 9px; padding: 2px 12px; font-size: 16px; }
+#replay strong { font: 400 min(8vw,52px)/1.1 Titan,sans-serif; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; color: var(--yellow); }
+#replay span { font-size: min(5vw,25px); font-weight: 700; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+#replay small { position: absolute; right: max(26px,env(safe-area-inset-right)); bottom: calc(max(9vh,44px) / 2); transform: translateY(50%); font-size: 15px; }
 #pauseKey { display: none; }
 
 /* Touch */

@@ -12,7 +12,7 @@ const makeCode = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphab
 const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 * 1024) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) : '') || 'Gladiator';
 
-export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } = {}) {
+export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } = {}) {
   const rooms = new Map(), tokens = new Map();
   const humans = room => room.seats.filter(p => p);
   const online = room => humans(room).filter(p => p.ws);

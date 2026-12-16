@@ -1,12 +1,13 @@
 // Arenaregeln ohne Grafik. Läuft gleich im Browser und auf dem Server.
 // Blickrichtung yaw: vorwärts ist (sin, cos). Eingabe move ist [rechts, vorwärts].
 import { makeRng } from '../game.js';
-import { WEAPONS, MODES, LIMIT, gunList, weaponId } from './weapons.js';
+import { WEAPONS, MODES, LIMIT, GUNGAME, weaponId } from './weapons.js';
 import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.js';
 import { useAbility, useUltimate, stepChannel, fire } from './skills.js';
 
 export const SPIN = Math.PI * 2, R = 17, GATE = 15.2, SEATS = 4;
-export const INTRO = 7, ENTER = 3.4, WALK = 2.6, RESPAWN = 2.6;
+// Der Countdown läuft beim Einlaufen. Ist man drin, beginnt der Kampf.
+export const INTRO = 3.4, WALK = 2.6, RESPAWN = 2.6;
 export const MOVE = { walk: 4.7, sprint: 7.8, jump: 7.2, gravity: 19, radius: .42 };
 export const DODGE = { time: .42, cost: 24, speed: 11, from: .02, to: .34 };
 // Abgetrennte Teile als Bits. Bis zum Tod wächst nichts nach.
@@ -47,7 +48,7 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
     event: null, wait: firstWait(rng), bag: [], lastEvent: null,
     shots: [], zones: [], strikes: [], saws: [], crown: null, teams: [0, 0], first: false,
   };
-  if (mode === 'ladder') m.ladder = gunList(m.goal);
+  if (mode === 'ladder') m.ladder = [...GUNGAME];
   if (mode === 'crown') m.crown = { x: 0, z: 0, by: -1 };
   m.fighters = players.slice(0, SEATS).map((p, i) => ({
     id: i, name: p.name, skin: p.skin ?? 0, weapon: mode === 'ladder' ? m.ladder[0] : weaponId(p.weapon), home: null, pick: null, bot: !!p.bot, team: mode === 'team' ? i % 2 : i,
@@ -77,8 +78,8 @@ export function step(m, inputs, dt) {
   if (m.phase === 'end') return events;
   if (m.phase === 'intro') {
     const passed = at => m.t - dt < at && m.t >= at;
-    m.fighters.forEach((f, i) => { if (passed(.5 + i * 1.1)) emit('entrance', { who: i }); });
-    for (const n of [3, 2, 1]) if (passed(INTRO - n * .6)) emit('count', { n });
+    m.fighters.forEach((f, i) => { if (passed(.05)) emit('entrance', { who: i }); });
+    for (const n of [3, 2, 1]) if (passed(INTRO - n)) emit('count', { n });
     if (m.t >= INTRO) { m.phase = 'fight'; for (const f of m.fighters) f.safe = 1; emit('start'); }
   } else {
     stepClock(m, dt, emit);
@@ -152,7 +153,7 @@ function stepFighter(m, f, input, dt, emit) {
   if (f.alive && f.burn > 0) { f.burn -= dt; wound(m, f, 13 * dt, f.burnBy, 'flame', emit); }
   if (!f.alive) return;
 
-  const entering = m.phase === 'intro' && m.t < ENTER;
+  const entering = m.phase === 'intro';
   if (entering) input = { move: [0, WALK / MOVE.walk], yaw: gateAngle(f.id) + Math.PI };
   if (Number.isFinite(input.yaw)) f.yaw = input.yaw;
   f.pitch = input.pitch ?? 0;
@@ -238,7 +239,7 @@ function collide(m, f) {
     if (d < min) { f.x = b.x + dx / d * min; f.z = b.z + dz / d * min; }
   }
   const d = Math.hypot(f.x, f.z), max = R - MOVE.radius;
-  if (d > max && !(m.phase === 'intro' && m.t < ENTER)) { f.x *= max / d; f.z *= max / d; }
+  if (d > max && !(m.phase === 'intro')) { f.x *= max / d; f.z *= max / d; }
 }
 function separate(m) {
   const list = m.fighters.filter(f => f.alive);

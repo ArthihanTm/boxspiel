@@ -55,7 +55,8 @@ try {
   await a.waitForTimeout(300); await a.keyboard.press('p'); await a.waitForSelector('#pause[open]'); await shot(a, 'pause');
   const t0 = await a.evaluate(() => arena.match.clock); await a.waitForTimeout(400); assert.equal(await a.evaluate(() => arena.match.clock), t0);
   await click(a, 'resume'); await a.evaluate(() => { arena.match.clock = .5; });
-  await a.waitForSelector('#end[open]', { timeout: 30000 }); await a.waitForTimeout(500); await shot(a, 'end');
+  await a.waitForSelector('#replay:not([hidden])', { timeout: 30000 }); assert(!await a.locator('#scores').isVisible()); assert.match(await a.locator('#replayWhat').textContent(), /\w/);
+  await a.waitForTimeout(2300); await shot(a, 'replay-1'); await a.waitForTimeout(900); await shot(a, 'replay-2'); await a.waitForSelector('#end[open]', { timeout: 15000 }); assert(await a.locator('#replay').isHidden()); await a.waitForTimeout(500); await shot(a, 'end');
   const stash = () => a.evaluate(() => JSON.parse(localStorage['box-arena-wallet'] ?? '{"money":0,"owned":[]}'));
   const gold = 100 + await me(a, 'kills'); assert.equal((await stash()).money, gold, 'Sieg und Kills bringen Geld'); assert(await a.locator('#prize').isVisible());
   await click(a, 'again'); await fight(a); await a.keyboard.press('p'); await click(a, 'quit'); await a.waitForSelector('#menu:not([hidden])');
@@ -79,7 +80,7 @@ try {
   await k.keyboard.down('w'); await k.keyboard.down('j'); await until(k, () => arena.match.fighters[0].kills > 0); await k.keyboard.up('w'); await k.keyboard.up('j');
   await k.keyboard.press('k'); await until(k, () => arena.match.fighters[0].cd > 0);
   await k.evaluate(() => { arena.match.fighters[0].ult = 100; }); await k.waitForTimeout(900); await k.keyboard.press('l'); await until(k, () => arena.match.fighters[0].ult < 60);
-  await k.evaluate(() => { arena.match.fighters[0].score = arena.match.goal; }); await k.waitForSelector('#end[open]'); await k.context().close();
+  await k.evaluate(() => { arena.match.fighters[0].score = arena.match.goal; }); await k.waitForSelector('#replay:not([hidden])'); await k.waitForTimeout(1200); await k.keyboard.press('Space'); await k.waitForSelector('#end[open]', { timeout: 1500 }); await k.context().close();
   // Gun Game: Axt, dann nächste Waffe, Geld auch ohne Sieg
   const g = await page(); await click(g, 'solo'); await g.locator('#soloOptions label', { hasText: 'Gun Game' }).click(); await shot(g, 'setup-gungame'); await click(g, 'start'); await fight(g); await calm(g);
   assert.equal(await me(g, 'weapon'), index('wood')); assert.equal(await g.locator('#goalText').textContent(), 'Weapon 1 of 20');
