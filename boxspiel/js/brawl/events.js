@@ -1,4 +1,5 @@
 // Zufallsereignisse während des Kampfes. Alles wird vorher angekündigt.
+import { WEAPONS } from './weapons.js';
 import { R, SPIN, blast, hurt, put } from './sim.js';
 
 export const EVENTS = {
@@ -53,7 +54,7 @@ export function stepEvent(m, dt, emit) {
     case 'roulette':
       if (every(5)) for (const f of m.fighters) {
         f.home ??= f.weapon;
-        f.weapon = (f.weapon + 1 + Math.floor(m.rng() * 9)) % 10;
+        f.weapon = (f.weapon + 1 + Math.floor(m.rng() * (WEAPONS.length - 1))) % WEAPONS.length;
         f.act = f.ch = null; f.cd = Math.min(f.cd, 1);
         emit('swap', { who: f.id });
       }
@@ -73,7 +74,7 @@ export function stepHazards(m, dt, emit) {
   m.strikes = m.strikes.filter(s => {
     if ((s.t += dt) < s.time) return true;
     emit('boom', { kind: s.kind, x: s.x, y: 0, z: s.z, r: s.r });
-    blast(m, { x: s.x, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.kind }, emit);
+    blast(m, { x: s.x, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.weapon ?? s.kind, selfless: s.weapon != null }, emit);
     return false;
   });
   m.saws = m.saws.filter(s => {

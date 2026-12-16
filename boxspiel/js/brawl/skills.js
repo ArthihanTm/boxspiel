@@ -1,9 +1,16 @@
 // Angriffe, Fähigkeiten und Ultimates aller Waffen.
 import { WEAPONS } from './weapons.js';
-import { aimAt, attackOf, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS } from './sim.js';
+import { aimAt, attackOf, untouchable, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS } from './sim.js';
 
 const weaponOf = f => WEAPONS[f.weapon].id;
 const pizza = { speed: 16, dmg: 18, life: 1.5, back: 17, pierce: true, r: .35, gore: 1 };
+// Geschosse der normalen Angriffe
+const SHOTS = {
+  duck: { speed: 13, up: 3, life: 1.5, grav: 13, bounce: true, boom: 2.6, r: .35 },
+  note: { speed: 19, life: .62, r: .5, pierce: true },
+  gnome: { speed: 15, up: 3.2, life: 2, grav: 12, boom: 2.5, r: .35 },
+};
+const bee = { speed: 10, life: 2, r: .22, home: 11.5, gore: .4 };
 const bone = { speed: 30, dmg: 10, life: .32, r: .14, gore: 1 };
 
 function shoot(m, f, kind, dir, { speed, up = 0, ...o }) {
@@ -16,7 +23,7 @@ function bones(m, f, dir, n, o) {
 }
 
 // Strahl: trifft den Ersten oder alle bis zum nächsten Pfeiler. Gibt die Länge zurück.
-function ray(m, f, dir, range, dmg, width, pierce, emit) {
+function ray(m, f, dir, range, dmg, width, pierce, emit, struck) {
   const ox = f.x, oy = f.y + 1.25 * size(f), oz = f.z;
   let end = range;
   for (let d = 1; d < range; d += .25) {
@@ -32,9 +39,22 @@ function ray(m, f, dir, range, dmg, width, pierce, emit) {
   hits.sort((a, b) => a[0] - b[0]);
   for (const [t, e] of pierce ? hits : hits.slice(0, 1)) {
     hurt(m, e, dmg, f.id, { weapon: f.weapon, gore: .9, far: true, kx: dir.x * 2, kz: dir.z * 2 }, emit);
-    if (!pierce) end = t;
+    struck?.push(e); if (!pierce) end = t;
   }
   return end;
+}
+
+// Einzelner Schuss. Mit chain springt er vom Getroffenen auf Umstehende über.
+function shot(m, f, dir, range, dmg, emit, chain = 0) {
+  const struck = [], d = ray(m, f, dir, range, dmg, .1, false, emit, struck);
+  emit('ray', { who: f.id, x: dir.x, y: dir.y, z: dir.z, d });
+  for (let from = struck[0]; from && chain--;) {
+    const gap = e => Math.hypot(e.x - from.x, e.z - from.z), next = enemies(m, f).filter(e => !struck.includes(e) && gap(e) < 7).sort((a, b) => gap(a) - gap(b))[0];
+    if (!next) break;
+    emit('arc', { from: from.id, to: next.id });
+    hurt(m, next, dmg * .8, f.id, { weapon: f.weapon, gore: .4, far: true }, emit);
+    struck.push(from = next);
+  }
 }
 
 export function fire(m, f, emit) {
@@ -42,10 +62,10 @@ export function fire(m, f, emit) {
   if (a.kind === 'melee' || a.kind === 'cone') { melee(m, f, a, emit); return; }
   const dir = aimAt(m, f, a.range);
   if (a.kind === 'ray') {
-    const d = ray(m, f, dir, a.range, a.dmg, .1, false, emit);
-    emit('ray', { who: f.id, x: dir.x, y: dir.y, z: dir.z, d });
+    shot(m, f, a.spread ? rotate(dir, (m.rng() - .5) * a.spread, (m.rng() - .5) * a.spread * .6) : dir, a.range, a.dmg, emit, a.chain);
   } else if (a.shot === 'pizza') shoot(m, f, 'pizza', dir, pizza);
-  else if (a.shot === 'duck') shoot(m, f, 'duck', dir, { speed: 13, up: 3, dmg: a.dmg, life: 1.5, grav: 13, bounce: true, boom: 2.6, r: .35, gore: a.gore });
+  else if (a.shot === 'bee') for (let i = 0; i < a.pellets; i++) shoot(m, f, 'bee', rotate(dir, (i - 1) * .35, .12), { ...bee, dmg: a.dmg });
+  else if (SHOTS[a.shot]) shoot(m, f, a.shot, dir, { ...SHOTS[a.shot], dmg: a.dmg, gore: a.gore });
   else bones(m, f, dir, a.pellets);
 }
 
@@ -72,6 +92,16 @@ export function useAbility(m, f, emit) {
     case 'flame': put(m, 'zones', { kind: 'fire', by: f.id, weapon: f.weapon, ...ahead(f, 4), r: 2.7, t: 0, time: 5, dps: 28 }); cast(f, .3); break;
     case 'pizza': { const d = aimAt(m, f, 12); for (const a of [-.4, -.2, 0, .2, .4]) shoot(m, f, 'pizza', rotate(d, a), pizza); cast(f, .35); break; }
     case 'duck': put(m, 'zones', { kind: 'hole', by: f.id, weapon: f.weapon, ...onTarget(m, f, 11, 7), r: 5.2, t: 0, time: 2.3, dps: 20 }); cast(f, .35); break;
+    case 'wood': cast(f, .4); emit('boom', { kind: 'wave', x: f.x, y: f.y + .6, z: f.z, r: 3.1 }); melee(m, f, { range: 3.1, arc: 4, dmg: 45, knock: 8, gore: 1 }, emit); break;
+    case 'pistol': channel(f, 'fan', .48); break;
+    case 'shield': channel(f, 'guard', 1.8); break;
+    case 'pan': shoot(m, f, 'egg', aimAt(m, f, 11), { speed: 15, up: 2.6, grav: 10, dmg: 34, life: 1.6, boom: 2.4, r: .35, gore: .3, burn: 2 }); cast(f, .35); break;
+    case 'nailer': shoot(m, f, 'nail', aimAt(m, f, 16), { speed: 27, dmg: 30, life: .7, r: .3, gore: .8, stun: 1.2 }); cast(f, .35); break;
+    case 'bees': put(m, 'zones', { kind: 'honey', by: f.id, weapon: f.weapon, ...onTarget(m, f, 10, 5), r: 3.2, t: 0, time: 5, dps: 14 }); cast(f, .3); break;
+    case 'guitar': channel(f, 'leap', 2, { r: 3.8, dmg: 58 }); Object.assign(f, { vx: Math.sin(f.yaw) * 10, vz: Math.cos(f.yaw) * 10, vy: 7, air: true, slide: .8 }); break;
+    case 'tesla': shoot(m, f, 'orb', aimAt(m, f, 14), { speed: 5.5, dmg: 13, life: 2.6, r: 1, gore: .4, pierce: true, again: .28 }); cast(f, .35); break;
+    case 'gnome': for (const a of [-.6, 0, .6]) { const x = f.x + Math.sin(f.yaw + a) * 3, z = f.z + Math.cos(f.yaw + a) * 3; if (Math.hypot(x, z) < R - .5) put(m, 'zones', { kind: 'mine', by: f.id, weapon: f.weapon, x, z, r: 2.4, t: 0, time: 14, dps: 0, dmg: 60 }); } cast(f, .35); break;
+    case 'lance': channel(f, 'rush', .7, { speed: 17, every: 0, dmg: 56 }); break;
     case 'bone':
       bones(m, f, aimAt(m, f, 8), 11);
       Object.assign(f, { vx: -Math.sin(f.yaw) * 13, vz: -Math.cos(f.yaw) * 13, vy: 6.5, air: true, slide: .5 });
@@ -79,7 +109,7 @@ export function useAbility(m, f, emit) {
   }
 }
 
-export function useUltimate(m, f) {
+export function useUltimate(m, f, emit) {
   switch (weaponOf(f)) {
     case 'saw': channel(f, 'spin', 4); break;
     case 'axe': channel(f, 'leap', 3); Object.assign(f, { vx: Math.sin(f.yaw) * 8, vz: Math.cos(f.yaw) * 8, vy: 10, air: true, slide: 1.2 }); break;
@@ -90,7 +120,17 @@ export function useUltimate(m, f) {
     case 'laser': channel(f, 'beam', 2.7); break;
     case 'pizza': channel(f, 'swarm', 1.8); break;
     case 'bone': channel(f, 'gatling', 3); break;
-    case 'duck': put(m, 'strikes', { kind: 'duck', ...onTarget(m, f, 16, 8), r: 5.6, t: 0, time: 1.3, dmg: 170, by: f.id }); cast(f, .5);
+    case 'wood': f.rage = 6; f.hp = Math.min(100, f.hp + 25); break;
+    case 'pistol': channel(f, 'deadeye', 2.1); break;
+    case 'shield': channel(f, 'bounce', .5); shoot(m, f, 'shield', aimAt(m, f, 16), { speed: 15, dmg: 46, life: 4, r: .5, gore: 1, home: 19, pierce: true, chain: 7, again: .4 }); break;
+    case 'pan': wave(m, f, 8.5, 76, 6, { stun: 1.8, lift: 3 }, emit); cast(f, .5); break;
+    case 'nailer': channel(f, 'spikes', 2.2); break;
+    case 'bees': channel(f, 'hive', 2); break;
+    case 'guitar': channel(f, 'solo', 3.1); break;
+    case 'tesla': channel(f, 'thunder', 2.6); break;
+    case 'gnome': channel(f, 'revolt', 1.7); break;
+    case 'lance': channel(f, 'beam', 2.7, { rainbow: true }); break;
+    case 'duck': put(m, 'strikes', { kind: 'duck', ...onTarget(m, f, 16, 8), r: 5.6, t: 0, time: 1.3, dmg: 170, by: f.id, weapon: f.weapon }); cast(f, .5);
   }
 }
 
@@ -114,8 +154,9 @@ export function stepChannel(m, f, dt, emit) {
     case 'leap':
       if (c.landed) {
         f.ch = null;
-        emit('boom', { kind: 'quake', x: f.x, y: f.y, z: f.z, r: 6.2 });
-        blast(m, f, 6.2, 115, 9, f.id, { weapon: f.weapon, selfless: true, lift: 8 }, emit);
+        const r = c.r ?? 6.2;
+        emit('boom', { kind: c.r ? 'wave' : 'quake', x: f.x, y: f.y, z: f.z, r });
+        blast(m, f, r, c.dmg ?? 115, 9, f.id, { weapon: f.weapon, selfless: true, lift: 8 }, emit);
         return;
       }
       break;
@@ -135,6 +176,21 @@ export function stepChannel(m, f, dt, emit) {
       const a = f.yaw + (m.rng() - .5) * 3;
       shoot(m, f, 'pizza', { x: Math.sin(a), y: .5, z: Math.cos(a) }, { speed: 10, dmg: 30, life: 4, r: .35, gore: 1, home: 14 });
     } break;
+    case 'fan': if (pulse(.08)) { shot(m, f, rotate(aimAt(m, f, 20), (m.rng() - .5) * .09, (m.rng() - .5) * .04), 14, 14, emit); emit('attack', { who: f.id, weapon: f.weapon }); } break;
+    case 'deadeye': if (pulse(.3)) {
+      const far = e => Math.hypot(e.x - f.x, e.z - f.z), e = enemies(m, f).filter(e => !untouchable(e)).sort((a, b) => far(a) - far(b))[0];
+      if (!e) break;
+      const x = e.x - f.x, y = e.y + 1 - f.y - 1.25 * size(f), z = e.z - f.z, d = Math.hypot(x, y, z) || 1;
+      shot(m, f, { x: x / d, y: y / d, z: z / d }, 24, 40, emit); emit('attack', { who: f.id, weapon: f.weapon });
+    } break;
+    case 'spikes': if (pulse(.16)) for (let i = 0; i < 9; i++) {
+      const a = i / 9 * SPIN + c.t * 2.3;
+      shoot(m, f, 'nail', { x: Math.sin(a), y: 0, z: Math.cos(a) }, { speed: 22, dmg: 20, life: .45, r: .25, gore: .6 });
+    } break;
+    case 'hive': if (pulse(.1)) { const a = m.rng() * SPIN; shoot(m, f, 'bee', { x: Math.sin(a), y: .5, z: Math.cos(a) }, { ...bee, dmg: 13, life: 4 }); } break;
+    case 'solo': if (pulse(.42)) wave(m, f, 6.4, 24, 3, { stun: .3, lift: 2 }, emit); break;
+    case 'thunder': if (pulse(.5)) for (const e of enemies(m, f)) put(m, 'strikes', { kind: 'bolt', x: e.x + e.vx * .35, z: e.z + e.vz * .35, r: 1.9, t: 0, time: .6, dmg: 72, by: f.id, weapon: f.weapon }); break;
+    case 'revolt': if (pulse(.12)) { const a = m.rng() * SPIN; shoot(m, f, 'gnome', { x: Math.sin(a), y: .3, z: Math.cos(a) }, { speed: 7, dmg: 36, life: 4, r: .35, gore: .9, boom: 2.1, home: 8.5 }); } break;
     case 'gatling': if (pulse(.055)) { bones(m, f, aimAt(m, f, 18, .1), 1, { life: .7 }); emit('attack', { who: f.id, weapon: f.weapon }); }
   }
   if (c.t >= c.time) f.ch = null;

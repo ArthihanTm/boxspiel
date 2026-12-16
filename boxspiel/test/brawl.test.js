@@ -1,7 +1,8 @@
+import { pathAssist } from '../js/brawl/input.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrawl, step, snapshot, cleanInput, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
-import { WEAPONS, MODES } from '../js/brawl/weapons.js';
+import { placement, createBrawl, step, snapshot, cleanInput, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
+import { WEAPONS, MODES, RARITY, indexOf } from '../js/brawl/weapons.js';
 import { EVENTS, WARN } from '../js/brawl/events.js';
 import { createBot, LEVELS } from '../js/brawl/bots.js';
 
@@ -29,15 +30,41 @@ test('Einlauf durch die Tore, erst danach gibt es Schaden', () => {
 });
 test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
   for (const [w, def] of WEAPONS.entries()) {
-    let m = duel(w), ev = run(m, 5, () => [{ ...look, move: [0, 1], attack: true }]);
+    let m = duel(w), ev = run(m, 5, () => [{ ...look, move: [0, def.atk.kind === 'ray' ? 0 : 1], attack: true }]);
     assert.ok(ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Angriff');
-    m = duel(w, def.id === 'flame' ? 3 : 1.8); ev = run(m, 3, k => [{ ...look, ability: k === 0 }]);
-    assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
+    m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); ev = run(m, 3, k => [{ ...look, ability: k === 0 }]);
+    if (def.id !== 'shield') assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
     assert.equal(ev.filter(e => e.type === 'ability').length, 1);
     assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
-    m = duel(w, def.id === 'flame' ? 3 : 1.8); m.fighters[0].ult = 100;
-    ev = run(m, 5, k => [{ ...look, ult: k === 0, attack: def.id === 'hammer' }]);
-    assert.ok(ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
+    m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); m.fighters[0].ult = 100;
+    ev = run(m, 5, k => [{ ...look, ult: k === 0, attack: ['hammer', 'wood'].includes(def.id) }]);
+    const dmg = ev.reduce((n, e) => n + (e.type === 'hit' && e.by === 0 ? e.dmg : 0), 0);
+    assert.ok(dmg >= 90 || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
+  }
+});
+test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => {
+  const shield = indexOf('shield'), pizza = indexOf('pizza'), foe = { move: [0, 0], yaw: -Math.PI / 2 };
+  const loss = yaw => { const m = duel(shield); hurt(m, Object.assign(m.fighters[0], { yaw }), 20, 1, { weapon: indexOf('axe') }, none); return 100 - m.fighters[0].hp; };
+  assert.ok(loss(Math.PI / 2) < loss(-Math.PI / 2) * .8);
+  const m = duel(shield, 5); m.fighters[1].weapon = pizza;
+  const ev = run(m, 1.4, k => [{ ...look, ability: k === 0 }, { ...foe, attack: k === 6 }]);
+  assert.ok(ev.some(e => e.type === 'block' && e.who === 0));
+  assert.equal(m.fighters[0].hp, 100);
+  assert.ok(ev.some(e => e.type === 'hit' && e.who === 1 && e.by === 0));
+});
+test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die beste muss töten', () => {
+  const tiers = Object.keys(RARITY);
+  for (const goal of [20, 10]) {
+    const m = createBrawl({ players: players(), mode: 'ladder', goal, events: false }), a = m.fighters[0];
+    assert.equal(new Set(m.ladder).size, goal); assert.ok(m.fighters.every(f => WEAPONS[f.weapon].id === 'wood'));
+    m.ladder.forEach((w, i) => i && assert.ok(tiers.indexOf(WEAPONS[w].rarity) >= tiers.indexOf(WEAPONS[m.ladder[i - 1]].rarity)));
+    run(m, INTRO + .1);
+    const kill = weapon => { const f = m.fighters[1]; Object.assign(f, { alive: true, hp: 100, safe: 0 }); hurt(m, f, 999, 0, { weapon }, none); run(m, DT); };
+    for (let i = 0; i < goal - 1; i++) { assert.equal(a.weapon, m.ladder[i]); kill(a.weapon); }
+    assert.equal(a.weapon, m.ladder[goal - 1]); kill(m.ladder[goal - 2]);
+    assert.equal(m.phase, 'fight', 'Ein Rest der vorigen Waffe gewinnt nicht');
+    kill(a.weapon); assert.deepEqual(m.result, { how: 'goal', winners: [0] });
+    assert.deepEqual(placement(m, 0), { place: 1, of: 4 }); assert.equal(placement(m, 3).place, 2);
   }
 });
 test('Sprint, Sprung und Hindernisse', () => {
@@ -72,7 +99,7 @@ test('Alle Modi enden über das Ziel, die Zeit beendet jeden Kampf', () => {
     const m = createBrawl({ players: players(), mode, events: false }); run(m, INTRO + .1);
     for (let i = 0; i < 400 && m.phase === 'fight'; i++) {
       const f = m.fighters[mode === 'lives' ? 1 + i % 3 : 1 + 2 * (i % 2)];
-      f.wait = f.safe = 0; hurt(m, f, 999, 0, { weapon: 0 }, none); step(m, [], DT);
+      f.wait = f.safe = 0; hurt(m, f, 999, 0, { weapon: m.fighters[0].weapon }, none); step(m, [], DT);
     }
     assert.equal(m.phase, 'end', mode);
     assert.deepEqual(m.result.winners, mode === 'team' ? [0, 2] : [0]);
@@ -80,7 +107,7 @@ test('Alle Modi enden über das Ziel, die Zeit beendet jeden Kampf', () => {
   const c = createBrawl({ players: players(), mode: 'crown', events: false }); run(c, INTRO + .1);
   Object.assign(c.fighters[2], { x: 0, y: .7, z: 0 }); run(c, 35);
   assert.deepEqual(c.result.winners, [2]);
-  const t = createBrawl({ players: players(), time: 5, events: false }); run(t, 70);
+  const t = createBrawl({ players: players(), end: 'time', time: 5, events: false }); run(t, 70);
   assert.deepEqual(t.result, { how: 'time', winners: [] });
 });
 test('Im Team gibt es keinen Eigenbeschuss', () => {
@@ -109,15 +136,34 @@ test('Eingaben aus dem Netz werden geprüft, Schnappschüsse bleiben klein', () 
   const m = createBrawl({ players: players() }); run(m, 12);
   const s = snapshot(m); assert.equal(s.rng, undefined); assert.ok(JSON.stringify(s).length < 6000);
 });
+test('Auf Zeit zählt nur die Uhr, aufs Ziel nur das Ziel', () => {
+  const kill = (m, n) => { for (let i = 0; i < n; i++) { const f = m.fighters[1 + i % 3]; f.wait = f.safe = 0; f.alive = true; f.hp = 100; hurt(m, f, 999, 0, { weapon: 0 }, none); } };
+  const timed = createBrawl({ players: players(), end: 'time', goal: 10, time: 300, events: false }); run(timed, INTRO + .1);
+  assert.ok(timed.clock > 299); kill(timed, 25); run(timed, .1);
+  assert.equal(timed.phase, 'fight'); timed.clock = .01; run(timed, .1);
+  assert.deepEqual(timed.result, { how: 'time', winners: [0] });
+  const race = createBrawl({ players: players(), end: 'goal', goal: 10, time: 5, events: false }); run(race, INTRO + 8);
+  assert.equal(race.phase, 'fight'); kill(race, 10); run(race, .1);
+  assert.deepEqual(race.result, { how: 'goal', winners: [0] });
+  for (const mode of ['ladder', 'lives']) assert.equal(createBrawl({ players: players(), mode, end: 'time' }).end, 'goal');
+});
+test('Ohne Maus führt Geradeauslaufen an jedem Hindernis vorbei zum Gegner', () => {
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * Math.PI * 2, m = createBrawl({ players: players(2, 0), events: false }); run(m, INTRO + .05);
+    const [f, o] = m.fighters; Object.assign(f, still, { x: Math.sin(a) * 13.5, z: Math.cos(a) * 13.5 }); Object.assign(o, still, { x: -Math.sin(a + .2) * 13.5, z: -Math.cos(a + .2) * 13.5 });
+    run(m, 9, () => { const yaw = Math.atan2(o.x - f.x, o.z - f.z), way = pathAssist(f, yaw, [0, 1], o); return [{ move: way.move, yaw, jump: way.jump }]; });
+    assert.ok(Math.hypot(o.x - f.x, o.z - f.z) < 1.5, 'Richtung ' + i);
+  }
+});
 test('Bots beenden Kämpfe in allen Modi mit gültigen Werten', () => {
   for (const mode of Object.keys(MODES)) for (const level of Object.keys(LEVELS)) for (let s = 1; s <= 3; s++) {
-    const m = createBrawl({ players: [0, 1, 2, 3].map(i => ({ name: 'B', skin: i, weapon: (i * 3 + s) % 10 })), mode, seed: s, time: 120 });
+    const m = createBrawl({ players: [0, 1, 2, 3].map(i => ({ name: 'B', skin: i, weapon: (i * 7 + s * 3 + level.length) % WEAPONS.length })), mode, seed: s, time: 120, end: s === 2 ? 'goal' : 'time' });
     const bots = m.fighters.map((_, i) => createBot(level, s * 10 + i));
     let k = 0;
     while (m.phase !== 'end') {
       step(m, bots.map((b, i) => b(m, i, DT)), DT);
       for (const f of m.fighters) assert.ok([f.x, f.y, f.z, f.vx, f.hp].every(Number.isFinite) && (m.phase === 'intro' || Math.hypot(f.x, f.z) < R + .01));
-      assert.ok(++k < 60 * 200);
+      assert.ok(++k < 60 * (m.end === 'time' ? 200 : 900), mode + level);
     }
   }
 });

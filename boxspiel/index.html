@@ -19,6 +19,7 @@
   <header class="topbar">
     <button class="btn compact" id="controls" aria-label="Steuerung"><svg><use href="assets/icons.svg#help"/></svg><span>Steuerung</span></button>
     <div class="rightTools">
+      <button id="openSlots" class="btn teal" aria-label="Waffenautomat öffnen"><svg><use href="assets/icons.svg#coin"/></svg><b id="money">0</b><span>Automat</span></button>
       <button id="sound" class="btn round audio" title="Ton" aria-label="Ton"><svg><use href="assets/icons.svg#sound"/></svg></button>
       <button id="settings" class="btn round" title="Einstellungen" aria-label="Einstellungen"><svg><use href="assets/icons.svg#gear"/></svg></button>
     </div>
@@ -57,8 +58,8 @@
     <button class="btn round" id="next" aria-label="Nächster Kämpfer"><svg><use href="assets/icons.svg#right"/></svg></button>
   </section>
   <section id="armory" aria-label="Deine Waffe">
-    <div id="card" aria-live="polite"><h2 id="cardName"></h2><p id="cardTag"></p>
-      <dl><div><dt id="cardAbi"></dt><dd id="cardAbiText"></dd></div><div><dt id="cardUlt"></dt><dd id="cardUltText"></dd></div></dl></div>
+    <div id="card" aria-live="polite"><span id="cardTier" class="tier"></span><h2 id="cardName"></h2><p id="cardTag"></p>
+      <dl><div><dt id="cardAbi"></dt><dd id="cardAbiText"></dd></div><div><dt id="cardUlt"></dt><dd id="cardUltText"></dd></div></dl><p id="cardLock" hidden>Noch nicht gefunden. Gibt es nur am Automaten.</p></div>
     <div id="weapons"></div>
   </section>
 </main>
@@ -81,7 +82,7 @@
   </section>
   <section id="arms">
     <div id="weaponBox"><img id="weaponImg" alt=""><span id="weaponName"></span></div>
-    <div id="abi" class="skill"><b id="abiTime"></b><svg><use href="assets/icons.svg#star"/></svg><kbd>Rechtsklick</kbd><span id="abiName"></span></div>
+    <div id="abi" class="skill"><b id="abiTime"></b><svg><use href="assets/icons.svg#star"/></svg><kbd>C</kbd><span id="abiName"></span></div>
     <div id="ult" class="skill"><b id="ultTime"></b><svg><use href="assets/icons.svg#bolt"/></svg><kbd>F</kbd><span id="ultName"></span></div>
   </section>
   <div id="hintLine" hidden></div>
@@ -103,7 +104,22 @@
   <h2 id="setupTitle">Gegen Bots</h2>
   <div id="soloOptions"></div>
   <button class="setting" id="chaos"><span>Zufallsereignisse<small>Gewitter, Glatteis, Sägen, Meteoriten und mehr</small></span><i></i></button>
+  <button class="setting noMouse"><span>Ohne Maus spielen<small>Zielt von selbst. J Angriff, K Fähigkeit, L Ultimate</small></span><i></i></button>
   <button class="btn yellow wide" id="start">In die Arena<svg><use href="assets/icons.svg#play"/></svg></button>
+</dialog>
+
+<dialog id="slots" class="roomy" aria-labelledby="slotsTitle">
+  <button class="btn close" data-close aria-label="Schließen"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="slotsTitle">Waffenautomat</h2>
+  <div id="machine"><div id="reels" aria-hidden="true"></div></div>
+  <div id="slotResult" role="status"><strong id="slotName"></strong><span id="slotTier"></span></div>
+  <div id="slotButtons">
+    <button class="btn yellow" id="spin">Drehen<svg><use href="assets/icons.svg#coin"/></svg>50</button>
+    <button class="btn" id="useWeapon" hidden>Ausrüsten</button>
+    <span id="purse"><svg><use href="assets/icons.svg#coin"/></svg><b id="slotMoney">0</b></span>
+  </div>
+  <p id="slotNote"></p>
+  <ul id="odds" aria-label="Chancen pro Runde und gefundene Waffen"></ul>
 </dialog>
 
 <dialog id="online" class="roomy" aria-labelledby="onlineTitle">
@@ -134,6 +150,7 @@
   <button class="setting" id="shake"><span>Kamerawackeln<small>Aus für ruhigere Bewegungen</small></span><i></i></button>
   <button class="setting" id="blood"><span>Blut und Organe<small>Aus für buntes Konfetti statt Innereien</small></span><i></i></button>
   <button class="setting" id="touchMode"><span>Touch-Steuerung<small>Knöpfe auf dem Bildschirm einblenden</small></span><i></i></button>
+  <button class="setting noMouse"><span>Ohne Maus spielen<small>Zielt von selbst. J Angriff, K Fähigkeit, L Ultimate</small></span><i></i></button>
   <label class="field">Mausgeschwindigkeit<input type="range" id="speed" min=".3" max="2.5" step=".1"></label>
   <button class="btn yellow wide" data-close>Fertig</button>
 </dialog>
@@ -145,13 +162,16 @@
     <div><dt>Laufen / Sprinten</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>Umschalt</kbd></dd></div>
     <div><dt>Springen</dt><dd><kbd>Leertaste</kbd></dd></div>
     <div><dt>Ausweichrolle</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
-    <div><dt>Zielen / Angriff</dt><dd>Maus / Linksklick</dd></div>
-    <div><dt>Fähigkeit</dt><dd>Rechtsklick <kbd>C</kbd></dd></div>
-    <div><dt>Ultimate</dt><dd><kbd>F</kbd></dd></div>
+    <div><dt>Umsehen</dt><dd>Maus oder Pfeiltasten</dd></div>
+    <div><dt>Angriff</dt><dd>Linksklick <kbd>J</kbd></dd></div>
+    <div><dt>Fähigkeit</dt><dd><kbd>C</kbd> <kbd>K</kbd> Rechtsklick</dd></div>
+    <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>L</kbd></dd></div>
     <div><dt>Gegner anvisieren</dt><dd><kbd>Tab</kbd></dd></div>
     <div><dt>Publikum anheizen</dt><dd><kbd>G</kbd></dd></div>
     <div><dt>Waffe fürs nächste Leben</dt><dd><kbd>1</kbd> bis <kbd>0</kbd></dd></div>
   </dl>
+  <p>Kein Platz für eine Maus? Schalte in den Einstellungen <b>Ohne Maus spielen</b> ein. Dann wird immer der nächste Gegner anvisiert, mit Tab wechselst du.</p>
+  <p>Jeder Kill bringt eine Münze, ein Sieg viele, der zweite und dritte Platz ein paar. Am Waffenautomaten im Menü ziehst du damit neue Waffen, kaufen kann man sie nicht.</p>
   <p>Treffer und Zeit laden das Ultimate. Kills heilen dich. Abgetrennte Teile bleiben weg, bis du stirbst: Einarmig schlägst du langsamer, einbeinig humpelst du, ohne Arme kommt die Waffe zwischen die Zähne.</p>
   <button class="btn yellow wide" data-close>Alles klar</button>
 </dialog>
@@ -165,7 +185,7 @@
   <button id="quit" class="btn wide">Zum Menü</button>
 </dialog>
 <dialog id="end" class="roomy" aria-labelledby="endTitle">
-  <h2 id="endTitle"></h2><p id="endText"></p><div id="endCards"></div><p id="endNote" role="status"></p>
+  <h2 id="endTitle"></h2><p id="endText"></p><p id="prize" hidden><svg><use href="assets/icons.svg#coin"/></svg><b>+<span id="prizeSum"></span></b><span id="prizeNote"></span></p><div id="endCards"></div><p id="endNote" role="status"></p>
   <button id="again" class="btn yellow wide">Nochmal</button>
   <button id="toMenu" class="btn wide">Zum Menü</button>
 </dialog>

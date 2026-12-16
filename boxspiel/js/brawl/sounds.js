@@ -15,6 +15,13 @@ export function brawlSound(e, near = 1, own = false) {
       if (id === 'laser') { o(1700, 260, .2, .2, 'sawtooth'); o(850, 120, .22, .12, 'square'); }
       else if (id === 'duck') { o(520, 820, .09, .2, 'square'); o(780, 420, .12, .17, 'triangle', .08); }
       else if (id === 'bone') { b(1900, .1, .5); o(190, 45, .16, .45); }
+      else if (id === 'pistol') { b(2400, .07, .42); o(260, 60, .1, .3); }
+      else if (id === 'nailer') b(3200, .035, .22, 'bandpass', 2);
+      else if (id === 'tesla') { b(4200, .14, .3, 'highpass'); o(90, 60, .18, .2, 'sawtooth'); }
+      else if (id === 'guitar') for (const k of [1, 1.5, 2]) o(110 * k * (1 + Math.floor(Math.random() * 4) * .125), 108 * k, .3, .13, 'sawtooth');
+      else if (id === 'bees') for (let i = 0; i < 3; i++) o(230 + i * 22, 260 + i * 30, .3, .07, 'sawtooth', i * .05);
+      else if (id === 'gnome') { o(140, 60, .14, .35); o(700, 1200, .1, .1, 'square', .04); }
+      else if (id === 'pan') { b(900, .12, .2, 'bandpass', 1.1); }
       else if (id !== 'saw' && id !== 'flame') b(id === 'hammer' ? 420 : id === 'axe' ? 750 : 1600, .19, .22, 'bandpass', 1.1);
       break;
     case 'ability': o(240, 720, .2, .2, 'triangle'); b(1300, .25, .2, 'bandpass'); if (id === 'bone') { b(1500, .25, .7); o(150, 35, .3, .6); } break;
@@ -26,9 +33,12 @@ export function brawlSound(e, near = 1, own = false) {
       const p = Math.min(1.3, e.dmg / 45);
       if (e.dmg < 13) { b(1000 + Math.random() * 900, .05, .16, 'bandpass', 2); break; }
       b(2100, .08 + p * .06, .28 + p * .28); o(150 - p * 40, 45, .13 + p * .1, .4 + p * .3); b(520, .16, .25 * p + .1, 'bandpass', 3);
+      if (id === 'pan') for (const k of [1, 2.7]) o(620 * k, 600 * k, .5, .12 / k, 'triangle');
       if (own) o(980, 900, .05, .07, 'square');
       break;
     }
+    case 'block': o(1900, 1500, .18, .2, 'square'); b(3600, .08, .3, 'highpass'); break;
+    case 'arc': b(4600, .1, .3, 'highpass'); break;
     case 'sever': o(700, 90, .16, .24, 'sawtooth'); b(700, .3, .5, 'bandpass', 2.5); for (let i = 0; i < 4; i++) o(260 - i * 35, 70, .09, .15, 'sine', .08 + i * .05); cheer(.2); break;
     case 'kill': b(900, .4, .7, 'bandpass', .8); o(120, 28, .5, .8); for (let i = 0; i < 7; i++) o(160 + Math.random() * 240, 50, .1, .16, 'sine', .05 + i * .045); cheer(.28); if (own) [523, 659, 880].forEach((f, i) => tone(f, f, .16, .12, 'triangle', i * .06)); break;
     case 'boom': b(e.kind === 'wave' ? 500 : 900, e.r > 4 ? .9 : .5, .8); o(100, 24, e.r > 4 ? .9 : .5, .85); if (e.kind === 'bolt') b(4200, .2, .6, 'highpass'); if (e.kind === 'duck') { o(440, 900, .12, .3, 'square'); o(800, 300, .2, .3, 'triangle', .1); } break;
@@ -41,6 +51,20 @@ export function brawlSound(e, near = 1, own = false) {
     case 'crown': tone(660, 1320, .3, .16, 'triangle'); break;
     case 'hurry': case 'overtime': bell(2); break;
     case 'end': bell(3); cheer(.4); break;
+  }
+}
+
+// Waffenautomat. Je seltener der Fund, desto länger die Fanfare.
+export function slotSound(kind) {
+  if (!audio()) return;
+  if (kind === 'tick') tone(900 + Math.random() * 300, 700, .03, .05, 'square');
+  else if (kind === 'pull') { burst(500, .2, .3); tone(180, 420, .25, .14, 'sawtooth'); }
+  else if (kind === 'stop') { burst(1200, .06, .3); tone(320, 160, .09, .2, 'triangle'); }
+  else if (kind === 'double') [330, 262].forEach((f, i) => tone(f, f * .98, .2, .14, 'triangle', i * .13));
+  else {
+    const n = 3 + ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(kind);
+    [523, 659, 784, 1047, 1319, 1568, 2093].slice(0, n).forEach((f, i) => tone(f, f * 1.01, .3, .16, 'triangle', i * .08));
+    if (n > 5) cheer(.35);
   }
 }
 

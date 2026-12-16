@@ -1,8 +1,10 @@
 import { BOXERS, skinId } from '../roster.js';
 import { $, storage, showDialog, closeAll } from '../menu.js';
 import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.js';
-import { createBrawl, step, cleanInput, enemies } from './sim.js';
-import { WEAPONS, MODES, TIMES, weaponId } from './weapons.js';
+import { createBrawl, step, cleanInput, enemies, placement } from './sim.js';
+import { WEAPONS, MODES, TIMES, RARITY, SORTED, STARTERS, weaponId, indexOf } from './weapons.js';
+import { collection, owns, ownedList, roll, reward, COST } from './collection.js';
+import { slotMachine } from './slots.js';
 import { active } from './events.js';
 import { createBot, botNames, LEVELS } from './bots.js';
 import { createView } from './view.js';
@@ -13,29 +15,38 @@ import { network, ahead } from './net.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
 const DT = 1 / 60, view = createView($('c'));
-let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false;
+let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false, paid = false, prize = null;
 let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false;
 const playing = () => mode === 'play' && !document.querySelector('dialog[open]');
 
-const input = controls({ playing, pause, pick: pickWeapon, lockOn });
-const hud = makeHud(view, pickWeapon);
+const stash = collection(storage.get('arena-wallet'));
+const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, paid: stash.paid });
+const mine = () => ownedList(stash);
+
+const input = controls({ playing, pause, pick: n => { const i = mine()[n]; if (i !== undefined) pickWeapon(i); }, lockOn });
+const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
-const pick = { skin: skinId(storage.get('skin', 0)), weapon: weaponId(storage.get('weapon', 0)) };
-const setup = { mode: 'ffa', goal: 15, time: 180, level: 'mittel', players: 4, events: true, ...storage.get('arena-setup', {}) };
+const pick = { skin: skinId(storage.get('skin', 0)), weapon: weaponId(storage.get('weapon', -1)) };
+if (!owns(stash, pick.weapon)) pick.weapon = indexOf(STARTERS[0]);
+let seen = pick.weapon; // die Karte zeigt auch Waffen, die noch fehlen
+const setup = { mode: 'ffa', end: 'time', goal: 15, time: 300, level: 'mittel', players: 4, events: true, ...storage.get('arena-setup', {}) };
 if (!Object.hasOwn(MODES, setup.mode)) setup.mode = 'ffa';
 $('name').value = storage.get('name', ''); const myName = () => $('name').value.trim().slice(0, 14) || 'Du';
 $('name').onchange = () => storage.set('name', $('name').value.trim());
 
-const weaponButtons = WEAPONS.map((w, i) => {
-  const b = document.createElement('button'); b.style.setProperty('--c', w.color); b.title = w.name; b.setAttribute('aria-label', w.name);
-  b.innerHTML = `<img alt="" src="${view.weapon(i)}">`; b.onclick = () => { pick.weapon = i; storage.set('weapon', i); view.swing(i); uiSound('select'); show(); if (room) net.send({ type: 'pick', weapon: i }); };
-  $('weapons').append(b); return b;
-});
+function take(i) { pick.weapon = seen = i; storage.set('weapon', i); view.swing(i); show(); if (room) net.send({ type: 'pick', weapon: i }); }
+const weaponButtons = new Map(SORTED.map(i => {
+  const w = WEAPONS[i], b = document.createElement('button'); b.style.setProperty('--c', w.color); b.style.setProperty('--r', RARITY[w.rarity].color); b.title = w.name;
+  b.innerHTML = `<img alt="" src="${view.weapon(i)}">`; b.onclick = () => { uiSound('select'); if (owns(stash, i)) take(i); else { seen = i; show(); } };
+  $('weapons').append(b); return [i, b];
+}));
 const dots = BOXERS.map(() => $('choices').appendChild(document.createElement('i')));
 function show() {
-  const w = WEAPONS[pick.weapon]; $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin));
-  weaponButtons.forEach((b, i) => b.setAttribute('aria-pressed', i === pick.weapon));
+  const w = WEAPONS[seen], tier = RARITY[w.rarity], has = owns(stash, seen); $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin));
+  weaponButtons.forEach((b, i) => { const got = owns(stash, i), w = WEAPONS[i]; b.setAttribute('aria-pressed', i === pick.weapon); b.classList.toggle('locked', !got); b.classList.toggle('seen', i === seen && !got); b.setAttribute('aria-label', `${w.name}, ${RARITY[w.rarity].name}${got ? '' : ', noch nicht gefunden'}`); });
+  $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color); $('cardLock').hidden = has;
+  $('money').textContent = stash.money; $('openSlots').classList.toggle('ready', stash.money >= COST);
   $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = w.tag;
   $('cardAbi').textContent = w.abi.name; $('cardAbiText').textContent = w.abi.text; $('cardUlt').textContent = w.ult.name; $('cardUltText').textContent = w.ult.text;
 }
@@ -56,14 +67,16 @@ setting('.audio', 'sound', true, v => { setSound(v); $('sound').querySelector('u
 setting('#shake', 'shake', !matchMedia('(prefers-reduced-motion: reduce)').matches, v => { view.setShake(v); document.body.classList.toggle('calm', !v); });
 setting('#blood', 'blood', true, v => { view.setBlood(v); document.body.classList.toggle('noBlood', !v); });
 setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = v; document.body.classList.toggle('touch', v); });
+setting('.noMouse', 'keys', false, v => { input.noMouse = v; $('abi').querySelector('kbd').textContent = v ? 'K' : 'C'; $('ult').querySelector('kbd').textContent = v ? 'L' : 'F'; });
 $('speed').value = storage.get('mouse', 1); input.speed = Number($('speed').value); $('speed').oninput = () => { input.speed = Number($('speed').value); storage.set('mouse', input.speed); };
 
 // Auswahlfelder für Modus, Ziel, Zeit und Bots, einmal für Solo und einmal für Räume
 function options(root, value, change) {
-  const radio = (title, key, list) => { const f = document.createElement('fieldset'); f.innerHTML = `<legend>${title}</legend><div class="options ${key}"></div>`; for (const [v, label, sub] of list) { const l = document.createElement('label'); l.innerHTML = `<input type="radio" name="${root.id + key}" ${value[key] === v ? 'checked' : ''} ${change ? '' : 'disabled'}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>`; l.firstChild.onchange = () => change(key, v); f.lastChild.append(l); } return f; };
-  const { goals, unit } = MODES[value.mode], list = [radio('Modus', 'mode', Object.entries(MODES).map(([k, m]) => [k, m.name, m.text]))];
-  if (goals.length > 1) list.push(radio(unit === 'Leben' ? 'Leben pro Kämpfer' : `Ziel (${unit})`, 'goal', goals.map(g => [g, g])));
-  list.push(radio('Zeit', 'time', TIMES.map(t => [t, t / 60 + ' min'])));
+  const radio = (title, key, list) => { const f = document.createElement('fieldset'); f.innerHTML = `<legend>${title}</legend><div class="options by-${key}"></div>`; for (const [v, label, sub] of list) { const l = document.createElement('label'); l.innerHTML = `<input type="radio" name="${root.id + key}" ${value[key] === v ? 'checked' : ''} ${change ? '' : 'disabled'}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>`; l.firstChild.onchange = () => change(key, v); f.lastChild.append(l); } return f; };
+  const { goals, unit, timed } = MODES[value.mode], byTime = timed && value.end === 'time', list = [radio('Modus', 'mode', Object.entries(MODES).map(([k, m]) => [k, m.name, m.text]))];
+  if (timed) list.push(radio('Kampfende', 'end', [['time', 'Auf Zeit', 'Wer am Ende vorne liegt, gewinnt.'], ['goal', `Auf ${unit}`, 'Wer das Ziel zuerst erreicht, gewinnt.']]));
+  if (!byTime && goals.length > 1) list.push(radio(unit === 'Leben' ? 'Leben pro Kämpfer' : `Ziel (${unit})`, 'goal', goals.map(g => [g, g])));
+  if (byTime) list.push(radio('Zeit', 'time', TIMES.map(t => [t, t / 60 + ' min'])));
   if ('players' in value && value.mode !== 'team') list.push(radio('Kämpfer', 'players', [2, 3, 4].map(n => [n, n])));
   list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
   const keep = root.contains(document.activeElement) ? [...root.querySelectorAll('input')].indexOf(document.activeElement) : -1;
@@ -78,7 +91,7 @@ function screen(next) {
   if (next === 'play') { document.activeElement?.blur(); input.capture(); } else input.release();
 }
 function begin(m, seat, net = false) {
-  match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; settled = m.phase === 'end'; snapView = true;
+  match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
   view.reset(); hud.reset(); input.face(m.fighters[me].yaw); startAudio(); screen('play');
 }
 function solo() {
@@ -86,29 +99,42 @@ function solo() {
   const skins = [0, 1, 2, 3].filter(i => i !== pick.skin), guns = WEAPONS.map((_, i) => i).filter(i => i !== pick.weapon).sort(() => Math.random() - .5);
   const players = [{ name: myName(), ...pick }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i % 3], weapon: guns[i], bot: true }))];
   bots = players.map((p, i) => p.bot ? createBot(setup.level, seed + i) : null);
-  begin(createBrawl({ players, mode: setup.mode, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
+  begin(createBrawl({ players, mode: setup.mode, end: setup.end, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
 }
 function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showDialog('pause'); }
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); }
 function leave() { if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
 function settle(dt) {
+  if (!paid) { paid = true; const f = match.fighters[me]; // Kills des Bots, den man abgelöst hat, zählen nicht
+    prize = reward(stash, online ? 'online' : setup.level, { won: match.result.winners.includes(me), ...placement(match, me), kills: f.kills - (f.before ?? 0) }, online ? match.key : null); save(); show(); }
   if (settled ? !match.late : false) return;
   if ((endT += dt) < 3.4) return; settled = true; match.late = false; input.release();
   const win = match.result.winners, won = win.includes(me);
   $('endTitle').textContent = !win.length ? 'Unentschieden' : won ? 'Sieg!' : match.mode === 'team' ? 'Niederlage' : `${match.fighters[win[0]].name} gewinnt`;
   $('endText').textContent = won ? 'Das Publikum wischt sich das Blut aus dem Gesicht und jubelt.' : 'Immerhin liegt überall etwas von dir herum.';
+  $('prize').hidden = !prize;
+  if (prize) { $('prizeSum').textContent = prize.total; $('prizeNote').textContent = `${prize.kills} für Kills, ${prize.place} für ${won ? 'den Sieg' : `Platz ${placement(match, me).place}`}. Du hast jetzt ${stash.money}${stash.money >= COST ? ', das reicht für den Automaten.' : '.'}`; }
   $('endCards').replaceChildren(resultTable(match, me, view)); $('again').hidden = online; $('endNote').hidden = !online; $('endNote').textContent = 'Gleich geht es zurück in den Raum.';
   for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end');
 }
 function pickWeapon(i) {
-  if (!match || match.mode === 'ladder') return;
-  pick.weapon = i; storage.set('weapon', i); show(); uiSound('select');
+  if (!match || match.mode === 'ladder' || !owns(stash, i)) return;
+  pick.weapon = seen = i; storage.set('weapon', i); show(); uiSound('select');
   match.fighters[me].pick = i; if (online) net.send({ type: 'pick', weapon: i });
   if (match.fighters[me].alive) hud.say('Nächstes Leben: ' + WEAPONS[i].name, 'mid', 1.1);
 }
+// Ohne Maus ist immer jemand anvisiert: der Nächste, oder mit Tab der Reihe nach
+let chosen = 0;
+const nearest = () => { const f = match.fighters[me], d = o => Math.hypot(o.x - f.x, o.z - f.z); return enemies(match, f).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
+function nextTarget() { const ids = nearest().map(o => o[0]).sort((a, b) => a - b); input.target = ids.find(i => i > (input.target ?? -1)) ?? ids[0] ?? null; chosen = 2.5; }
+function autoTarget(dt) {
+  chosen -= dt; const list = nearest(), now = list.find(o => o[0] === input.target);
+  if (!now || chosen <= 0 && list[0][1] < 5 && now[1] > 9) input.target = list[0]?.[0] ?? null;
+}
 function lockOn() {
   if (!match) return;
+  if (input.noMouse) { nextTarget(); return; }
   const f = match.fighters[me], aim = input.aim(f), list = enemies(match, f).map(o => { const a = Math.atan2(o.x - f.x, o.z - f.z) - aim.yaw; return [Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 8 + Math.hypot(o.x - f.x, o.z - f.z) * .3, o.id]; }).sort((a, b) => a[0] - b[0]);
   input.target = input.target === null ? list[0]?.[1] ?? null : null;
 }
@@ -141,6 +167,15 @@ $('beginRoom').onclick = () => net.send({ type: 'begin' });
 const exitRoom = () => { net.stop(); room = null; $('room').hidden = true; $('lobby').hidden = false; history.replaceState(null, '', location.pathname); };
 $('leaveRoom').onclick = exitRoom; $('online').addEventListener('close', () => { if (room && mode === 'menu' && !online) exitRoom(); });
 $('copy').onclick = async () => { const link = `${location.origin}${location.pathname}?raum=${room.code}`; try { await navigator.clipboard.writeText(link); $('copy').lastElementChild.textContent = 'Kopiert!'; } catch { $('copyFallback').hidden = false; $('copyFallback').value = link; $('copyFallback').select(); } setTimeout(() => { $('copy').lastElementChild.textContent = 'Link kopieren'; }, 1600); };
+
+// --- Waffenautomat ---
+const slots = slotMachine({
+  view, state: () => stash,
+  spin() { startAudio(false); const r = roll(stash); if (r) { save(); } return r; },
+  done(i) { $('slots').close(); take(i); },
+});
+$('openSlots').onclick = () => { slots.open(); showDialog('slots'); };
+$('slots').addEventListener('close', show);
 
 // --- Knöpfe ---
 $('solo').onclick = () => { soloOptions(); showDialog('setup'); }; $('start').onclick = solo;
@@ -179,14 +214,15 @@ function advance(real, now) {
   if (mode === 'pause') { view.draw(match, 0, me, input.aim(match.fighters[me])); return; }
   const f = match.fighters[me], foe = () => { const t = match.fighters[input.target]; return t?.alive ? t : null; };
   if (input.target !== null && !foe()) input.target = null;
+  if (input.noMouse && f.alive && match.phase !== 'end') autoTarget(real);
   input.track(f, foe(), real); let aim = input.aim(f, foe());
   if (online) {
-    const d = input.read(aim, real); if (!playing()) { d.m = [0, 0]; d.b = 0; }
+    const d = input.read(aim, real, f, foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
     const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(3)), p: Number(d.p.toFixed(3)), b: bits }); sentAt = now; sentBits = bits; sentMove = mv; }
     match = smooth(ahead(snap, (now - snapAt) / 1000), real);
   } else if ((freeze -= real) <= 0) {
     acc = Math.min(.1, acc + real);
-    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT)) : { move: [0, 0] }; for (const e of step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT)) emit(e); }
+    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT, match.fighters[me], foe())) : { move: [0, 0] }; for (const e of step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT)) emit(e); }
   }
   if (!match) return;
   aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
@@ -196,8 +232,8 @@ function advance(real, now) {
 function hint() {
   if (input.touch || match.phase === 'end') return '';
   if (match.phase === 'intro') return match.t > 3.6 ? 'G: Publikum anheizen' : '';
-  const f = match.fighters[me]; if (!document.pointerLockElement && playing()) return 'Klick ins Bild, um die Maus zu fangen';
-  return f.alive && f.ult >= 100 ? 'F: Ultimate' : match.clock > 165 && match.t < 24 ? 'Tab: Gegner anvisieren' : '';
+  const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Klick ins Bild, um die Maus zu fangen';
+  return f.alive && f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: Angriff, K: Fähigkeit, L: Ultimate, Tab: nächster Gegner' : 'Tab: Gegner anvisieren' : '';
 }
 function noise() { // Motoren und Wind nach Entfernung
   const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(match) === 'storm' ? 1 : 0 };

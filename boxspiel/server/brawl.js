@@ -2,7 +2,7 @@
 // entscheidet der Server. Freie Plätze und Verbindungsabbrüche übernehmen Bots.
 import { randomBytes, randomInt } from 'node:crypto';
 import { createBrawl, step, snapshot, cleanInput, SEATS } from '../js/brawl/sim.js';
-import { MODES, TIMES, weaponId } from '../js/brawl/weapons.js';
+import { WEAPONS, MODES, TIMES, ENDS, weaponId } from '../js/brawl/weapons.js';
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
 
@@ -32,8 +32,9 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
     const { options } = room, seed = randomInt(2 ** 32), names = botNames(SEATS, seed);
     if (room.open) options.mode = Object.keys(MODES)[randomInt(Object.keys(MODES).length)];
     const players = room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, bot: !p.ws }
-      : { name: names[i], skin: i, weapon: randomInt(10), bot: true });
+      : { name: names[i], skin: i, weapon: randomInt(WEAPONS.length), bot: true });
     room.match = createBrawl({ ...options, players, seed });
+    room.match.key = randomBytes(6).toString('hex'); // damit ein Sieg nur einmal ausgezahlt wird
     room.bots = players.map((_, i) => createBot(options.level, seed + i + 1));
     room.events = []; room.over = 0;
     for (const p of humans(room)) p.input = { b: 0 };
@@ -64,7 +65,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
     send(ws, { type: 'seat', seat, token: p.token });
     const f = room.match?.fighters[seat];
     if (f) { // Nachzügler übernehmen einen Bot
-      Object.assign(f, { bot: false, name: p.name, skin: p.skin, pick: p.weapon });
+      Object.assign(f, { bot: false, name: p.name, skin: p.skin, pick: p.weapon, before: f.kills });
       send(ws, { type: 'start', state: snapshot(room.match), late: true });
     }
     info(room);
@@ -92,7 +93,8 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
         info(room);
       }
       if (msg.type === 'options' && host && !room.open && !room.match) {
-        const { mode, goal, time, level } = msg;
+        const { mode, end, goal, time, level } = msg;
+        if (ENDS.includes(end)) room.options.end = end;
         if (Object.hasOwn(MODES, mode)) room.options.mode = mode;
         const { goals } = MODES[room.options.mode];
         room.options.goal = goals.includes(goal) ? goal : goals[0];
@@ -129,7 +131,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
     if (rooms.size >= 128) return error('full');
     let code;
     do { code = makeCode(); } while (rooms.has(code));
-    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', goal: 15, time: 180, level: 'mittel' }, match: null, begin: Date.now() + wait, events: [] };
+    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', end: 'time', goal: 15, time: 180, level: 'mittel' }, match: null, begin: Date.now() + wait, events: [] };
     rooms.set(code, room);
     assign(ws, room, msg);
   }

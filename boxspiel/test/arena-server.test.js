@@ -39,12 +39,12 @@ test('Privater Raum: Bots füllen auf, Nachzügler ersetzen Bots, Rückkehr nach
   assert.equal((await b.next('seat')).seat, 1);
   b.send({ type: 'options', mode: 'crown' }); // nur der Gastgeber darf
   b.send({ type: 'begin' });
-  a.send({ type: 'options', mode: 'team', goal: 35, time: 120, level: 'leicht' });
+  a.send({ type: 'options', mode: 'team', end: 'time', goal: 35, time: 120, level: 'leicht' });
   a.send({ type: 'begin' });
   const { state } = await a.next('start');
-  assert.deepEqual([state.mode, state.goal, state.clock], ['team', 35, 120]);
+  assert.deepEqual([state.mode, state.end, state.goal, state.clock], ['team', 'time', 35, 120]);
   assert.deepEqual(state.fighters.map(f => f.bot), [false, false, true, true]);
-  assert.equal(state.fighters[1].weapon, 0);
+  assert.equal(state.fighters[1].weapon, 10);
 
   c.send({ type: 'join', code: room.code, name: 'Cem', weapon: 5 });
   assert.equal((await c.next('seat')).seat, 2);

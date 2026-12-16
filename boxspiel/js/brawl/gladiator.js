@@ -63,8 +63,13 @@ export function gladiator(scene) {
       const up = f.cheer ? 1 : ease(clamp(Math.min(a.t / .2, (a.time - a.t) / .2)));
       return { hand: V(k * .3, lerp(1.2, 1.95, up), .1), dir: V(k * .12 * Math.sin(time * 11), 1, 0), both: up > .5 };
     }
+    if (id === 'shield' || id === 'lance') { // beide stoßen nach vorne
+      const q = a?.kind === 'atk' ? a.t < a.wind ? -.15 : .37 * (1 - ease(clamp((a.t - a.wind) / (a.time - a.wind)))) : ch === 'guard' || ch === 'rush' ? .15 : 0;
+      if (id === 'shield') return { hand: V(k * (ch === 'guard' ? .05 : .24), 1.02, .4 + q), dir: V(0, 1, 0) };
+      return { hand: V(k * .38, 1.02, .2 + q), dir: V(-k * .08, .12 + clamp(f.pitch ?? 0, -.8, .8), 1), gun: true };
+    }
     if (gun) {
-      const kick = a?.kind === 'atk' ? Math.exp(-Math.abs(a.t - a.wind) * 18) * (id === 'saw' || id === 'flame' ? .04 : .2) : 0;
+      const kick = a?.kind === 'atk' ? Math.exp(-Math.abs(a.t - a.wind) * 18) * (WEAPONS[f.weapon].atk.loop ? .04 : .2) : 0;
       const buzz = id === 'saw' ? Math.sin(time * 90) * .012 : 0;
       const poke = id === 'saw' && (a?.kind === 'atk' || ch) ? .16 : 0;
       // Die Säge ragt in Ruhe schräg nach oben außen, damit man sie auch von hinten sieht
