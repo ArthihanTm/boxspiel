@@ -80,7 +80,8 @@ function options(root, value, change) {
   if (!byTime && goals.length > 1) list.push(radio(unit === 'lives' ? 'Lives per fighter' : `Goal (${unit})`, 'goal', goals.map(g => [g, g])));
   if (byTime) list.push(radio('Time', 'time', TIMES.map(t => [t, t / 60 + ' min'])));
   if ('players' in value && value.mode !== 'team') list.push(radio('Fighters', 'players', [2, 3, 4].map(n => [n, n])));
-  list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
+  if ('fill' in value) list.unshift(radio('Empty spots', 'fill', [[true, 'Fill with bots', 'Always four fighters.'], [false, 'No bots', 'Only the people in the room.']]));
+  if (value.fill !== false) list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
   const keep = root.contains(document.activeElement) ? [...root.querySelectorAll('input')].indexOf(document.activeElement) : -1;
   root.replaceChildren(...list); if (keep >= 0) root.querySelectorAll('input')[keep]?.focus({ preventScroll: true });
 }
@@ -136,7 +137,7 @@ function settle(dt) {
   if (endT < 3.4) return; settled = true; match.late = false; input.release();
   const win = match.result.winners, won = win.includes(me);
   $('endTitle').textContent = !win.length ? 'Draw' : won ? 'You win!' : match.mode === 'team' ? 'Defeat' : `${match.fighters[win[0]].name} wins`;
-  $('endText').textContent = won ? 'The crowd wipes the blood off their faces and cheers.' : 'At least there’s a bit of you everywhere.';
+  $('endText').textContent = match.result.how === 'left' ? 'Everyone else left the arena.' : won ? 'The crowd wipes the blood off their faces and cheers.' : 'At least there’s a bit of you everywhere.';
   $('prize').hidden = !prize;
   if (prize) { $('prizeSum').textContent = prize.total; $('prizeNote').textContent = `${prize.kills} for kills, ${prize.place} for ${won ? 'the win' : `place ${placement(match, me).place}`}. You now have ${stash.money}${stash.money >= COST ? ', enough for the slot machine.' : '.'}`; }
   $('endCards').replaceChildren(resultTable(match, me, view)); $('again').hidden = online; $('endNote').hidden = !online; $('endNote').textContent = 'Back to the room in a moment.';
@@ -167,13 +168,13 @@ function lockOn() {
 const net = network({
   seat(s) { me = s; $('netError').hidden = true; },
   room(r) {
-    room = r; const host = r.players[me]?.host; if (!r.playing && mode !== 'menu') { match = null; online = false; engines({}); screen('menu'); }
+    room = r; const host = r.players[me]?.host, fill = r.options.fill !== false, alone = !fill && r.players.filter(p => p && !p.away).length < 2; if (!r.playing && mode !== 'menu') { match = null; online = false; engines({}); screen('menu'); }
     if (r.playing && mode !== 'menu') return;
     $('lobby').hidden = true; $('room').hidden = false; $('roomTitle').textContent = r.code ? 'Your room' : 'Arena found'; $('invite').hidden = !r.code; $('roomCode').textContent = r.code ?? '';
-    $('seats').replaceChildren(...r.players.map((p, i) => { const d = document.createElement('div'); if (p) { const a = new Image(), b = new Image(), s = document.createElement('span'); a.src = view.face(p.skin); b.src = view.weapon(p.weapon); a.alt = ''; b.alt = WEAPONS[p.weapon].name; s.textContent = p.name + (i === me ? ' (you)' : '') + (p.away ? ' …' : ''); d.append(a, s, b); if (p.host && r.code) d.className = 'host'; } else { d.className = 'empty'; d.textContent = 'Open, or a bot fills in'; } return d; }));
+    $('seats').replaceChildren(...r.players.map((p, i) => { const d = document.createElement('div'); if (p) { const a = new Image(), b = new Image(), s = document.createElement('span'); a.src = view.face(p.skin); b.src = view.weapon(p.weapon); a.alt = ''; b.alt = WEAPONS[p.weapon].name; s.textContent = p.name + (i === me ? ' (you)' : '') + (p.away ? ' …' : ''); d.append(a, s, b); if (p.host && r.code) d.className = 'host'; } else { d.className = 'empty'; d.textContent = fill ? 'Open, or a bot fills in' : 'Open'; } return d; }));
     $('roomOptions').hidden = !r.code; if (r.code) options($('roomOptions'), r.options, host ? (k, v) => net.send({ type: 'options', [k]: v, ...(k === 'mode' ? {} : { goal: k === 'goal' ? v : r.options.goal }) }) : null);
-    $('beginRoom').hidden = !(host && r.code); const until = performance.now() + (r.left ?? 0);
-    clearInterval(room.timer); const tell = () => { $('roomText').textContent = r.code ? host ? 'Send the link to your friends and start when everyone is here.' : 'The host starts the match.' : `Starting in ${Math.max(0, Math.ceil((until - performance.now()) / 1000))} s. Bots fill the empty spots.`; if (room !== r) clearInterval(r.timer); }; tell(); if (!r.code) r.timer = setInterval(tell, 250);
+    $('beginRoom').hidden = !(host && r.code) || r.playing; $('beginRoom').disabled = alone; const until = performance.now() + (r.left ?? 0);
+    clearInterval(room.timer); const tell = () => { $('roomText').textContent = r.playing ? 'A match is running. You join the next one.' : r.code ? alone ? 'Without bots you need at least two players.' : host ? 'Send the link to your friends and start when everyone is here.' : 'The host starts the match.' : `Random mode: ${MODES[r.options.mode].name}. Starting in ${Math.max(0, Math.ceil((until - performance.now()) / 1000))} s. Bots fill the empty spots.`; if (room !== r) clearInterval(r.timer); }; tell(); if (!r.code) r.timer = setInterval(tell, 250);
     showDialog('online');
   },
   start(state) { state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false; },

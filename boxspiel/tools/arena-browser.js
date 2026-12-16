@@ -109,6 +109,17 @@ try {
   console.log('Online-Raum, Bewegung beim anderen und Rückkehr bestanden');
   await a.context().close(); await b.context().close();
 
+  // Raum ohne Bots zu zweit, danach gibt einer auf
+  const x = await page(), y = await page();
+  await click(x, 'multi'); await click(x, 'host'); await x.waitForSelector('#room:not([hidden]) #roomCode:not(:empty)');
+  await x.locator('#roomOptions label', { hasText: 'No bots' }).click(); await until(x, () => document.getElementById('beginRoom').disabled); await shot(x, 'nobots-alone');
+  await click(y, 'multi'); await y.fill('#code', await x.locator('#roomCode').textContent()); await y.locator('#join button').click();
+  await until(x, () => !document.getElementById('beginRoom').disabled); await shot(x, 'nobots-room'); await click(x, 'beginRoom'); for (const p of [x, y]) await fight(p);
+  assert.equal(await y.evaluate(() => arena.match.fighters.filter(f => !f.bot).length + '/' + arena.match.fighters.length), '2/2'); await y.waitForTimeout(900); await shot(y, 'nobots');
+  await y.keyboard.press('p'); await click(y, 'quit'); await x.waitForSelector('#end[open]', { timeout: 15000 }); assert.equal(await x.locator('#endTitle').textContent(), 'You win!'); await shot(x, 'nobots-end');
+  await click(y, 'multi'); await click(y, 'quick'); await until(y, () => /Random mode: \w/.test(document.getElementById('roomText').textContent)); await shot(y, 'quick');
+  console.log('Raum ohne Bots und schnelles Spiel bestanden'); await x.context().close(); await y.context().close();
+
   // Hochformat mit Touch
   const c = await page({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   await shot(c, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(c, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(c, 'touch');

@@ -64,6 +64,7 @@ export function makeHud(view, onPick, owned) {
       }
       case 'spawn': if (e.who === me) { killer = null; splat = 0; say('Fresh meat!', 'mid', .9); } break;
       case 'ult': if (e.who !== me) say(`${f.name}: ${WEAPONS[e.weapon].ult.name}!`, 'bad', 1.2); else say(WEAPONS[e.weapon].ult.name + '!', 'good', 1.3); break;
+      case 'left': say(`${f.name} left!`, 'bad', 2); break;
       case 'crown': say(e.who === me ? 'You have the crown!' : `${f.name} has the crown!`, e.who === me ? 'good' : 'bad', 1.5); break;
       case 'event': say(EVENTS[e.kind].name + '!', 'big', 1.7); break;
       case 'hurry': say('30 seconds left!', 'mid', 1.5); break;

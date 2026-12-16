@@ -42,7 +42,7 @@ Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are on
 - **Play without a mouse** (when starting a match and in the settings) always aims at the nearest enemy. Tab switches targets. J, K and L are attack, ability and ultimate.
 - Events: Thunderstorm, Ice Age with drifting controls, Sawmill, Meteor Shower, Moon Gravity, Blood Frenzy, Blackout and Weapon Roulette.
 - After a match, a short highlight replay shows the winner's best moment, such as a multikill, a clutch at low health or the winning kill. A click or Space skips it. There is none after a draw or if the winner has no kills.
-- Online there are private rooms with a code and link, and a quick match. Bots fill empty spots. If you lose connection, your spot is kept for 45 seconds.
+- Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
 - The settings can replace blood and organs with confetti and turn off camera shake.
 
 ## Classic boxing

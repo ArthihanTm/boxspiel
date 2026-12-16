@@ -52,7 +52,7 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
   if (mode === 'crown') m.crown = { x: 0, z: 0, by: -1 };
   m.fighters = players.slice(0, SEATS).map((p, i) => ({
     id: i, name: p.name, skin: p.skin ?? 0, weapon: mode === 'ladder' ? m.ladder[0] : weaponId(p.weapon), home: null, pick: null, bot: !!p.bot, team: mode === 'team' ? i % 2 : i,
-    kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, swing: 0, ...fresh(),
+    kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, gone: false, swing: 0, ...fresh(),
   }));
   for (const f of m.fighters) toGate(f, f.id, R + 5);
   return m;
@@ -106,11 +106,11 @@ function stepClock(m, dt, emit) {
 }
 
 // Einheiten der Wertung: Teams oder einzelne Kämpfer
-const rank = (m, s) => m.mode === 'lives' ? s.lives * 1000 + s.kills : Math.floor(s.score);
+const rank = (m, s) => s.gone ? -1 : m.mode === 'lives' ? s.lives * 1000 + s.kills : Math.floor(s.score);
 export function ranking(m) {
   const list = m.mode === 'team'
-    ? [0, 1].map(team => ({ team, score: m.teams[team], who: m.fighters.filter(f => f.team === team).map(f => f.id) }))
-    : m.fighters.map(f => ({ team: f.team, score: f.score, lives: f.lives, kills: f.kills, who: [f.id] }));
+    ? [0, 1].map(team => { const list = m.fighters.filter(f => f.team === team); return { team, score: m.teams[team], who: list.map(f => f.id), gone: list.every(f => f.gone) }; })
+    : m.fighters.map(f => ({ team: f.team, score: f.score, lives: f.lives, kills: f.kills, who: [f.id], gone: f.gone }));
   return list.sort((a, b) => rank(m, b) - rank(m, a));
 }
 // Platz 1 ist der beste. Gleichstand teilt sich den Platz.
@@ -118,7 +118,15 @@ export function placement(m, id) {
   const list = ranking(m), mine = list.find(u => u.who.includes(id));
   return { place: 1 + list.filter(u => rank(m, u) > rank(m, mine)).length, of: list.length };
 }
+// Jemand verlässt den Kampf endgültig und kein Bot springt ein
+export function retire(m, id) {
+  const f = m.fighters[id];
+  if (m.phase === 'end') return;
+  Object.assign(f, { gone: true, out: true, alive: false, lives: 0, act: null, ch: null });
+  if (m.crown?.by === id) Object.assign(m.crown, { by: -1, x: f.x, z: f.z });
+}
 function judge(m, emit) {
+  if (m.fighters.some(f => f.gone) && ranking(m).filter(u => !u.gone).length < 2) { finish(m, 'left', emit); return; }
   if (m.end === 'time') return;
   if (m.mode === 'lives') { if (m.fighters.length > 1 && m.fighters.filter(f => !f.out).length <= 1) finish(m, 'goal', emit); }
   else if (ranking(m)[0]?.score >= m.goal) finish(m, 'goal', emit);
