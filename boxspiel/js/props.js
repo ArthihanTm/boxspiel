@@ -94,7 +94,7 @@ function duck(g) {
   badge(g,[.051,.189,.191],.061,C.purple);
 }
 
-function prop(parent,id) {
+export function prop(parent,id) {
   const g = group(parent);
   [mango,disco,fish,pizza,duck][id](g);
   return bake(g);
@@ -103,12 +103,7 @@ function prop(parent,id) {
 // Die Bilder werden erst beim ersten Öffnen benötigt. Es kommt kein weiterer
 // WebGL-Kontext hinzu, der aktuelle Ring bleibt unberührt.
 export function previews(renderer) {
-  const cache = new Map(), size = 192;
-  return (kind,id) => {
-    const key = kind+id;
-    if (cache.has(key)) return cache.get(key);
-    const scene = new T.Scene(), cam = new T.OrthographicCamera(-.5,.5,.5,-.5,.02,10);
-    cam.position.z = 3;
+  return (kind,id) => photo(renderer,kind+id,scene=>{
     let model;
     if (kind==='boxer') {
       const head = makeHead(scene,id,BOXERS[id]);
@@ -129,6 +124,15 @@ export function previews(renderer) {
       model.scale.setScalar(id<2?.96:1.27);
       model.rotation.set(.15,-.27,id<2?-.49:-.2);
     }
+  });
+}
+
+const cache = new Map();
+export function photo(renderer,key,build) {
+    if (cache.has(key)) return cache.get(key);
+    const size = 192, scene = new T.Scene(), cam = new T.OrthographicCamera(-.5,.5,.5,-.5,.02,10);
+    cam.position.z = 3;
+    build(scene);
     const target = new T.WebGLRenderTarget(size,size,{samples:4});
     const old = res.value.clone(), oldColor = new T.Color(), alpha = renderer.getClearAlpha();
     renderer.getClearColor(oldColor);
@@ -150,7 +154,6 @@ export function previews(renderer) {
     const url = canvas.toDataURL();
     cache.set(key,url);
     return url;
-  };
 }
 
 function beam(parent) {
@@ -177,7 +180,7 @@ export function equipment(scene,cam,particles) {
     const mat = new T.MeshBasicMaterial({ color:i%2?0xad5eff:0x53e9ef });
     return add(scene,new T.TorusGeometry(.17+i*.046,.014,8,30),mat,undefined,undefined,0);
   });
-  function effects(m,actor,hands,time,menu) {
+  function effects(m,actor,hands,time,menu,near) {
     rings.forEach(r=>r.visible=false);
     for (const who of [0,1]) {
       const own = who===0 && !menu;
@@ -213,7 +216,7 @@ export function equipment(scene,cam,particles) {
         obj.rotation.y=(own?-1:1)*(.4+.82*attack);
         obj.rotation.z = -.032+.095*Math.sin(time*4);
         if (a && t>.77 && back<.51) {
-          target.set(0,1.55,own?.26:1.42);
+          target.set(0,1.55,own?.26:1.42+near);
           ray.connect(obj.localToWorld(point.set(-.31,.23,0)),target);
         }
       } else if (f.item===3) {

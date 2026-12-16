@@ -1,0 +1,429 @@
+// Arenaregeln ohne Grafik. Läuft gleich im Browser und auf dem Server.
+// Blickrichtung yaw: vorwärts ist (sin, cos). Eingabe move ist [rechts, vorwärts].
+import { makeRng } from '../game.js';
+import { WEAPONS, MODES, weaponId } from './weapons.js';
+import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.js';
+import { useAbility, useUltimate, stepChannel, fire } from './skills.js';
+
+export const SPIN = Math.PI * 2, R = 17, GATE = 15.2, SEATS = 4;
+export const INTRO = 7, ENTER = 3.4, WALK = 2.6, RESPAWN = 2.6;
+export const MOVE = { walk: 4.7, sprint: 7.8, jump: 7.2, gravity: 19, radius: .42 };
+export const DODGE = { time: .42, cost: 24, speed: 11, from: .02, to: .34 };
+// Abgetrennte Teile als Bits. Bis zum Tod wächst nichts nach.
+export const PART = { armL: 1, armR: 2, legL: 4, legR: 8, eyeL: 16, eyeR: 32 };
+export const ARMS = 3, LEGS = 12, EYES = 48;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+
+// Runde Hindernisse. Niedrige kann man betreten.
+export const BLOCKS = [{ x: 0, z: 0, r: 3.1, h: .7 }];
+for (let i = 0; i < 4; i++) {
+  const a = (i + .5) * Math.PI / 2, b = a + .42;
+  BLOCKS.push({ x: Math.sin(a) * 10.5, z: Math.cos(a) * 10.5, r: .95, h: 6 });
+  BLOCKS.push({ x: Math.sin(b) * 7, z: Math.cos(b) * 7, r: 1.25, h: 1 });
+}
+export const gateAngle = i => i * Math.PI / 2;
+export const groundAt = (x, z, y) => {
+  let h = 0;
+  for (const b of BLOCKS) if (y >= b.h - .3 && Math.hypot(x - b.x, z - b.z) < b.r + .15) h = Math.max(h, b.h);
+  return h;
+};
+
+const IDLE = Object.freeze({ move: [0, 0] });
+export function cleanInput(d) {
+  const num = (v, a, b) => Number.isFinite(v) ? clamp(v, a, b) : 0, b = Number.isInteger(d.b) ? d.b : 0;
+  return { move: Array.isArray(d.m) ? [num(d.m[0], -1, 1), num(d.m[1], -1, 1)] : [0, 0],
+    yaw: num(d.y, -1e4, 1e4), pitch: num(d.p, -1.2, 1.2), attack: !!(b & 1), sprint: !!(b & 2), jump: !!(b & 4),
+    ability: !!(b & 8), ult: !!(b & 16), taunt: !!(b & 32), dodge: b & 64 ? -1 : b & 128 ? 1 : 0 };
+}
+
+export function createBrawl({ players = [], mode = 'ffa', goal, time = 180, events = true, seed = 1 } = {}) {
+  mode = Object.hasOwn(MODES, mode) ? mode : 'ffa';
+  const rng = makeRng(seed), { goals } = MODES[mode];
+  const m = {
+    mode, goal: goals.includes(goal) ? goal : goals[0],
+    phase: 'intro', t: 0, tick: 0, clock: time, over: 0, result: null, next: 1, rng, events,
+    event: null, wait: firstWait(rng), bag: [], lastEvent: null,
+    shots: [], zones: [], strikes: [], saws: [], crown: null, teams: [0, 0], first: false,
+  };
+  if (mode === 'crown') m.crown = { x: 0, z: 0, by: -1 };
+  m.fighters = players.slice(0, SEATS).map((p, i) => ({
+    id: i, name: p.name, skin: p.skin ?? 0, weapon: mode === 'ladder' ? 0 : weaponId(p.weapon), home: null, pick: null, bot: !!p.bot, team: mode === 'team' ? i % 2 : i,
+    kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, swing: 0, ...fresh(),
+  }));
+  for (const f of m.fighters) toGate(f, f.id, R + 5);
+  return m;
+}
+const fresh = () => ({
+  alive: true, wait: 0, safe: 0, hp: 100, st: 100, ult: 0, cd: 0, lost: 0, bleed: 0, burn: 0, burnBy: -1, stun: 0, slide: 0, giant: 0,
+  act: null, ch: null, air: false, jumped: 0, sprint: false, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0, streak: 0, multi: 0, multiT: 0, hitBy: -1, hitT: 0, tauntCd: 0,
+});
+function toGate(f, i, r) {
+  const a = gateAngle(i);
+  Object.assign(f, { x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a + Math.PI });
+}
+export const put = (m, list, item) => { m[list].push({ id: m.next++, ...item }); };
+export const enemies = (m, f) => m.fighters.filter(o => o.alive && o.id !== f.id && (m.mode !== 'team' || o.team !== f.team));
+export const size = f => f.giant > 0 ? 1.7 : 1;
+export const attackOf = f => WEAPONS[f.weapon].atk;
+// Einhändig geht es langsamer. Ohne Arme steckt die Waffe zwischen den Zähnen.
+export const handicap = f => [1, 1.18, 1.18, 1.45][f.lost & ARMS];
+
+export function step(m, inputs, dt) {
+  const events = [], emit = (type, data = {}) => events.push({ type, ...data });
+  m.t += dt; m.tick++;
+  if (m.phase === 'end') return events;
+  if (m.phase === 'intro') {
+    const passed = at => m.t - dt < at && m.t >= at;
+    m.fighters.forEach((f, i) => { if (passed(.5 + i * 1.1)) emit('entrance', { who: i }); });
+    for (const n of [3, 2, 1]) if (passed(INTRO - n * .6)) emit('count', { n });
+    if (m.t >= INTRO) { m.phase = 'fight'; for (const f of m.fighters) f.safe = 1; emit('start'); }
+  } else {
+    stepClock(m, dt, emit);
+    if (m.phase === 'end') return events;
+    if (m.events) stepEvent(m, dt, emit);
+    stepHazards(m, dt, emit);
+  }
+  for (const f of m.fighters) stepFighter(m, f, inputs[f.id] ?? IDLE, dt, emit);
+  separate(m);
+  stepShots(m, dt, emit);
+  stepZones(m, dt, emit);
+  if (m.phase === 'fight') { if (m.crown) stepCrown(m, dt, emit); judge(m, emit); }
+  return events;
+}
+
+function stepClock(m, dt, emit) {
+  const before = m.clock;
+  m.clock = Math.max(0, m.clock - dt);
+  if (before > 30 && m.clock <= 30) emit('hurry');
+  if (m.clock) return;
+  const [a, b] = ranking(m);
+  if (!b || rank(m, a) !== rank(m, b) || m.over > 45) finish(m, 'time', emit);
+  else { if (!m.over) emit('overtime'); m.over += dt; }
+}
+
+// Einheiten der Wertung: Teams oder einzelne Kämpfer
+const rank = (m, s) => m.mode === 'lives' ? s.lives * 1000 + s.kills : Math.floor(s.score);
+export function ranking(m) {
+  const list = m.mode === 'team'
+    ? [0, 1].map(team => ({ team, score: m.teams[team], who: m.fighters.filter(f => f.team === team).map(f => f.id) }))
+    : m.fighters.map(f => ({ team: f.team, score: f.score, lives: f.lives, kills: f.kills, who: [f.id] }));
+  return list.sort((a, b) => rank(m, b) - rank(m, a));
+}
+function judge(m, emit) {
+  if (m.mode === 'lives') { if (m.fighters.length > 1 && m.fighters.filter(f => !f.out).length <= 1) finish(m, 'goal', emit); }
+  else if (ranking(m)[0]?.score >= m.goal) finish(m, 'goal', emit);
+}
+function finish(m, how, emit) {
+  const [a, b] = ranking(m);
+  stopEvent(m);
+  m.strikes = []; m.shots = []; m.zones = [];
+  for (const f of m.fighters) { f.act = f.ch = null; f.burn = f.bleed = 0; }
+  m.phase = 'end'; m.t = 0;
+  m.result = { how, winners: b && rank(m, a) === rank(m, b) ? [] : a.who };
+  emit('end', m.result);
+}
+
+function stepCrown(m, dt, emit) {
+  const c = m.crown, king = m.fighters[c.by];
+  if (king?.alive) { c.x = king.x; c.z = king.z; king.score += dt; return; }
+  const f = m.fighters.find(o => o.alive && Math.hypot(o.x - c.x, o.z - c.z) < 1.1);
+  if (f) { c.by = f.id; emit('crown', { who: f.id }); }
+}
+
+function stepFighter(m, f, input, dt, emit) {
+  if (!f.alive) {
+    if (!f.out && (f.wait -= dt) <= 0) respawn(m, f, emit);
+    return;
+  }
+  const ev = active(m), fight = m.phase === 'fight';
+  for (const k of ['safe', 'cd', 'stun', 'slide', 'giant', 'hitT', 'multiT', 'tauntCd', 'jumped']) f[k] = Math.max(0, f[k] - dt);
+  if (!f.multiT) f.multi = 0;
+  if (fight) f.ult = Math.min(100, f.ult + dt * (ev === 'frenzy' ? 14 : 2.2));
+  if (f.bleed > 0) { f.bleed -= dt; wound(m, f, 4 * dt, f.hitT ? f.hitBy : -1, 'bleed', emit); }
+  if (f.alive && f.burn > 0) { f.burn -= dt; wound(m, f, 13 * dt, f.burnBy, 'flame', emit); }
+  if (!f.alive) return;
+
+  const entering = m.phase === 'intro' && m.t < ENTER;
+  if (entering) input = { move: [0, WALK / MOVE.walk], yaw: gateAngle(f.id) + Math.PI };
+  if (Number.isFinite(input.yaw)) f.yaw = input.yaw;
+  f.pitch = input.pitch ?? 0;
+
+  if (f.act) {
+    f.act.t += dt;
+    if (f.act.kind === 'atk' && !f.act.done && f.act.t >= f.act.wind) { f.act.done = true; if (fight) fire(m, f, emit); }
+    if (f.act && f.act.t >= f.act.time) f.act = null;
+  }
+  if (f.ch) stepChannel(m, f, dt, emit);
+
+  const free = !f.stun && !entering;
+  if (free && input.dodge && f.act?.kind !== 'dodge' && f.st >= DODGE.cost && !f.ch && (f.lost & LEGS) !== LEGS) {
+    f.st -= DODGE.cost;
+    f.act = { kind: 'dodge', dir: input.dodge, t: 0, time: DODGE.time };
+    emit('dodge', { who: f.id });
+  }
+  if (free && fight && !f.ch) {
+    if (input.ult && f.ult >= 100) { f.ult = 0; f.safe = 0; f.act = null; emit('ult', { who: f.id, weapon: f.weapon }); useUltimate(m, f, emit); }
+    else if (input.ability && !f.cd && f.act?.kind !== 'dodge') {
+      f.cd = WEAPONS[f.weapon].abi.cd; f.safe = 0; f.act = null;
+      emit('ability', { who: f.id, weapon: f.weapon }); useAbility(m, f, emit);
+    }
+  }
+  if (free && fight && !f.act && !f.ch && input.attack) {
+    const a = attackOf(f), slow = a.loop ? 1 : handicap(f);
+    f.swing = 1 - f.swing; f.safe = 0;
+    f.act = { kind: 'atk', t: 0, wind: a.wind * slow, time: a.time * slow, done: false, n: f.swing };
+    emit('attack', { who: f.id, weapon: f.weapon });
+  }
+  if (free && input.taunt && !f.act && !f.tauntCd) {
+    f.act = { kind: 'taunt', t: 0, time: 1.3 }; f.tauntCd = 7;
+    if (fight) f.ult = Math.min(100, f.ult + 10);
+    emit('taunt', { who: f.id, skin: f.skin });
+  }
+  move(m, f, free || entering ? input : IDLE, dt, ev, emit);
+}
+
+const PACE = { spin: 1.35, beam: .35, gatling: .55, whirl: .5, blades: .9 };
+function move(m, f, input, dt, ev, emit) {
+  let [side, ahead] = input.move;
+  if (ev === 'frost') { // wandernder Stick
+    const t = m.event.t + f.id * 2.7;
+    side += .42 * Math.sin(t * 1.3) + .2 * Math.sin(t * 3.1); ahead += .34 * Math.sin(t * .9 + 1.4);
+  }
+  const n = Math.max(1, Math.hypot(side, ahead)), legs = ((f.lost & 4) ? 1 : 0) + ((f.lost & 8) ? 1 : 0);
+  const sprint = !!input.sprint && ahead > .2 && f.st > 1 && !legs && f.ch?.kind !== 'beam';
+  f.st = sprint ? Math.max(0, f.st - 16 * dt) : Math.min(100, f.st + (f.act ? 14 : 26) * dt);
+  f.sprint = sprint;
+  const busy = f.act?.kind === 'atk' ? (attackOf(f).loop ? .95 : .8) : f.act?.kind === 'taunt' ? 0 : 1;
+  const speed = (sprint ? MOVE.sprint : MOVE.walk) * [1, .66, .34][legs] * busy * (PACE[f.ch?.kind] ?? 1) * (ev === 'frenzy' ? 1.15 : 1) * (WEAPONS[f.weapon].atk.kind === 'melee' ? 1.14 : 1) / n;
+  const s = Math.sin(f.yaw), c = Math.cos(f.yaw);
+  let tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, grip = f.air ? 3.5 : f.slide ? 3 : ev === 'frost' ? 1.6 : 13;
+  if (f.act?.kind === 'dodge') {
+    const k = f.act.dir, v = DODGE.speed * (1 - .5 * f.act.t / f.act.time);
+    tx = -c * k * v; tz = s * k * v; grip = 30;
+  }
+  if (f.ch?.kind === 'rush') { tx = s * f.ch.speed; tz = c * f.ch.speed; grip = 40; }
+  const k = 1 - Math.exp(-grip * dt);
+  f.vx += (tx - f.vx) * k; f.vz += (tz - f.vz) * k;
+  if (ev === 'storm') {
+    const gust = (f.air ? 24 : 17) * (.65 + .35 * Math.sin(m.event.t * 2)) * dt;
+    f.vx += Math.sin(m.event.dir) * gust; f.vz += Math.cos(m.event.dir) * gust;
+  }
+  if (input.jump && !f.air && legs < 2 && !f.jumped) {
+    f.vy = MOVE.jump * (legs ? .8 : 1); f.air = true; f.jumped = .2; emit('jump', { who: f.id });
+  }
+  f.vy -= MOVE.gravity * (ev === 'moon' ? .32 : 1) * dt;
+  f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
+  collide(m, f);
+  const ground = groundAt(f.x, f.z, f.y);
+  if (f.y <= ground) {
+    if (f.air && f.vy < -5) emit('land', { who: f.id });
+    f.y = ground; f.vy = 0; f.air = false;
+    if (f.ch?.kind === 'leap' && f.ch.t > .15) f.ch.landed = true;
+  } else if (f.y > ground + .12) f.air = true;
+}
+
+function collide(m, f) {
+  for (const b of BLOCKS) {
+    if (f.y >= b.h - .3) continue;
+    const dx = f.x - b.x, dz = f.z - b.z, d = Math.hypot(dx, dz) || 1e-6, min = b.r + MOVE.radius;
+    if (d < min) { f.x = b.x + dx / d * min; f.z = b.z + dz / d * min; }
+  }
+  const d = Math.hypot(f.x, f.z), max = R - MOVE.radius;
+  if (d > max && !(m.phase === 'intro' && m.t < ENTER)) { f.x *= max / d; f.z *= max / d; }
+}
+function separate(m) {
+  const list = m.fighters.filter(f => f.alive);
+  for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
+    const a = list[i], b = list[j], dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 1e-6, lack = .85 - d;
+    if (lack <= 0 || Math.abs(a.y - b.y) > 1.6) continue;
+    a.x += dx / d * lack / 2; a.z += dz / d * lack / 2; b.x -= dx / d * lack / 2; b.z -= dz / d * lack / 2;
+    collide(m, a); collide(m, b);
+  }
+}
+
+// --- Schaden, Körperteile, Tod ---
+export const untouchable = f => f.safe > 0 || (f.act?.kind === 'dodge' && f.act.t >= DODGE.from && f.act.t <= DODGE.to);
+
+export function hurt(m, f, dmg, by, o, emit) {
+  if (!f.alive || m.phase !== 'fight') return false;
+  const a = m.fighters[by];
+  if (a && a !== f && m.mode === 'team' && a.team === f.team) return false;
+  if (untouchable(f)) { emit('evade', { who: f.id, by }); return false; }
+  if (active(m) === 'frenzy') dmg *= 1.4;
+  if (a?.giant) dmg *= 1.7;
+  if (f.giant) dmg *= .45;
+  if (o.far && WEAPONS[f.weapon].atk.kind === 'melee') dmg *= .65; // Nahkämpfer halten Beschuss besser aus
+  if (a && a !== f) { f.hitBy = by; f.hitT = 3; a.ult = Math.min(100, a.ult + dmg * .3); }
+  const weight = f.giant ? .3 : 1;
+  if (o.kx || o.kz || o.ky) {
+    f.vx += (o.kx ?? 0) * weight; f.vz += (o.kz ?? 0) * weight;
+    if (o.ky) { f.vy = Math.max(f.vy, o.ky * weight); f.air = true; }
+    f.slide = Math.max(f.slide, Math.min(.5, Math.hypot(o.kx ?? 0, o.kz ?? 0) * .04));
+  }
+  if (o.burn) { f.burn = Math.max(f.burn, o.burn); f.burnBy = by; }
+  if (o.stun && !f.giant) { f.stun = Math.max(f.stun, o.stun); f.act = f.ch = null; }
+  f.hp -= dmg;
+  emit('hit', { who: f.id, by, dmg: Math.round(dmg * 10) / 10, weapon: o.weapon });
+  if (f.hp > 0 && m.rng() < (o.gore ?? .6) * dmg / 100) sever(m, f, emit);
+  if (f.hp <= 0) die(m, f, by, o.weapon, emit);
+  return true;
+}
+// Schaden ohne Treffer: Blutverlust und Feuer
+function wound(m, f, dmg, by, weapon, emit) {
+  if (f.safe || m.phase !== 'fight') return;
+  f.hp -= dmg;
+  if (f.hp <= 0) die(m, f, by, weapon, emit);
+}
+
+export function sever(m, f, emit) {
+  // Arme und Beine fliegen öfter als Augen
+  const pool = [1, 1, 2, 2, 4, 4, 8, 8, 16, 32].filter(p => !(f.lost & p));
+  if (!pool.length) return;
+  const part = pool[Math.floor(m.rng() * pool.length)];
+  f.lost |= part; f.bleed = 3; f.parts++;
+  emit('sever', { who: f.id, part });
+}
+
+const WILD = { bolt: ['melt', 'boom'], meteor: ['boom'], saws: ['half'], bleed: ['drop'], duck: ['boom'], flame: ['melt'] };
+function die(m, f, by, weapon, emit) {
+  const credit = m.fighters[by] && by !== f.id ? by : f.hitT > 0 ? f.hitBy : -1, a = m.fighters[credit];
+  const ways = typeof weapon === 'number' ? WEAPONS[weapon].deaths : WILD[weapon] ?? ['boom'];
+  const e = { who: f.id, by: credit, weapon, how: ways[Math.floor(m.rng() * ways.length)], lost: f.lost, ended: f.streak };
+  f.alive = false; f.deaths++; f.wait = RESPAWN; f.act = f.ch = null; f.hp = 0; f.streak = f.multi = 0; f.giant = 0;
+  if (m.mode === 'lives' && --f.lives <= 0) { f.out = true; e.out = true; }
+  if (m.crown?.by === f.id) Object.assign(m.crown, { by: -1, x: f.x, z: f.z });
+  if (a) {
+    a.kills++; a.streak++; a.multi = a.multiT > 0 ? a.multi + 1 : 1; a.multiT = 4.5;
+    if (a.alive) { a.hp = Math.min(100, a.hp + 35); a.ult = Math.min(100, a.ult + 25); a.bleed = 0; }
+    if (m.mode === 'ffa' || m.mode === 'ladder') a.score++;
+    if (m.mode === 'team') m.teams[a.team]++;
+    if (m.mode === 'ladder' && a.score < WEAPONS.length) { a.weapon = a.score; a.cd = 0; a.act = a.ch = null; e.next = a.weapon; }
+    Object.assign(e, { multi: a.multi, streak: a.streak });
+    if (!m.first) { m.first = true; e.first = true; }
+  }
+  emit('kill', e);
+}
+
+function respawn(m, f, emit) {
+  // Das Tor, das am weitesten von allen Gegnern entfernt ist
+  const free = i => {
+    const a = gateAngle(i), x = Math.sin(a) * GATE, z = Math.cos(a) * GATE;
+    return Math.min(30, ...enemies(m, f).map(o => Math.hypot(o.x - x, o.z - z))) + m.rng();
+  };
+  const [far] = [0, 1, 2, 3].map(i => [free(i), i]).sort((a, b) => b[0] - a[0])[0].slice(1);
+  Object.assign(f, fresh(), { ult: f.ult, safe: 1.6 });
+  if (f.pick != null && m.mode !== 'ladder') { f[f.home == null ? 'weapon' : 'home'] = f.pick; f.pick = null; }
+  toGate(f, far, GATE);
+  emit('spawn', { who: f.id, yaw: f.yaw });
+}
+
+// --- Trefferflächen ---
+const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Zielhilfe: Blickrichtung leicht auf den nächstbesten Gegner im Sichtkegel ziehen.
+export function aimAt(m, f, range, cone = .14) {
+  let best = null, off = Infinity;
+  for (const o of enemies(m, f)) {
+    const d = Math.hypot(o.x - f.x, o.z - f.z);
+    if (d > range + 2) continue;
+    const a = Math.abs(turn(Math.atan2(o.x - f.x, o.z - f.z) - f.yaw));
+    if (a < cone + .4 / Math.max(1, d) && a < off) { off = a; best = o; }
+  }
+  if (!best) return { x: Math.sin(f.yaw) * Math.cos(f.pitch), y: Math.sin(f.pitch), z: Math.cos(f.yaw) * Math.cos(f.pitch), target: null };
+  const dx = best.x - f.x, dy = best.y + 1.05 * size(best) - f.y - 1.25 * size(f), dz = best.z - f.z, d = Math.hypot(dx, dy, dz) || 1;
+  return { x: dx / d, y: dy / d, z: dz / d, target: best };
+}
+export function melee(m, f, o, emit, hitOnce) {
+  const reach = o.range * size(f);
+  for (const e of enemies(m, f)) {
+    if (hitOnce?.[e.id]) continue;
+    const dx = e.x - f.x, dz = e.z - f.z, d = Math.hypot(dx, dz);
+    if (d > reach + (size(e) - 1) * .4 || Math.abs(e.y - f.y) > 1.9 * size(f)) continue;
+    if (d > .7 && Math.abs(turn(Math.atan2(dx, dz) - f.yaw)) > o.arc) continue;
+    if (hitOnce) hitOnce[e.id] = 1;
+    const k = (o.knock ?? 0) / (d || 1);
+    hurt(m, e, o.dmg, f.id, { weapon: f.weapon, gore: o.gore, burn: o.burn, kx: dx * k, kz: dz * k }, emit);
+  }
+}
+export function blast(m, at, r, dmg, knock, by, o, emit) {
+  const { x, z, y = 0 } = at;
+  for (const f of m.fighters) {
+    if (!f.alive || (by === f.id && o.selfless)) continue;
+    const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz);
+    if (d > r + .3 || Math.abs(f.y - y) > r + .5) continue;
+    const k = 1 - .55 * clamp(d / r), self = by === f.id ? .35 : 1, push = knock * k / (d || 1);
+    hurt(m, f, dmg * k * self, by, { gore: 1, ...o, kx: dx * push, kz: dz * push, ky: (o.lift ?? knock * .6) * k }, emit);
+  }
+}
+
+function stepShots(m, dt, emit) {
+  m.shots = m.shots.filter(s => {
+    s.t += dt;
+    const owner = m.fighters[s.by], steer = (o, y, v, k) => {
+      const dx = o.x - s.x, dy = o.y + y - s.y, dz = o.z - s.z, d = Math.hypot(dx, dy, dz) || 1;
+      s.vx += (dx / d * v - s.vx) * k; s.vy += (dy / d * v - s.vy) * k; s.vz += (dz / d * v - s.vz) * k;
+      return d;
+    };
+    if (s.home) { // sucht den nächsten Gegner
+      const far = o => Math.hypot(o.x - s.x, o.z - s.z), o = enemies(m, owner).sort((a, b) => far(a) - far(b))[0];
+      if (o) steer(o, 1, s.home, 1 - Math.exp(-5 * dt));
+    } else if (s.back && s.t > s.life / 2) {
+      if (!s.turned) { s.turned = true; s.hit = {}; }
+      if (!owner.alive || steer(owner, 1.2, s.back, 1) < .9) return false;
+    }
+    if (s.grav) s.vy -= s.grav * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    for (const f of enemies(m, owner)) {
+      if (s.hit[f.id] || Math.hypot(f.x - s.x, f.z - s.z) > s.r + MOVE.radius * size(f) || s.y < f.y - .15 || s.y > f.y + 2 * size(f)) continue;
+      s.hit[f.id] = 1;
+      if (s.boom) { explode(m, s, emit); return false; }
+      const v = Math.hypot(s.vx, s.vz) || 1;
+      const hit = hurt(m, f, s.dmg, s.by, { weapon: s.weapon, gore: s.gore, far: true, kx: s.vx / v * 2, kz: s.vz / v * 2, stun: s.pull ? .5 : 0 }, emit);
+      if (hit && s.pull && f.alive) {
+        const dx = owner.x - f.x, dz = owner.z - f.z, d = Math.hypot(dx, dz) || 1, p = Math.min(24, d * 3.4);
+        f.vx = dx / d * p; f.vz = dz / d * p; f.vy = 3; f.air = true; f.slide = .5;
+      }
+      if (!s.pierce) return false;
+    }
+    const wall = Math.hypot(s.x, s.z) > R - .2, block = BLOCKS.find(b => s.y < b.h && Math.hypot(s.x - b.x, s.z - b.z) < b.r);
+    if (s.bounce) {
+      if (wall || block) { // an der Fläche spiegeln
+        const cx = wall ? 0 : block.x, cz = wall ? 0 : block.z, d = Math.hypot(s.x - cx, s.z - cz) || 1, nx = (s.x - cx) / d, nz = (s.z - cz) / d;
+        const dot = s.vx * nx + s.vz * nz;
+        if (wall ? dot > 0 : dot < 0) { s.vx -= 1.8 * dot * nx; s.vz -= 1.8 * dot * nz; }
+      }
+      if (s.y < .22) { s.y = .22; s.vy = Math.abs(s.vy) * .62; emit('squeak', { x: s.x, z: s.z }); }
+    } else if ((wall || block || s.y < .05) && !s.turned) {
+      if (!s.back) return false;
+      s.t = Math.max(s.t, s.life / 2);
+    }
+    if (s.t < s.life) return true;
+    if (s.boom) explode(m, s, emit);
+    return false;
+  });
+}
+function explode(m, s, emit) {
+  emit('boom', { kind: s.kind, x: s.x, y: s.y, z: s.z, r: s.boom });
+  blast(m, { x: s.x, z: s.z, y: Math.max(0, s.y - 1) }, s.boom, s.dmg, 8, s.by, { weapon: s.weapon, gore: s.gore, far: true }, emit);
+}
+
+function stepZones(m, dt, emit) {
+  m.zones = m.zones.filter(z => {
+    const tick = Math.floor((z.t + dt) / .2) > Math.floor(z.t / .2), owner = m.fighters[z.by], hole = z.kind === 'hole';
+    z.t += dt;
+    for (const f of enemies(m, owner)) {
+      const dx = z.x - f.x, dz = z.z - f.z, d = Math.hypot(dx, dz) || 1e-6;
+      if (d > z.r) continue;
+      if (hole && !untouchable(f)) { const p = 80 * dt * (1.1 - d / z.r * .5); f.vx += dx / d * p; f.vz += dz / d * p; }
+      if (tick && (!hole || d < 1.8) && f.y < 1.6) hurt(m, f, z.dps * .2, z.by, { weapon: z.weapon, gore: hole ? 2 : .3, burn: hole ? 0 : .7 }, emit);
+    }
+    if (z.t < z.time) return true;
+    if (hole) { emit('boom', { kind: 'hole', x: z.x, y: 0, z: z.z, r: 3 }); blast(m, { x: z.x, z: z.z }, 3, 35, 9, z.by, { weapon: z.weapon, selfless: true }, emit); }
+    return false;
+  });
+}
+
+// Nur was Mitspieler sehen müssen. Zahlen werden fürs Netz gerundet.
+export function snapshot(m) {
+  const { rng, bag, wait, lastEvent, next, ...rest } = m;
+  return JSON.parse(JSON.stringify(rest, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v));
+}

@@ -23,8 +23,8 @@ export function animateState(m,elapsed) {
   const dt = Math.min(.065,Math.max(0,elapsed));
   if (m.phase==='down') return {...m,down:{...m.down,t:m.down.t+dt}};
   if (m.phase!=='fight') return m;
-  return {...m,fighters:m.fighters.map(f=>{
-    const a=f.act;
+  return {...m,fighters:m.fighters.map(g=>{
+    const f={...g,x:g.x+g.vx*dt,z:g.z+g.vz*dt}, a=f.act;
     if (!a) return f;
     const t=a.type==='punch'&&!a.done ? Math.min(a.windup,a.t+dt) : a.t+dt;
     return {...f,act:{...a,t}};

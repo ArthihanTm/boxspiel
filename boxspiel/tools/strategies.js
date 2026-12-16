@@ -1,5 +1,5 @@
 // Aufruf: node tools/strategies.js  -> Siegquote einfacher Spielweisen gegen den Bot
-import { createMatch, step, skipBreak, NO_INPUT, riseMarker, makeRng } from '../js/game.js';
+import { createMatch, step, skipBreak, gap, NO_INPUT, riseMarker, makeRng } from '../js/game.js';
 import { createBot, LEVELS } from '../js/bot.js';
 const DT = 1 / 60, N = 100;
 const spam = (...list) => () => { let i = 0; return (m, me) => me.act ? {} : { punch: list[i++ % list.length] }; };
@@ -24,7 +24,8 @@ for (const [name, make] of Object.entries(styles)) {
       while (m.phase !== 'end') {
         const [me, op] = m.fighters, d = m.down;
         const mine = m.phase === 'fight' ? play(m, me, op) : d?.who === 0 && d.count > 0 && Math.abs(riseMarker(d) - d.zone) < 0.02 && m.tick % 3 === 0 ? { tap: true } : {};
-        step(m, [{ ...NO_INPUT, ...mine }, bot(m, 1, DT)], DT); skipBreak(m);
+        const move = [0, gap(m) > 1.8 ? 1 : 0]; // nachrücken, bis der Schlag reicht
+        step(m, [{ ...NO_INPUT, move, ...mine }, bot(m, 1, DT)], DT); skipBreak(m);
       }
       if (m.result.winner === 0) win++;
     }

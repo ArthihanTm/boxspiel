@@ -6,7 +6,7 @@
     "start": "node server.js",
     "build": "node tools/build.js",
     "test": "node --test",
-    "test:browser": "node tools/browser.js",
+    "test:browser": "node tools/browser.js && node tools/arena-browser.js",
     "vendor": "node tools/vendor.js"
   },
   "dependencies": {

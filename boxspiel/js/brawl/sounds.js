@@ -1,0 +1,63 @@
+// Geräusche der Arena, alle im Browser erzeugt.
+import { audio, burst, tone, cheer, bell } from '../sound.js';
+import { WEAPONS } from './weapons.js';
+
+// near: 0 (weit weg) bis 1 (direkt am Ohr)
+export function brawlSound(e, near = 1, own = false) {
+  if (!audio()) return;
+  const n = .12 + near * .88, b = (f, d, v, t, q) => burst(f, d, Math.max(.002, v * n), t, q), o = (f, g, d, v, t, w) => tone(f, g, d, Math.max(.002, v * n), t, w);
+  const id = WEAPONS[e.weapon]?.id;
+  switch (e.type) {
+    case 'entrance': bell(1); cheer(.3); break;
+    case 'count': tone(440, 430, .16, .2, 'square'); break;
+    case 'start': tone(880, 870, .5, .22, 'square'); tone(1320, 1300, .5, .14, 'square'); cheer(.36); break;
+    case 'attack':
+      if (id === 'laser') { o(1700, 260, .2, .2, 'sawtooth'); o(850, 120, .22, .12, 'square'); }
+      else if (id === 'duck') { o(520, 820, .09, .2, 'square'); o(780, 420, .12, .17, 'triangle', .08); }
+      else if (id === 'bone') { b(1900, .1, .5); o(190, 45, .16, .45); }
+      else if (id !== 'saw' && id !== 'flame') b(id === 'hammer' ? 420 : id === 'axe' ? 750 : 1600, .19, .22, 'bandpass', 1.1);
+      break;
+    case 'ability': o(240, 720, .2, .2, 'triangle'); b(1300, .25, .2, 'bandpass'); if (id === 'bone') { b(1500, .25, .7); o(150, 35, .3, .6); } break;
+    case 'ult': [196, 262, 392, 523].forEach((f, i) => o(f, f * 1.02, .4, .2, 'sawtooth', i * .07)); b(600, .6, .35); cheer(.3); break;
+    case 'dodge': b(800, .2, .12, 'bandpass', 1); break;
+    case 'jump': if (own) o(210, 380, .11, .08, 'triangle'); break;
+    case 'land': b(300, .1, .16); break;
+    case 'hit': { // nass und knochig
+      const p = Math.min(1.3, e.dmg / 45);
+      if (e.dmg < 13) { b(1000 + Math.random() * 900, .05, .16, 'bandpass', 2); break; }
+      b(2100, .08 + p * .06, .28 + p * .28); o(150 - p * 40, 45, .13 + p * .1, .4 + p * .3); b(520, .16, .25 * p + .1, 'bandpass', 3);
+      if (own) o(980, 900, .05, .07, 'square');
+      break;
+    }
+    case 'sever': o(700, 90, .16, .24, 'sawtooth'); b(700, .3, .5, 'bandpass', 2.5); for (let i = 0; i < 4; i++) o(260 - i * 35, 70, .09, .15, 'sine', .08 + i * .05); cheer(.2); break;
+    case 'kill': b(900, .4, .7, 'bandpass', .8); o(120, 28, .5, .8); for (let i = 0; i < 7; i++) o(160 + Math.random() * 240, 50, .1, .16, 'sine', .05 + i * .045); cheer(.28); if (own) [523, 659, 880].forEach((f, i) => tone(f, f, .16, .12, 'triangle', i * .06)); break;
+    case 'boom': b(e.kind === 'wave' ? 500 : 900, e.r > 4 ? .9 : .5, .8); o(100, 24, e.r > 4 ? .9 : .5, .85); if (e.kind === 'bolt') b(4200, .2, .6, 'highpass'); if (e.kind === 'duck') { o(440, 900, .12, .3, 'square'); o(800, 300, .2, .3, 'triangle', .1); } break;
+    case 'squeak': o(680, 1050, .06, .1, 'square'); break;
+    case 'spawn': o(160, 640, .24, .15, 'triangle'); break;
+    case 'taunt': for (let i = 0; i < 3; i++) o([522, 175, 255, 327][e.skin] * (1 + i * .33), 180, .15, .15, 'triangle', i * .13); cheer(.15); break;
+    case 'warning': for (let i = 0; i < 4; i++) tone(i % 2 ? 480 : 620, i % 2 ? 470 : 610, .26, .14, 'square', i * .3); break;
+    case 'event': tone(70, 180, .8, .4, 'sawtooth'); burst(500, .9, .4); cheer(.25); break;
+    case 'swap': if (own) tone(300, 900, .14, .16, 'triangle'); break;
+    case 'crown': tone(660, 1320, .3, .16, 'triangle'); break;
+    case 'hurry': case 'overtime': bell(2); break;
+    case 'end': bell(3); cheer(.4); break;
+  }
+}
+
+// Motor, Flamme und Strahl laufen, solange jemand in der Nähe sie benutzt.
+const loops = {};
+export function engines(levels) {
+  const a = audio();
+  if (!a) return;
+  const { ctx, master, noise } = a, t = ctx.currentTime;
+  if (!loops.ready) {
+    loops.ready = true;
+    const gain = k => { const g = loops[k] = ctx.createGain(); g.gain.value = 0; g.connect(master); return g; };
+    const motor = ctx.createBiquadFilter(); motor.type = 'lowpass'; motor.frequency.value = 1250; motor.connect(gain('saw'));
+    loops.osc = [82, 83.5, 164].map(f => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(motor); o.start(); return [o, f]; });
+    for (const [k, f, q] of [['flame', 720, .4], ['wind', 420, 1.4]]) { const s = ctx.createBufferSource(), l = ctx.createBiquadFilter(); s.buffer = noise; s.loop = true; l.type = 'bandpass'; l.frequency.value = f; l.Q.value = q; s.connect(l).connect(gain(k)); s.start(); }
+    for (const f of [440, 443, 882]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(loops.beam ?? gain('beam')); o.start(); }
+  }
+  for (const [k, max] of [['saw', .17], ['flame', .45], ['beam', .05], ['wind', .3]]) loops[k].gain.setTargetAtTime((levels[k] ?? 0) * max, t, .05);
+  for (const [o, f] of loops.osc) o.frequency.setTargetAtTime(f * (1 + (levels.rev ?? 0) * .9), t, .06);
+}

@@ -11,8 +11,13 @@ const send = (ws, msg) => {
   if (ws?.readyState === 1 && ws.bufferedAmount < 128 * 1024) ws.send(JSON.stringify(msg));
 };
 
+function moveFor(player, msg) {
+  const ok = Array.isArray(msg.move) && msg.move.length === 2 && msg.move.every(Number.isFinite);
+  player.input.move = ok ? msg.move.map(v => Math.max(-1, Math.min(1, v))) : null;
+}
 function inputFor(player, msg) {
   const input = player.input;
+  moveFor(player, msg);
   input.block = msg.block === true;
   if (typeof msg.punch === 'string' && msg.punch !== 'special' && Object.hasOwn(PUNCHES, msg.punch)) {
     input.punch = msg.punch;
@@ -49,7 +54,7 @@ function simulate(room) {
   if (room.freeze > 0) { room.freeze -= DT; return; }
   const inputs = room.players.map(p => {
     const input = p.input;
-    p.input = { block: input.block };
+    p.input = { block: input.block, move: input.move };
     return input;
   });
   if (m.phase === 'break' && m.timer < RULES.breakTime - 1.5 && room.players.every(p => p.vote)) skipBreak(m);
@@ -97,7 +102,10 @@ export function createLobby(wss, { grace = 15000, waitingTime = 300000 } = {}) {
       const room = p.room, m = room.match;
       if (msg.type === 'leave') { clearRoom(room, p); return; }
       if (!m || room.players.some(other => !other.ws)) return;
-      if (msg.type === 'input' && (m.phase === 'fight' || m.phase === 'down')) inputFor(p, msg);
+      if (msg.type === 'input') {
+        if (m.phase === 'fight' || m.phase === 'down') inputFor(p, msg);
+        else moveFor(p, msg); // schon vor dem Gong gedrückte Tasten gelten weiter
+      }
       if (msg.type === 'vote' && (m.phase === 'end' || m.phase === 'break')) {
         p.vote = true;
         broadcast(room, { type: 'votes', votes: votes(room) });

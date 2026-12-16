@@ -10,6 +10,8 @@ export const C = {
 };
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, k) => a + (b - a) * k;
+// Stimmung der Arena: Dunkelheit mit der Entfernung und Farbton. Neutral im Boxring.
+export const mood = { dim: { value: 0 }, tint: { value: new T.Vector3(1, 1, 1) } };
 export const res = { value: new T.Vector2(1, 1) };
 const key = (color, width) => color + '/' + width;
 const palette = new Map(), outlines = new Map();
@@ -20,7 +22,7 @@ const rgb = color => new T.Color(color).convertLinearToSRGB();
 function paint(color) {
   if (palette.has(color)) return palette.get(color);
   const material = new T.ShaderMaterial({
-    uniforms: { uColor: { value: rgb(color) } },
+    uniforms: { uColor: { value: rgb(color) }, uTint: mood.tint, uDim: mood.dim },
     defines: color === null ? { BATCHED: 1 } : {},
     vertexShader: `
       uniform vec3 uColor;
@@ -40,6 +42,7 @@ function paint(color) {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
+      uniform vec3 uTint; uniform float uDim;
       varying vec3 vN, vEye, vTint;
       void main() {
         vec3 n = normalize(vN);
@@ -53,6 +56,7 @@ function paint(color) {
         float edge = smoothstep(.50, .73, rim) * smoothstep(-.38,.8,n.y + .22*n.x);
         col = mix(col, mix(vec3(.58,.78,1.), vec3(1.,.98,.74), step(0.,light)), .72*edge);
         if (vTint.r < .12 && vTint.g < .14) col = vTint;
+        col *= uTint * (1. - uDim * .97 * smoothstep(5., 13., length(vEye)));
         gl_FragColor = vec4(col,1.);
       }`,
   });
@@ -184,11 +188,11 @@ export function bake(root) {
   let count = 0, indexCount = 0, outline = false;
   root.traverse(m => {
     if (!m.isMesh || m.material.userData.ink) return;
-    if (!m.material.userData.paint || m.material.userData.color === null) throw new Error('Ungeeignetes Material');
+    if (!m.material.userData.paint) throw new Error('Ungeeignetes Material');
     parts.push(m);
     count += m.geometry.attributes.position.count;
     indexCount += m.geometry.index?.count ?? m.geometry.attributes.position.count;
-    if (m.userData.width) outline = true;
+    if (m.userData.width || m.parent.children.some(o => o.material?.userData.ink)) outline = true;
   });
   const pos = new Float32Array(count * 3), normals = new Float32Array(count * 3), tint = new Float32Array(count * 3), width = new Float32Array(count);
   const indices = count < 65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount);
@@ -200,8 +204,9 @@ export function bake(root) {
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mat).toArray(pos, (offset+i)*3);
       v.fromBufferAttribute(g.attributes.normal, i).applyNormalMatrix(normal).toArray(normals, (offset+i)*3);
-      color.toArray(tint, (offset+i)*3);
-      width[offset+i] = part.userData.width;
+      // Bereits gebündelte Teile bringen Farbe und Konturbreite je Punkt mit
+      if (g.attributes.tint) { v.fromBufferAttribute(g.attributes.tint, i).toArray(tint, (offset+i)*3); width[offset+i] = g.attributes.lineWidth.getX(i); }
+      else { color.toArray(tint, (offset+i)*3); width[offset+i] = part.userData.width; }
     }
     const mirrored = mat.determinant()<0;
     for (let i = 0; i < (g.index?.count ?? n); i++) {

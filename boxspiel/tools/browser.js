@@ -7,7 +7,7 @@ import { arenaServer } from '../server.js';
 const server=arenaServer();
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
-const url=process.env.GAME_URL||'http://127.0.0.1:'+server.address().port+'/';
+const url=process.env.GAME_URL||'http://127.0.0.1:'+server.address().port+'/boxen.html';
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--enable-unsafe-swiftshader']});
 const errors=[];
 const page=async()=>{

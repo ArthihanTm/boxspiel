@@ -1,0 +1,211 @@
+import { BOXERS, skinId } from '../roster.js';
+import { $, storage, showDialog, closeAll } from '../menu.js';
+import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.js';
+import { createBrawl, step, cleanInput, enemies } from './sim.js';
+import { WEAPONS, MODES, TIMES, weaponId } from './weapons.js';
+import { active } from './events.js';
+import { createBot, botNames, LEVELS } from './bots.js';
+import { createView } from './view.js';
+import { controls } from './input.js';
+import { makeHud, resultTable } from './hud.js';
+import { brawlSound, engines } from './sounds.js';
+import { network, ahead } from './net.js';
+
+await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
+const DT = 1 / 60, view = createView($('c'));
+let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false;
+let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false;
+const playing = () => mode === 'play' && !document.querySelector('dialog[open]');
+
+const input = controls({ playing, pause, pick: pickWeapon, lockOn });
+const hud = makeHud(view, pickWeapon);
+
+// --- Auswahl und Einstellungen ---
+const pick = { skin: skinId(storage.get('skin', 0)), weapon: weaponId(storage.get('weapon', 0)) };
+const setup = { mode: 'ffa', goal: 15, time: 180, level: 'mittel', players: 4, events: true, ...storage.get('arena-setup', {}) };
+if (!Object.hasOwn(MODES, setup.mode)) setup.mode = 'ffa';
+$('name').value = storage.get('name', ''); const myName = () => $('name').value.trim().slice(0, 14) || 'Du';
+$('name').onchange = () => storage.set('name', $('name').value.trim());
+
+const weaponButtons = WEAPONS.map((w, i) => {
+  const b = document.createElement('button'); b.style.setProperty('--c', w.color); b.title = w.name; b.setAttribute('aria-label', w.name);
+  b.innerHTML = `<img alt="" src="${view.weapon(i)}">`; b.onclick = () => { pick.weapon = i; storage.set('weapon', i); view.swing(i); uiSound('select'); show(); if (room) net.send({ type: 'pick', weapon: i }); };
+  $('weapons').append(b); return b;
+});
+const dots = BOXERS.map(() => $('choices').appendChild(document.createElement('i')));
+function show() {
+  const w = WEAPONS[pick.weapon]; $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin));
+  weaponButtons.forEach((b, i) => b.setAttribute('aria-pressed', i === pick.weapon));
+  $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = w.tag;
+  $('cardAbi').textContent = w.abi.name; $('cardAbiText').textContent = w.abi.text; $('cardUlt').textContent = w.ult.name; $('cardUltText').textContent = w.ult.text;
+}
+const skin = d => { pick.skin = (pick.skin + d + BOXERS.length) % BOXERS.length; storage.set('skin', pick.skin); uiSound('select'); show(); };
+$('prev').onclick = () => skin(-1); $('next').onclick = () => skin(1);
+let turn = -.3, drag = null;
+$('stage').onpointerdown = e => { drag = { x: e.clientX, turn, moved: 0 }; $('stage').setPointerCapture(e.pointerId); };
+$('stage').onpointermove = e => { if (drag) { turn = drag.turn + (e.clientX - drag.x) / 110; drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x)); } };
+$('stage').onpointerup = () => { if (drag?.moved < 6) { view.taunt(pick.skin); startAudio(); brawlSound({ type: 'taunt', skin: pick.skin }); } drag = null; };
+$('stage').onpointercancel = () => { drag = null; };
+
+function setting(id, key, def, apply) {
+  const all = [...document.querySelectorAll(id)]; let value = !!storage.get(key, def);
+  const set = () => { for (const b of all) b.setAttribute('aria-pressed', value); apply(value); };
+  for (const b of all) b.onclick = () => { value = !value; storage.set(key, value); set(); uiSound('toggle'); }; set();
+}
+setting('.audio', 'sound', true, v => { setSound(v); $('sound').querySelector('use').setAttribute('href', 'assets/icons.svg#' + (v ? 'sound' : 'mute')); });
+setting('#shake', 'shake', !matchMedia('(prefers-reduced-motion: reduce)').matches, v => { view.setShake(v); document.body.classList.toggle('calm', !v); });
+setting('#blood', 'blood', true, v => { view.setBlood(v); document.body.classList.toggle('noBlood', !v); });
+setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = v; document.body.classList.toggle('touch', v); });
+$('speed').value = storage.get('mouse', 1); input.speed = Number($('speed').value); $('speed').oninput = () => { input.speed = Number($('speed').value); storage.set('mouse', input.speed); };
+
+// Auswahlfelder für Modus, Ziel, Zeit und Bots, einmal für Solo und einmal für Räume
+function options(root, value, change) {
+  const radio = (title, key, list) => { const f = document.createElement('fieldset'); f.innerHTML = `<legend>${title}</legend><div class="options ${key}"></div>`; for (const [v, label, sub] of list) { const l = document.createElement('label'); l.innerHTML = `<input type="radio" name="${root.id + key}" ${value[key] === v ? 'checked' : ''} ${change ? '' : 'disabled'}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>`; l.firstChild.onchange = () => change(key, v); f.lastChild.append(l); } return f; };
+  const { goals, unit } = MODES[value.mode], list = [radio('Modus', 'mode', Object.entries(MODES).map(([k, m]) => [k, m.name, m.text]))];
+  if (goals.length > 1) list.push(radio(unit === 'Leben' ? 'Leben pro Kämpfer' : `Ziel (${unit})`, 'goal', goals.map(g => [g, g])));
+  list.push(radio('Zeit', 'time', TIMES.map(t => [t, t / 60 + ' min'])));
+  if ('players' in value && value.mode !== 'team') list.push(radio('Kämpfer', 'players', [2, 3, 4].map(n => [n, n])));
+  list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
+  const keep = root.contains(document.activeElement) ? [...root.querySelectorAll('input')].indexOf(document.activeElement) : -1;
+  root.replaceChildren(...list); if (keep >= 0) root.querySelectorAll('input')[keep]?.focus({ preventScroll: true });
+}
+function soloOptions() { if (!MODES[setup.mode].goals.includes(setup.goal)) setup.goal = MODES[setup.mode].goals[0]; options($('soloOptions'), setup, (k, v) => { setup[k] = v; storage.set('arena-setup', setup); soloOptions(); }); }
+$('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () => { setup.events = !setup.events; $('chaos').setAttribute('aria-pressed', setup.events); storage.set('arena-setup', setup); uiSound('toggle'); };
+
+// --- Ablauf ---
+function screen(next) {
+  closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
+  if (next === 'play') { document.activeElement?.blur(); input.capture(); } else input.release();
+}
+function begin(m, seat, net = false) {
+  match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; settled = m.phase === 'end'; snapView = true;
+  view.reset(); hud.reset(); input.face(m.fighters[me].yaw); startAudio(); screen('play');
+}
+function solo() {
+  const seed = Math.floor(Math.random() * 2 ** 32), count = setup.mode === 'team' ? 4 : setup.players, names = botNames(count, seed);
+  const skins = [0, 1, 2, 3].filter(i => i !== pick.skin), guns = WEAPONS.map((_, i) => i).filter(i => i !== pick.weapon).sort(() => Math.random() - .5);
+  const players = [{ name: myName(), ...pick }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i % 3], weapon: guns[i], bot: true }))];
+  bots = players.map((p, i) => p.bot ? createBot(setup.level, seed + i) : null);
+  begin(createBrawl({ players, mode: setup.mode, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
+}
+function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showDialog('pause'); }
+function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); }
+function leave() { if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
+$('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
+function settle(dt) {
+  if (settled ? !match.late : false) return;
+  if ((endT += dt) < 3.4) return; settled = true; match.late = false; input.release();
+  const win = match.result.winners, won = win.includes(me);
+  $('endTitle').textContent = !win.length ? 'Unentschieden' : won ? 'Sieg!' : match.mode === 'team' ? 'Niederlage' : `${match.fighters[win[0]].name} gewinnt`;
+  $('endText').textContent = won ? 'Das Publikum wischt sich das Blut aus dem Gesicht und jubelt.' : 'Immerhin liegt überall etwas von dir herum.';
+  $('endCards').replaceChildren(resultTable(match, me, view)); $('again').hidden = online; $('endNote').hidden = !online; $('endNote').textContent = 'Gleich geht es zurück in den Raum.';
+  for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end');
+}
+function pickWeapon(i) {
+  if (!match || match.mode === 'ladder') return;
+  pick.weapon = i; storage.set('weapon', i); show(); uiSound('select');
+  match.fighters[me].pick = i; if (online) net.send({ type: 'pick', weapon: i });
+  if (match.fighters[me].alive) hud.say('Nächstes Leben: ' + WEAPONS[i].name, 'mid', 1.1);
+}
+function lockOn() {
+  if (!match) return;
+  const f = match.fighters[me], aim = input.aim(f), list = enemies(match, f).map(o => { const a = Math.atan2(o.x - f.x, o.z - f.z) - aim.yaw; return [Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 8 + Math.hypot(o.x - f.x, o.z - f.z) * .3, o.id]; }).sort((a, b) => a[0] - b[0]);
+  input.target = input.target === null ? list[0]?.[1] ?? null : null;
+}
+
+// --- Online ---
+const net = network({
+  seat(s) { me = s; $('netError').hidden = true; },
+  room(r) {
+    room = r; const host = r.players[me]?.host; if (!r.playing && mode !== 'menu') { match = null; online = false; engines({}); screen('menu'); }
+    if (r.playing && mode !== 'menu') return;
+    $('lobby').hidden = true; $('room').hidden = false; $('roomTitle').textContent = r.code ? 'Dein Raum' : 'Arena gefunden'; $('invite').hidden = !r.code; $('roomCode').textContent = r.code ?? '';
+    $('seats').replaceChildren(...r.players.map((p, i) => { const d = document.createElement('div'); if (p) { const a = new Image(), b = new Image(), s = document.createElement('span'); a.src = view.face(p.skin); b.src = view.weapon(p.weapon); a.alt = ''; b.alt = WEAPONS[p.weapon].name; s.textContent = p.name + (i === me ? ' (du)' : '') + (p.away ? ' …' : ''); d.append(a, s, b); if (p.host && r.code) d.className = 'host'; } else { d.className = 'empty'; d.textContent = 'Frei, sonst kämpft ein Bot'; } return d; }));
+    $('roomOptions').hidden = !r.code; if (r.code) options($('roomOptions'), r.options, host ? (k, v) => net.send({ type: 'options', [k]: v, ...(k === 'mode' ? {} : { goal: k === 'goal' ? v : r.options.goal }) }) : null);
+    $('beginRoom').hidden = !(host && r.code); const until = performance.now() + (r.left ?? 0);
+    clearInterval(room.timer); const tell = () => { $('roomText').textContent = r.code ? host ? 'Schick den Link an deine Leute und starte, wenn alle da sind.' : 'Der Gastgeber startet den Kampf.' : `Los geht es in ${Math.max(0, Math.ceil((until - performance.now()) / 1000))} s. Bots füllen auf.`; if (room !== r) clearInterval(r.timer); }; tell(); if (!r.code) r.timer = setInterval(tell, 250);
+    showDialog('online');
+  },
+  start(state) { state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false; },
+  state(state, events) {
+    if (!online) return; state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); for (const e of events) emit(e);
+    if ($('connection').open) { $('connection').close(); input.capture(); }
+  },
+  lost() { if (online) { input.release(); showDialog('connection'); } },
+  fail(text) { const playing = online; room = null; if (playing) leave(); $('lobby').hidden = false; $('room').hidden = true; $('netError').textContent = text; $('netError').hidden = false; showDialog('online'); },
+});
+const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'Du' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon }, code); };
+$('quick').onclick = () => enter('search'); $('host').onclick = () => enter('create');
+$('join').onsubmit = e => { e.preventDefault(); enter('join', $('code').value.trim().toUpperCase()); };
+$('beginRoom').onclick = () => net.send({ type: 'begin' });
+const exitRoom = () => { net.stop(); room = null; $('room').hidden = true; $('lobby').hidden = false; history.replaceState(null, '', location.pathname); };
+$('leaveRoom').onclick = exitRoom; $('online').addEventListener('close', () => { if (room && mode === 'menu' && !online) exitRoom(); });
+$('copy').onclick = async () => { const link = `${location.origin}${location.pathname}?raum=${room.code}`; try { await navigator.clipboard.writeText(link); $('copy').lastElementChild.textContent = 'Kopiert!'; } catch { $('copyFallback').hidden = false; $('copyFallback').value = link; $('copyFallback').select(); } setTimeout(() => { $('copy').lastElementChild.textContent = 'Link kopieren'; }, 1600); };
+
+// --- Knöpfe ---
+$('solo').onclick = () => { soloOptions(); showDialog('setup'); }; $('start').onclick = solo;
+$('multi').onclick = () => { $('lobby').hidden = !!room; $('room').hidden = !room; showDialog('online'); };
+$('controls').onclick = $('pauseControls').onclick = () => showDialog('help'); $('settings').onclick = $('pauseSettings').onclick = () => showDialog('settingsBox');
+$('resume').onclick = resume; $('quit').onclick = $('toMenu').onclick = $('exitNet').onclick = leave; $('again').onclick = solo; $('pauseKey').onclick = pause;
+$('end').addEventListener('cancel', e => e.preventDefault()); $('connection').addEventListener('cancel', e => e.preventDefault());
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+document.addEventListener('click', e => { if (e.target.closest('.btn:not(.audio),label')) uiSound('click'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !online) pause(); });
+
+// --- Bildschleife ---
+function emit(e) {
+  const f = match.fighters[e.who], p = e.type === 'boom' || e.type === 'squeak' ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
+  view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
+  if (!online && e.type === 'kill' && e.by === me) freeze = .07;
+  if (e.type === 'spawn' && e.who === me) { input.face(e.yaw); snapView = true; }
+  if (e.type === 'kill' && e.who === me) killer = e.by;
+  if (e.type === 'kill' && e.who === input.target) input.target = null;
+  if (e.who === me) { if (e.type === 'ability') input.used('ability'); if (e.type === 'ult') input.used('ult'); if (e.type === 'jump') input.used('jump'); if (e.type === 'dodge') { input.used('dodgeL'); input.used('dodgeR'); } }
+}
+function smooth(m, dt) { // Serverkorrekturen weich einblenden
+  const k = 1 - Math.exp(-14 * dt);
+  return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
+}
+let manual = false; // Tests treiben die Uhr selbst an
+function frame(now) {
+  requestAnimationFrame(frame); const real = Math.min(.1, (now - last) / 1000 || DT); last = now; if (!manual) advance(real, now);
+}
+function advance(real, now) {
+  time += real;
+  if (mode === 'menu' || !match) {
+    if (!drag) turn += (Math.sin(time * .5) * .35 - .25 - turn) * (1 - Math.exp(-1.5 * real));
+    const r = $('stage').getBoundingClientRect(); view.menu(real, pick, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, turn }); view.watchSpeed(real); return;
+  }
+  if (mode === 'pause') { view.draw(match, 0, me, input.aim(match.fighters[me])); return; }
+  const f = match.fighters[me], foe = () => { const t = match.fighters[input.target]; return t?.alive ? t : null; };
+  if (input.target !== null && !foe()) input.target = null;
+  input.track(f, foe(), real); let aim = input.aim(f, foe());
+  if (online) {
+    const d = input.read(aim, real); if (!playing()) { d.m = [0, 0]; d.b = 0; }
+    const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(3)), p: Number(d.p.toFixed(3)), b: bits }); sentAt = now; sentBits = bits; sentMove = mv; }
+    match = smooth(ahead(snap, (now - snapAt) / 1000), real);
+  } else if ((freeze -= real) <= 0) {
+    acc = Math.min(.1, acc + real);
+    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT)) : { move: [0, 0] }; for (const e of step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT)) emit(e); }
+  }
+  if (!match) return;
+  aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
+  view.draw(match, freeze > 0 ? real * .15 : real, me, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
+  hud.update(match, me, real, { time, target: input.target, hint: hint() }); if (match.phase === 'end') settle(real); noise();
+}
+function hint() {
+  if (input.touch || match.phase === 'end') return '';
+  if (match.phase === 'intro') return match.t > 3.6 ? 'G: Publikum anheizen' : '';
+  const f = match.fighters[me]; if (!document.pointerLockElement && playing()) return 'Klick ins Bild, um die Maus zu fangen';
+  return f.alive && f.ult >= 100 ? 'F: Ultimate' : match.clock > 165 && match.t < 24 ? 'Tab: Gegner anvisieren' : '';
+}
+function noise() { // Motoren und Wind nach Entfernung
+  const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(match) === 'storm' ? 1 : 0 };
+  for (const f of match.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
+  engines(l);
+}
+show(); screen('menu'); $('loading').hidden = true;
+const code = new URL(location.href).searchParams.get('raum');
+if (code) { $('code').value = code; enter('join', code.toUpperCase()); } else net.restore();
+requestAnimationFrame(frame);
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.arena = { get match() { return match; }, get me() { return me; }, view, input, begin, createBrawl, createBot, setBots: b => { bots = b; }, tick(s) { manual = true; for (let i = 0; i < s * 60; i++) advance(DT, performance.now()); }, get mode() { return mode; } };

@@ -11,7 +11,7 @@ export const WARNING = 2;
 export const throws = [0, 2.1, 4.2];
 export const FLIGHT = 1.35;
 const SWAP = { jab: 'cross', cross: 'jab', hook: 'uppercut', uppercut: 'hook', left: 'right', right: 'left', back: 'back' };
-export const invert = input => ({ ...input, punch: SWAP[input.punch], dodge: SWAP[input.dodge] });
+export const invert = input => ({ ...input, punch: SWAP[input.punch], dodge: SWAP[input.dodge], move: input.move && [-input.move[0], input.move[1]] });
 export const activeEvent = m => m.chaos?.t >= 0 ? m.chaos.kind : null;
 
 export function createChaos(rng) {

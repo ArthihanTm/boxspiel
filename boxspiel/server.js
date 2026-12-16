@@ -5,12 +5,13 @@ import { pathToFileURL } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer } from 'ws';
 import { createLobby } from './server/lobby.js';
+import { createArena } from './server/brawl.js';
 
 const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', woff2: 'font/woff2', txt: 'text/plain' };
 async function serve(req, res) {
   const path = req.url.split('?')[0];
   const url = path === '/' ? '/index.html' : path;
-  if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:index\.html|style\.css|(?:assets|js|vendor)\/[\w.-]+\.(?:js|svg|woff2|txt))$/.test(url)) {
+  if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:index\.html|boxen\.html|style\.css|arena\.css|(?:assets|js|js\/brawl|vendor)\/[\w.-]+\.(?:js|svg|woff2|txt))$/.test(url)) {
     res.writeHead(404).end(); return;
   }
   try {
@@ -30,14 +31,17 @@ export function arenaServer(options) {
   const http = createServer(serve);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const lobby = createLobby(wss, options);
+  const wide = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
+  const arena = createArena(wide, options);
   http.on('upgrade', (request, socket, head) => {
     const { origin, host } = request.headers;
-    if (!['/api/ring','/ring'].includes(request.url) || (origin && origin !== 'https://' + host && origin !== 'http://' + host)) {
+    const target = { '/api/arena': wide, '/api/ring': wss, '/ring': wss }[request.url];
+    if (!target || (origin && origin !== 'https://' + host && origin !== 'http://' + host)) {
       socket.destroy(); return;
     }
-    wss.handleUpgrade(request, socket, head, ws => wss.emit('connection', ws));
+    target.handleUpgrade(request, socket, head, ws => target.emit('connection', ws));
   });
-  http.on('close', () => { lobby.stop(); wss.close(); });
+  http.on('close', () => { lobby.stop(); arena.stop(); wss.close(); wide.close(); });
   return http;
 }
 

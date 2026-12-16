@@ -282,6 +282,7 @@ body[data-mode=play]:not(.touch,.split) canvas { cursor: none; }
 #aim span { position: absolute; left: 32px; padding: 1px 7px 2px; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; font-size: 13px; }
 #aim.low { box-shadow: inset 0 0 0 3px var(--coral); }
 #aim.flip span { left: auto; right: 32px; }
+#aim.far { opacity: .45; }
 #aim.counter { background: #82ffae; }
 .rise { position: absolute; bottom: 9%; left: 50%; width: min(485px,94%); transform: translateX(-50%); padding: 12px 18px 14px; text-align: center; background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px var(--ink); border-radius: 18px; pointer-events: auto; touch-action: none; }
 .track { position: relative; height: 32px; margin: 10px 0 4px; overflow: hidden; border: 3px solid var(--ink); border-radius: 12px; background: white; }
@@ -295,6 +296,8 @@ body[data-mode=play]:not(.touch,.split) canvas { cursor: none; }
 #touch button { display: grid; place-items: center; font-size: clamp(12px,1.9vw,16px); font-weight: 700; background: #fff6e3ee; border: 2.5px solid var(--ink); box-shadow: 0 3px var(--ink); min-height: 45px; border-radius: 14px; touch-action: none; }
 #touch button.pressed, #touch [aria-pressed=true] { background: var(--yellow); transform: translateY(2px); box-shadow: none; }
 .movement { grid-template-columns: repeat(3,1fr); width: clamp(117px,35vw,210px); }
+#stick { grid-column: span 3; justify-self: center; display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 4px; border: 2.5px solid var(--ink); border-radius: 50%; background: #fff6e37a; touch-action: none; }
+#stick i { width: 40px; height: 40px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--paper); pointer-events: none; }
 [data-action=back] { grid-column: span 3; }
 .touchExtra { width: clamp(66px,19vw,108px); }
 #touch .touchExtra button { min-height: 37px; }

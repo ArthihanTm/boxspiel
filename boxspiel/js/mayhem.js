@@ -39,21 +39,24 @@ function joint(scene) {
 
 // Feste Zahl von Instanzen statt ständig neuer Meshes. Die Tropfen fallen
 // ballistisch, zerplatzen auf der Matte und hinterlassen kurz Pfützen.
-function drops(scene) {
+function drops(floor) {
   const dots = Array.from({length:340},()=>({ pos:V(), vel:V(), color:new T.Color(), life:0 }));
   const mesh = new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial(),dots.length);
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.count = 0;
-  scene.add(mesh);
+  floor.add(mesh);
   const dummy = new T.Object3D(), dir = V();
   let idx = 0;
+  const local = V(), turn = new T.Quaternion();
   function spray(origin,n,k,speed,palette,scale = 1) {
+    floor.worldToLocal(local.copy(origin));
+    turn.copy(floor.quaternion).invert();
     for (let i=0;i<n;i++) {
       const d = dots[idx++%dots.length];
-      d.pos.copy(origin);
+      d.pos.copy(local);
       const u = Math.random();
-      d.vel.set((k+.8*(Math.random()-.5))*speed, speed*(.22+u)-.5, speed*(Math.random()-.53)*.89);
+      d.vel.set((k+.8*(Math.random()-.5))*speed, speed*(.22+u)-.5, speed*(Math.random()-.53)*.89).applyQuaternion(turn);
       d.radius = (.009+.023*Math.random())*scale;
       d.life = 1.2+Math.random()*.64;
       d.flat = false;
@@ -118,8 +121,9 @@ function bloodPool() {
   return new T.MeshBasicMaterial({ map, transparent:true, depthWrite:false });
 }
 
-export function makeMayhem(scene,cam) {
-  const pool = drops(scene), pos = V(), stain = bloodPool();
+// `floor` ist die Halle. Was auf der Matte liegt, wandert mit ihr.
+export function makeMayhem(scene,cam,floor) {
+  const pool = drops(floor), pos = V(), stain = bloodPool();
   const slots = [0,1].map(()=>({ joint:joint(scene), stream:0 }));
   const fallen = [], templates = new Map(), pending = new Set();
   let gore = true;
@@ -160,22 +164,23 @@ export function makeMayhem(scene,cam) {
     const {part,side,who} = record;
     const key = id+part;
     if (!templates.has(key)) templates.set(key,fragment(scene,id,part));
-    // Alle Kopien eines Teils nutzen dieselben Buffer. Der Index legt die
-    // Ruheposition auch nach einem erneuten Verbindungsaufbau wieder fest.
+    // Alle Kopien eines Teils nutzen dieselben Buffer. Der Index bestimmt,
+    // wo es hinter dem Getroffenen landet.
     const obj = templates.get(key).clone();
-    scene.add(obj); obj.visible=true;
-    const start = origin(record,actor).clone();
+    floor.add(obj); obj.visible=true;
+    const from = origin(record,actor).clone(), start = floor.worldToLocal(from.clone());
     const k = who===0?side:-side;
     const rng = makeRng((index+7)*573);
     const x = k*(.39+rng()*1.24), z = -.74-rng()*1.74;
-    const end = V(x,part==='eye'?.109:part==='leg'?.129:.161,z);
+    const end = floor.worldToLocal(V(x,part==='eye'?.109:part==='leg'?.129:.161,z));
+    end.x = clamp(end.x,-2.75,2.75); end.z = clamp(end.z,-2.75,2.75);
     const angle = rng()*Math.PI*2;
-    const mark = plane(scene,1.19,1.02,stain,[x,.006,z],[-Math.PI/2,0,angle]);
+    const mark = plane(floor,1.19,1.02,stain,[end.x,.006,end.z],[-Math.PI/2,0,angle]);
     const fresh = pending.delete(index);
     fallen.push({obj,start,end,mark,angle,part,k,t:fresh?0:2});
     if (fresh) {
       slots[who].stream=0;
-      pool.spray(start,61,k*.47,3.4,gore?red:bright,who===0?.66:1.08);
+      pool.spray(from,61,k*.47,3.4,gore?red:bright,who===0?.66:1.08);
     }
   }
 
@@ -226,7 +231,7 @@ export function makeMayhem(scene,cam) {
   function reset() {
     for (const slot of slots) slot.joint.visible = false;
     for (const {obj,mark} of fallen) {
-      scene.remove(obj,mark);
+      floor.remove(obj,mark);
       mark.geometry.dispose();
     }
     fallen.length = 0;

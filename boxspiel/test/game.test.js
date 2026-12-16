@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, step, NO_INPUT, PUNCHES, RULES, riseMarker, skipBreak } from '../js/game.js';
+import { createMatch, step, gap, NO_INPUT, PUNCHES, RING, RULES, riseMarker, skipBreak } from '../js/game.js';
 import { createBot, LEVELS } from '../js/bot.js';
 
 const DT = 1 / 60;
@@ -79,4 +79,33 @@ test('Bot gegen Bot: jeder Kampf endet, Werte bleiben gültig', () => {
       assert.ok(++k < 60 * 600, 'Kampf endet nicht');
     }
   }
+});
+
+// Laufen und Reichweite
+test('W und S ändern den Abstand, niemand verlässt den Ring oder läuft durch den Gegner', () => {
+  const m = inFight(), start = gap(m);
+  run(m, 0.5, () => [{ move: [0, -1] }, {}]); assert.ok(gap(m) > start + 0.3);
+  run(m, 4, () => [{ move: [0, 1] }, {}]); assert.ok(gap(m) >= RING.min - 1e-3 && gap(m) < RING.min + 0.05);
+  for (const move of [[1, -1], [-1, 1], [-1, -1], [0.3, 1]]) run(m, 6, k => {
+    for (const f of m.fighters) assert.ok(Math.abs(f.x) <= RING.half + 1e-9 && Math.abs(f.z) <= RING.half + 1e-9);
+    assert.ok(gap(m) > RING.min - 0.02);
+    return [{ move }, { move: k % 90 < 45 ? [0, 1] : [1, 0] }];
+  });
+});
+test('A und D umkreisen den Gegner bei gleichem Abstand, rechts ist rechts', () => {
+  const m = inFight(), d = gap(m);
+  run(m, 0.5, () => [{ move: [1, 0] }, {}]);
+  assert.ok(m.fighters[0].x > 0.4); assert.ok(Math.abs(gap(m) - d) < 0.02);
+  assert.ok(Math.hypot(m.fighters[1].x, m.fighters[1].z + RING.start / 2) < 1e-9);
+});
+test('Außer Reichweite geht jeder Schlag daneben, ohne Konterchance', () => {
+  const m = inFight(); m.fighters[0].z = 2;
+  const miss = run(m, 0.6, once('cross')).find(e => e.type === 'miss');
+  assert.equal(miss.short, true); assert.equal(m.fighters[1].hp, 100); assert.equal(m.fighters[1].counter, 0);
+});
+test('Der Bot kommt heran, wenn man wegläuft', () => {
+  const m = inFight(), bot = createBot('mittel', 5);
+  m.fighters[0].z = 2.3; m.fighters[1].z = -2.3;
+  for (let k = 0; k < 240; k++) step(m, [NO_INPUT, bot(m, 1, DT)], DT);
+  assert.ok(gap(m) < PUNCHES.jab.range);
 });

@@ -5,8 +5,9 @@ import { missing } from './arsenal.js';
 import { makeMayhem } from './mayhem.js';
 import { flyingCoins } from './coins.js';
 import { equipment, previews } from './props.js';
-import { PUNCHES } from './game.js';
+import { PUNCHES, RING } from './game.js';
 
+const NECK = 1.36; // darunter zählt ein Schlag auf den Körper
 const Z = V(0,0,1), Y = V(0,1,0), ease = x => x*x*(3-2*x);
 const punchOf = (f,hand) => f.act?.type === 'punch' && (f.act.hand ?? PUNCHES[f.act.name].hand) === hand ? f.act : null;
 const dodge = a => a?.type === 'dodge' ? ease(clamp(a.t/.1))*ease(clamp((a.time-a.t)/.17)) : 0;
@@ -41,7 +42,7 @@ function spring(stiffness,damping) {
 
 function perspective() {
   const {scene,cam,arena,bag,hit,dizzy,particles,shadow,outfits} = createScene();
-  const mayhem = makeMayhem(scene,cam);
+  const mayhem = makeMayhem(scene,cam,arena.root);
   const coins = flyingCoins(cam);
   const gear = equipment(scene,cam,particles);
   let time = 0, cheer = 0, shake = 0, hurt = 0, fx = null, jump = 0, bounce = 0;
@@ -52,6 +53,40 @@ function perspective() {
   const springs = [roll,flap,pitch,shove,twist,squash,bagX,bagZ,kick];
   const initial = { fall:0, down:0, guard:0, block:0, broken:0, win:0, look:1.47, giant:0, show:0, switch:0, taunt:0, reveal:0 };
   const s = {...initial};
+  // Die Szene hängt am Duell: Der Gegner steht im Ursprung, die Kamera auf +z.
+  // So bleibt der Blick immer auf ihm, und nur die Halle bewegt sich.
+  let spots = null, near = 0, stride = [0,0], paces = [0,0], aim = null;
+  const struck = {aim:null, act:null, t:0};
+  const ray = new T.Raycaster(), chest = new T.Plane(V(0,0,1),-.4);
+  function place(m,dt) {
+    if (menu) spots = null;
+    const now = menu ? [{x:0,z:RING.start},{x:0,z:0}] : m.fighters;
+    const k = spots ? 1-Math.exp(-(m.phase==='fight'?30:7)*dt) : 1;
+    spots = now.map(({x,z},i) => spots ? {x:lerp(spots[i].x,x,k),z:lerp(spots[i].z,z,k)} : {x,z});
+    const [a,b] = spots, yaw = Math.atan2(a.x-b.x,a.z-b.z);
+    near = Math.max(RING.min,Math.hypot(a.x-b.x,a.z-b.z))-RING.start;
+    arena.root.rotation.y = -yaw;
+    arena.root.position.set(-b.x,0,-b.z).applyAxisAngle(Y,-yaw);
+    arena.root.updateMatrixWorld(true);
+    m.fighters.forEach((f,i) => {
+      const speed = menu ? 0 : Math.min(1,Math.hypot(f.vx,f.vz)/1.2);
+      paces[i] += (speed-paces[i])*(1-Math.exp(-12*dt));
+      stride[i] += paces[i]*dt*9;
+    });
+  }
+  // Punkt auf dem Gegner unter dem Mauszeiger, gegen seinen Umriss begrenzt.
+  function pick(x,y) {
+    ray.setFromCamera({x,y},cam);
+    const p = ray.ray.intersectPlane(chest,V());
+    return p && {x:clamp(p.x,-.3,.3), y:clamp(p.y,.86,1.82), body:p.y<NECK};
+  }
+  function spot(act,k) {
+    if (act!==struck.act && (!struck.act || act.t<struck.t || act.name!==struck.act.name)) struck.aim = aim;
+    struck.act = act; struck.t = act.t;
+    const p = struck.aim;
+    if (!p) return [k*.057,act.body?1.107:act.name==='uppercut'?1.539:1.62];
+    return [p.x,act.body?Math.min(p.y,1.27):Math.max(p.y,1.45)];
+  }
   const damp = (k,to,rate,dt) => { s[k] += (to-s[k])*(1-Math.exp(-rate*dt)); };
 
   function reset() {
@@ -62,6 +97,7 @@ function perspective() {
     mayhem.reset();
     coins.reset();
     Object.assign(s,initial);
+    spots = struck.aim = struck.act = null; paces = [0,0]; stride = [0,0];
   }
   function onEvent(e) {
     mayhem.event(e,bag.visible);
@@ -84,7 +120,8 @@ function perspective() {
         shove.push(3.8*force);
         bagX.push(-side*1.48*force);
         bagZ.push(-2.87*force);
-        const pos = V(-side*.12,e.body?1.1:1.6,.45);
+        const p = struck.aim;
+        const pos = V(p?.x??-side*.12,e.body?Math.min(p?.y??1.1,1.27):Math.max(p?.y??1.6,1.45),.45);
         fx = {t:0,pos,size:e.blocked?.32:.48+power*.52,blocked:e.blocked};
         if (!calm) particles.launch(pos,Math.ceil(6+force*9),e.blocked?[C.white,C.blue]:[C.yellow,C.cream,C.coral],.69+force*.43);
       } else {
@@ -153,8 +190,8 @@ function perspective() {
     const {root,body,arms} = actor;
     const act = foe.act, dir = act?.type === 'dodge' ? act.dir : null;
     const side = dir==='left'?1:dir==='right'?-1:0, dc = dodge(act), back = dir==='back'?dc:0;
-    const beat = time*(menu?4.35:activeEvent(m)==='rush'?6.5:4.8);
-    const breath = Math.sin(beat)*(calm?.24:1), weight = Math.cos(beat*.5)*(calm?.25:1);
+    const beat = time*(menu?4.35:activeEvent(m)==='rush'?6.5:4.8)+stride[1];
+    const breath = Math.sin(beat)*(calm?.24:1), weight = Math.cos(beat*.5)*(calm?.25:1)*(1+paces[1]*1.5);
     damp('guard',foe.block?1:0,24,dt);
     damp('broken',act?.type==='broken'?1:0,14,dt);
     damp('win',m.phase==='end'&&m.result.winner===1?1:0,5,dt);
@@ -195,7 +232,7 @@ function perspective() {
       if (attack) {
         const name = attack.name, local = (x,y,z) => V(x,y,z).applyMatrix4(new T.Matrix4().copy(body.matrixWorld).invert());
         const pull = {jab:V(k*.334,1.352,.14),cross:V(k*.448,1.339,-.055),hook:V(k*.652,1.29,.045),uppercut:V(k*.35,.881,.06),special:V(k*.552,1.645,.069)}[name];
-        const target = local(k*.087,attack.body?1.21:name==='uppercut'?1.436:1.534,me.block?.824:1.09);
+        const target = local(k*.087,attack.body?1.21:name==='uppercut'?1.436:1.534,(me.block?.824:1.09)+Math.min(near,PUNCHES[name].range-RING.start));
         const start = gl.clone().lerp(pull,q.pull);
         const ctrl = name==='hook'?local(k*.94,1.38,.88):name==='uppercut'?local(k*.14,.86,.88):start.clone().lerp(target,.5);
         gl = q.back ? gl.lerp(target,q.go) : bezier(start,ctrl,target,q.go);
@@ -226,7 +263,7 @@ function perspective() {
     const l = punchOf(me,'L'), r = punchOf(me,'R');
     const go = Math.max(l?reach(l).go:0,r?reach(r).go:0);
     const fall = ease(clamp(s.down)), tilt = calm?0:1;
-    const wave = Math.sin(time*4.8+1)*.01*tilt;
+    const wave = Math.sin(time*4.8+1+stride[0])*(.01+paces[0]*.013)*tilt;
     const zoom = Math.max(1,.827/aspect);
     damp('look',s.fall>.25?.633:1.429-.335*s.reveal,6,dt);
     const curr = menuPose ?? {h:.765};
@@ -235,7 +272,7 @@ function perspective() {
     cam.position.set(
       Math.sin(time*1.84)*.017*tilt+side*dc*.39+Math.sin(time*68)*sway,
       lerp(1.613+wave-Math.abs(side)*dc*.098-fall*1.2+Math.cos(time*53)*sway,1.32,s.show),
-      lerp(1.866*zoom+.73*s.reveal-go*.069+(dir==='back'?dc*.43:0)+Math.abs(kick.x)*.29+fall*.34,showZ,s.show));
+      lerp(1.866*zoom+near+.73*s.reveal-go*.069+(dir==='back'?dc*.43:0)+Math.abs(kick.x)*.29+fall*.34,showZ,s.show));
     cam.aspect = aspect;
     cam.fov = lerp(52+clamp(zoom-1)*8-shake*tilt*1.48,40,s.show);
     cam.updateProjectionMatrix();
@@ -247,10 +284,11 @@ function perspective() {
   }
 
   function own(me,op,dt,aspect) {
-    const bob = Math.sin(time*4.8+1)*(calm?.2:1), low = Math.max(me.act?.type==='broken'?1:0,clamp(s.down),s.show);
+    const bob = Math.sin(time*4.8+1+stride[0])*(1+paces[0]*1.6)*(calm?.2:1), low = Math.max(me.act?.type==='broken'?1:0,clamp(s.down),s.show);
     const n = clamp(aspect/1.37,.41,1.16);
     const a = me.taunt>1.42 && !me.act && !me.block;
     damp('block',me.block?1:0,26,dt);
+    if (me.act?.type!=='punch') struck.act = null;
     for (const {k,f,g} of hands.arms) {
       f.root.visible = g.visible = !missing(me,'arm',k);
       if (!g.visible) continue;
@@ -262,7 +300,7 @@ function perspective() {
       if (act) {
         const name = act.name; go = q.go;
         const pull = {jab:V(k*.35*n,-.235,-.605),cross:V(k*.394*n,-.258,-.526),hook:V(k*.618*n,-.202,-.569),uppercut:V(k*.355*n,-.462,-.564),special:V(k*.436*n,.052,-.726)}[name];
-        const target = cam.worldToLocal(V(k*.057,act.body?1.107:name==='uppercut'?1.539:1.62,op.block?.618:.436));
+        const target = cam.worldToLocal(V(...spot(act,k),(op.block?.618:.436)+Math.max(0,near+RING.start-PUNCHES[name].range)));
         const start = gl.clone().lerp(pull,q.pull);
         const ctrl = name==='hook'?V(k*.886,.057,-1.253):name==='uppercut'?V(k*.075,-.693,-1.192):start.clone().lerp(target,.5);
         gl = q.back?gl.lerp(target,go):bezier(start,ctrl,target,go);
@@ -321,6 +359,7 @@ function perspective() {
     damp('down',down===0?1:0,5,dt);
     damp('giant',activeEvent(m)==='giant'?1:0,12,dt);
     time += dt;
+    place(m,dt);
     hurt *= Math.exp(-4.62*dt); shake *= Math.exp(-8*dt); cheer *= Math.exp(-1.31*dt);
     bounce *= Math.exp(-3.8*dt); jump = Math.max(0,jump-dt*3.38);
     for (const p of springs) p.update(dt);
@@ -336,13 +375,13 @@ function perspective() {
       shadow.material.opacity = .72;
     }
     if (!menu) own(me,op,dt,aspect);
-    gear.effects(m,actor,hands,time,menu);
+    gear.effects(m,actor,hands,time,menu,near);
     mayhem.update(m,actor,dt);
     effects(dt);
     arena.animate(time,cheer,bounce,m,cam,calm);
     renderer.render(scene,cam);
   }
-  return {draw,onEvent,reset,setBlood:mayhem.setBlood};
+  return {draw,onEvent,reset,pick,aim:p=>{aim=p;},setBlood:mayhem.setBlood};
 }
 
 export function createView(canvas) {
@@ -387,6 +426,12 @@ export function createView(canvas) {
     for (const v of views) { v.reset(); v.setBlood(blood); }
   }
   resize();
-  return {renderer, render, reset, watchSpeed, preview:previews(renderer), onEvent:(event,i=0)=>views[i]?.onEvent(event), setShake:on=>{ calm=!on; },
+  // Zeigerposition in Fensterkoordinaten, null ohne Maus
+  function aim(x,y) {
+    const p = x==null ? null : views[0].pick(x/innerWidth*2-1,1-y/innerHeight*2);
+    views[0].aim(p);
+    return p;
+  }
+  return {renderer, render, aim, reset, watchSpeed, preview:previews(renderer), onEvent:(event,i=0)=>views[i]?.onEvent(event), setShake:on=>{ calm=!on; },
     setBlood(on) { blood=on; for (const v of views) v.setBlood(on); }};
 }

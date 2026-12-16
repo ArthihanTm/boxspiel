@@ -18,20 +18,21 @@ export function quietCrowd() {
 }
 export function setSound(v) { on = v; if (ctx) master.gain.setTargetAtTime(v ? 0.7 : 0, ctx.currentTime, 0.03); }
 
-function burst(freq, dur, vol, type = 'lowpass', q = 0.8) {
+export const audio = () => on && ctx?.state === 'running' ? { ctx, master, noise } : null;
+export function burst(freq, dur, vol, type = 'lowpass', q = 0.8) {
   const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = noise; f.type = type; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * 0.35, t + dur); f.Q.value = q;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur);
 }
-function tone(from, to, dur, vol, type = 'sine', delay = 0) {
+export function tone(from, to, dur, vol, type = 'sine', delay = 0) {
   const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type;
   o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(master); o.start(t); o.stop(t + dur);
 }
-const cheer = vol => { const t = ctx.currentTime; crowd.gain.cancelScheduledValues(t); crowd.gain.setTargetAtTime(vol, t, 0.08); crowd.gain.setTargetAtTime(0.035, t + 0.5, 0.9); };
-const bell = times => { for (let i = 0; i < times; i++) for (const [f, v] of [[820, 0.22], [1640, 0.1], [2330, 0.06]]) tone(f, f * 0.995, 1.3, v, 'sine', i * 0.28); };
+export const cheer = vol => { const t = ctx.currentTime; crowd.gain.cancelScheduledValues(t); crowd.gain.setTargetAtTime(vol, t, 0.08); crowd.gain.setTargetAtTime(0.035, t + 0.5, 0.9); };
+export const bell = times => { for (let i = 0; i < times; i++) for (const [f, v] of [[820, 0.22], [1640, 0.1], [2330, 0.06]]) tone(f, f * 0.995, 1.3, v, 'sine', i * 0.28); };
 
 export function uiSound(kind) {
   if (!on || document.body.dataset.mode==='pause') return;
