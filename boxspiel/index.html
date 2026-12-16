@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxspiel</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.min.js" } }</script>
+</head>
+<body data-mode="menu">
+<canvas id="c" aria-label="Boxkampf aus der Ego-Sicht"></canvas>
+<div id="flash" aria-hidden="true"></div>
+
+<div class="hud">
+  <div class="card">
+    <div class="name"><span>Du</span><span class="downs" id="downs0"></span></div>
+    <div class="bar" style="--c:var(--teal)"><i class="lag" id="lag0"></i><i id="hp0"></i></div>
+    <div class="bar thin" style="--c:var(--yellow)"><i id="st0"></i><i class="max" id="max0"></i></div>
+  </div>
+  <div class="time"><span id="round">Runde 1/3</span><b id="clock">1:30</b></div>
+  <div class="card right">
+    <div class="name"><span class="downs" id="downs1"></span><span id="foeName">Gegner</span></div>
+    <div class="bar" style="--c:var(--red)"><i class="lag" id="lag1"></i><i id="hp1"></i></div>
+    <div class="bar thin" style="--c:var(--yellow)"><i id="st1"></i><i class="max" id="max1"></i></div>
+  </div>
+</div>
+
+<div id="say" role="status"></div>
+<div id="aim" aria-hidden="true"><span id="aimText">Kopf</span></div>
+
+<div id="rise" hidden>
+  <p>Aufstehen! <kbd>Leertaste</kbd>, wenn der Strich im grünen Feld ist</p>
+  <div class="track"><i id="zone"></i><i id="mark"></i></div>
+  <div id="dots"></div>
+</div>
+
+<div id="break" class="panel small" hidden>
+  <h2>Pause <span id="breakTime"></span></h2>
+  <div id="breakCards"></div>
+  <button id="skip">Weiter</button>
+</div>
+
+<p id="loading">Lädt …</p>
+
+<section id="menu" class="panel" hidden>
+  <h1>Boxspiel</h1>
+  <p>Drei Runden gegen den Computer. Weiche seitlich aus, dann trifft dein Konter fast doppelt so hart.</p>
+  <dl>
+    <div><dt><kbd>Linksklick</kbd></dt><dd>Jab, schnell</dd></div>
+    <div><dt><kbd>Rechtsklick</kbd></dt><dd>Cross, hart</dd></div>
+    <div><dt><kbd>Q</kbd></dt><dd>Haken</dd></div>
+    <div><dt><kbd>E</kbd></dt><dd>Uppercut, langsam und stark</dd></div>
+    <div><dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Seitlich ausweichen</dd></div>
+    <div><dt><kbd>S</kbd></dt><dd>Zurück, hilft gegen Haken</dd></div>
+    <div><dt><kbd>Leertaste</kbd></dt><dd>Blocken (halten)</dd></div>
+    <div><dt><kbd>Maus tief</kbd> <kbd>F</kbd></dt><dd>Auf den Körper zielen</dd></div>
+  </dl>
+  <p class="hint">Ohne Maus: J Jab, K Cross, U Haken, I Uppercut. Esc macht Pause.</p>
+  <fieldset><legend>Gegner</legend>
+    <label><input type="radio" name="level" value="leicht" checked><span>Leicht</span></label>
+    <label><input type="radio" name="level" value="mittel"><span>Mittel</span></label>
+    <label><input type="radio" name="level" value="schwer"><span>Schwer</span></label>
+  </fieldset>
+  <button id="start" class="primary">Kampf starten</button>
+  <div class="row"><button id="sound" class="mini">Ton: <b>an</b></button><button id="shake" class="mini">Kamerawackeln: <b>an</b></button></div>
+</section>
+
+<section id="pause" class="panel small" hidden>
+  <h2>Pause</h2>
+  <button id="resume" class="primary">Weiter</button>
+  <button class="toMenu">Zum Menü</button>
+</section>
+
+<section id="end" class="panel small" hidden>
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <div id="endCards"></div>
+  <p id="endStats"></p>
+  <button id="again" class="primary">Revanche</button>
+  <button class="toMenu">Zum Menü</button>
+</section>
+
+<script type="module">
+  import('./js/main.js').catch(e => {
+    console.error(e);
+    const l = document.getElementById('loading');
+    l.hidden = false; l.textContent = 'Das Spiel konnte nicht laden. Bitte Internetverbindung prüfen und neu laden.';
+  });
+</script>
+</body>
+</html>
