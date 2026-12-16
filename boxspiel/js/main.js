@@ -1,167 +1,227 @@
-// Verbindet Regeln, Bot, Grafik, Ton, Steuerung und Anzeigen.
-import { createMatch, step, skipBreak, riseMarker, totals, RULES, NO_INPUT } from './game.js';
+import { createMatch, step, hitPause, RULES, skipBreak, NO_INPUT } from './game.js';
 import { createBot, LEVELS } from './bot.js';
+import { BOXERS } from './roster.js';
 import { createView } from './view.js';
-import { startAudio, pauseAudio, setSound, soundFor } from './sound.js';
+import { startAudio, pauseAudio, quietCrowd, soundFor } from './sound.js';
+import { $, setupMenu, storage, showDialog, closeAll } from './menu.js';
+import { controls } from './controls.js';
+import { network, otherEvent, otherView, animateState } from './net.js';
+import { makeBoard, cardTable, training } from './hud.js';
 
-const $ = id => document.getElementById(id), DT = 1 / 60;
-const view = createView($('c'));
-const store = {
-  get(k, d) { try { return localStorage.getItem('box-' + k) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('box-' + k, v); } catch { /* Einstellung gilt dann nur bis zum Neuladen */ } },
-};
-
-let match = createMatch(), bot = null, mode = 'menu', hitstop = 0, acc = 0, last = 0, sayTimer = 0, endTimer = 0;
-const held = new Set();
-let queued = {}, aimLow = false;
-
-/* ---------- Steuerung ---------- */
-const KEYS = { KeyQ: 'hook', KeyE: 'uppercut', KeyJ: 'jab', KeyK: 'cross', KeyU: 'hook', KeyI: 'uppercut' };
-const DODGES = { KeyA: 'left', KeyD: 'right', KeyS: 'back', ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'back' };
-const aimsBody = () => aimLow || held.has('KeyF');
-const punch = name => { queued.punch = name; queued.body = aimsBody(); };
-
-addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); return; }
-  if (mode !== 'play') return;
-  if (e.code === 'Space' || e.code in DODGES) e.preventDefault();
-  if (e.repeat) return;
-  held.add(e.code);
-  if (KEYS[e.code]) punch(KEYS[e.code]);
-  if (DODGES[e.code]) queued.dodge = DODGES[e.code];
-  if (e.code === 'Space') queued.tap = true;
+await Promise.all([document.fonts.load('32px Titan'),document.fonts.load('650 24px Fredoka')]).catch(()=>{});
+const DT=1/60, view=createView($('c')), boards=[makeBoard(0),makeBoard(1)];
+let match=createMatch(), mode='menu', kind='menu', bot=null, setup=null, tutorial=null;
+let acc=0, freeze=0, endDelay=0, last=0, stamp=0, settled=false, left=false, waitingUntil=0, ownHold=false;
+const split=()=>kind==='couch', online=()=>kind==='online';
+const input=controls({
+  online, send:msg=>{if(online())net.input(msg);}, pause,
+  down:()=>match.phase==='down'&&match.down.who===0,
 });
-addEventListener('keyup', e => held.delete(e.code));
-$('c').addEventListener('mousedown', e => {
-  if (mode !== 'play') return;
-  if (e.button === 0) { punch('jab'); queued.tap = match.phase === 'down'; }
-  if (e.button === 2) punch('cross');
+const menu=setupMenu(view,{
+  start, versus:()=>net.lobby(),
+  taunt:()=>{ match.fighters[1].taunt=2.5; soundFor({type:'taunt',skin:menu.skin}); },
+  touch:on=>input.configure(split(),on),
 });
-addEventListener('contextmenu', e => { if (mode === 'play') e.preventDefault(); });
-addEventListener('mousemove', e => { aimLow = e.clientY > innerHeight * 0.58; $('aim').dataset.seen = ''; $('aim').style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; });
-addEventListener('blur', () => { held.clear(); if (mode === 'play') pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); });
 
-function readInput() {
-  const input = { ...NO_INPUT, ...queued, block: held.has('Space') }; queued = {};
-  return input;
+function screen(next) {
+  closeAll();
+  mode=next; document.body.dataset.mode=next;
+  document.body.classList.toggle('split',split());
+  $('menu').hidden=next!=='menu';
+  $('game').hidden=next==='menu';
+  $('lesson').hidden=!tutorial||next!=='play';
+  $('pauseKey').hidden=next!=='play';
+  if (next==='menu') menu.resize();
+  else if (next==='play') document.activeElement?.blur();
+  else showDialog(next==='hold'?'connection':next);
 }
 
-/* ---------- Ablauf ---------- */
-function show(next) {
-  mode = next; document.body.dataset.mode = next;
-  for (const p of ['menu', 'pause', 'end']) $(p).hidden = p !== next;
-  if (next === 'play') document.activeElement?.blur(); else $(next).querySelector('.primary').focus({ preventScroll: true });
-}
-function start() {
-  const level = document.querySelector('input[name=level]:checked').value, seed = Date.now() % 1e9;
-  store.set('level', level); startAudio();
-  match = createMatch({ tempo: [1, LEVELS[level].tempo], seed }); bot = createBot(level, seed + 1);
-  $('foeName').textContent = `Gegner · ${LEVELS[level].label}`;
-  queued = {}; held.clear(); hitstop = 0; acc = 0; endTimer = 0; show('play'); say('Runde 1', 1.6);
-}
-function pause() { pauseAudio(); show('pause'); }
-function resume() { startAudio(); held.clear(); queued = {}; show('play'); }
-function toMenu() { match = createMatch(); endTimer = 0; say('', 0); show('menu'); }
-
-const restart = el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; };
-function say(text, secs = 1, kind = '') { const el = $('say'); el.textContent = text; el.className = kind; restart(el); sayTimer = secs; }
-
-function handle(e) {
-  view.onEvent(e); soundFor(e);
-  const mine = e.by === 0;
-  switch (e.type) {
-    case 'hit':
-      if (!e.blocked) hitstop = Math.max(hitstop, Math.min(0.09, 0.015 + e.dmg * 0.008));
-      if (!mine && !e.blocked) { $('flash').classList.add('go'); restart($('flash')); }
-      if (e.broken) say(mine ? 'Deckung offen!' : 'Deckung gebrochen!', 0.9, mine ? 'good' : 'bad');
-      else if (e.counter && !e.blocked) say(mine ? 'Konter!' : 'Gekontert!', 0.7, mine ? 'good' : 'bad');
-      break;
-    case 'miss': if (!mine && e.counterReady) say('Jetzt kontern!', 0.7, 'good'); break;
-    case 'down': say(e.who === 0 ? 'Du bist unten!' : 'Niederschlag!', 1.2, e.who === 0 ? 'bad' : 'good'); break;
-    case 'count': say(String(e.n), 0.9, 'count'); break;
-    case 'up': say(e.who === 0 ? 'Weiter gehts!' : 'Gegner steht wieder!', 1.1, 'good'); break;
-    case 'bell': say(e.start ? 'Box!' : 'Rundenende', e.start ? 0.7 : 1.4, e.start ? 'low' : ''); break;
-    case 'intro': say(`Runde ${e.round}`, 1.6); break;
-    case 'end': endTimer = e.how === 'points' ? 1.2 : 2.4; say({ ko: 'K. o.!', tko: 'Technischer K. o.!', points: 'Kampfende' }[e.how], 2.2); break;
+function deposit() {
+  if (settled || kind==='menu') return;
+  settled=true;
+  if (online()&&match.id) {
+    if (storage.get('paid',null,'sessionStorage')===match.id) return;
+    storage.set('paid',match.id,'sessionStorage');
   }
+  menu.deposit(match.fighters[0].earned+(split()?match.fighters[1].earned:0));
 }
-
-const cardTable = m => `<table><thead><tr><th scope="col">Runde</th><th scope="col">Du</th><th scope="col">Gegner</th></tr></thead><tbody>${m.cards.map((c, i) => `<tr><td>${i + 1}</td><td>${c[0]}</td><td>${c[1]}</td></tr>`).join('')}<tr class="sum"><td>Gesamt</td><td>${totals(m)[0]}</td><td>${totals(m)[1]}</td></tr></tbody></table>`;
-
-function showEnd() {
-  const { winner, how, round } = match.result, f = match.fighters[0];
-  $('endTitle').textContent = winner < 0 ? 'Unentschieden' : winner === 0 ? 'Gewonnen!' : 'Verloren';
-  $('endText').textContent = how === 'points' ? 'Entscheidung nach Punkten' : `${how === 'ko' ? 'K. o.' : 'Technischer K. o.'} in Runde ${round}`;
-  $('endCards').innerHTML = how === 'points' ? cardTable(match) : '';
-  $('endStats').textContent = `Deine Treffer: ${f.landed} von ${f.thrown} Schlägen`;
-  show('end');
+function home() {
+  deposit(); if (online()||mode==='hold') net.stop();
+  kind='menu'; match=createMatch(); tutorial=bot=null;
+  acc=freeze=endDelay=0;
+  quietCrowd(); view.reset(); input.reset(); screen('menu');
 }
-
-// Kurz warten, damit „Rundenende“ zu lesen ist und niemand die Pause aus Versehen überspringt
-const breakReady = () => match.phase === 'break' && match.timer < RULES.breakTime - 1.5;
-
-/* ---------- Anzeigen ---------- */
-const lag = [100, 100];
-function hud(dt) {
-  match.fighters.forEach((f, i) => {
-    lag[i] = f.hp > lag[i] ? f.hp : lag[i] + (f.hp - lag[i]) * (1 - Math.exp(-3 * dt));
-    $('hp' + i).style.width = f.hp + '%'; $('lag' + i).style.width = lag[i] + '%';
-    $('st' + i).style.width = f.st + '%'; $('max' + i).style.width = 100 - f.stMax + '%';
-    $('st' + i).parentElement.classList.toggle('low', f.st < 25);
-    $('downs' + i).textContent = '★'.repeat(f.downsRound);
+function start(config) {
+  setup=config;
+  kind=config.kind;
+  const practice=kind==='practice', ai=kind==='solo', seed=Date.now()>>>0;
+  const skins=[menu.skin,config.foe];
+  match=createMatch({
+    skins, names:skins.map(i=>BOXERS[i].name), practice, chaos:config.chaos, seed,
+    profiles:[{item:menu.item},{item:menu.item}],
+    tempo:[1,ai?LEVELS[config.level].tempo:1],
   });
-  const secs = Math.ceil(match.clock);
-  $('clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  $('round').textContent = `Runde ${match.round}/${RULES.rounds}`;
-
-  const d = match.phase === 'down' && match.down.who === 0 ? match.down : null;
-  $('rise').hidden = !d;
-  if (d) {
-    $('zone').style.left = (d.zone - d.width / 2) * 100 + '%'; $('zone').style.width = d.width * 100 + '%'; $('mark').style.left = riseMarker(d) * 100 + '%';
-    $('dots').textContent = '●'.repeat(d.got) + '○'.repeat(d.need - d.got);
+  bot=ai?createBot(config.level,seed+1):null;
+  tutorial=practice?training():null;
+  if (practice) match.phase='fight';
+  begin(false);
+}
+function begin(resumed) {
+  acc=freeze=endDelay=0; left=settled=false;
+  $('again').disabled=false; $('again').textContent='Revanche'; $('endNote').textContent='';
+  $('skip').disabled=false; $('skip').textContent='Weiter';
+  startAudio(); view.reset(split()); input.configure(split(),menu.prefs.touch);
+  const foe=match.fighters[1].name+(kind==='solo'?' · '+LEVELS[setup.level].label:'');
+  for (const board of boards) {
+    board.reset(kind,foe,menu.prefs.touch);
+    if (!resumed && !tutorial) board.say('Runde 1',1.6,'big');
   }
-  const onBreak = breakReady();
-  if (onBreak && $('break').hidden) $('breakCards').innerHTML = cardTable(match);
-  $('break').hidden = !onBreak || mode !== 'play';
-  if (onBreak) $('breakTime').textContent = Math.ceil(match.timer);
-  $('aim').dataset.low = aimsBody(); $('aimText').textContent = aimsBody() ? 'Körper' : 'Kopf';
-  document.body.classList.toggle('counter', match.fighters[0].counter > 0);
-  if (sayTimer > 0 && (sayTimer -= dt) <= 0) $('say').textContent = '';
+  stamp=last=performance.now();
+  screen('play');
+  if (match.result) showEnd();
 }
 
-function update(dt) {
-  if (match.phase === 'end') { if (endTimer > 0 && (endTimer -= dt) <= 0) showEnd(); return; }
-  if (hitstop > 0) { hitstop -= dt; return; }
-  for (acc += dt; acc >= DT; acc -= DT) {
-    if (queued.tap && breakReady()) skipBreak(match);
-    for (const e of step(match, [readInput(), bot(match, 1, DT)], DT)) handle(e);
-    if (hitstop > 0 || match.phase === 'end') { acc = 0; return; }
+function pause() {
+  if (mode!=='play'||match.result) return;
+  input.reset();
+  $('pauseNote').hidden=!online(); $('quit').textContent=online()?'Duell aufgeben':'Zum Menü';
+  if (!online()) pauseAudio();
+  screen('pause');
+}
+function resume() {
+  startAudio(); input.reset(); screen('play'); last=performance.now();
+}
+function handle(events) {
+  for (const e of events) {
+    view.onEvent(e); boards[0].onEvent(e); soundFor(e);
+    if (split()) {
+      const inverted=otherEvent(e);
+      view.onEvent(inverted,1); boards[1].onEvent(inverted);
+    }
+    tutorial?.onEvent(e);
+    if (e.type==='end') {
+      endDelay=e.how==='left'?.08:e.how==='points'?1.28:2.15;
+      deposit();
+    }
+    if (e.type==='roundEnd') { $('skip').disabled=false; $('skip').textContent='Weiter'; }
+    if (e.type==='intro'||e.type==='down') input.reset();
+  }
+  freeze=Math.max(freeze,hitPause(events));
+}
+function showEnd() {
+  deposit(); endDelay=0;
+  const {winner,how,round}=match.result;
+  $('endTitle').textContent=winner<0?'Unentschieden':split()?`Spieler ${winner+1} gewinnt!`:winner===0?'Gewonnen!':'Verloren';
+  $('endText').textContent=how==='points'?'Entscheidung nach Punkten':how==='left'?'Dein Gegenüber hat den Ring verlassen.':
+    `${how==='ko'?'K. o.':'Technischer K. o.'} in Runde ${round}`;
+  $('endCards').innerHTML=how==='points'?cardTable(match,split()):'';
+  $('endStats').innerHTML=`<table><tr><th></th><th>${split()?'Spieler 1':'Du'}</th><th>${split()?'Spieler 2':'Gegner'}</th></tr>${[
+    ['Treffer',f=>f.landed+' / '+f.thrown],['Beste Serie',f=>f.best+'×'],['Verlorene Teile',f=>f.losses],['Münzen',f=>'+'+f.earned],
+  ].map(([label,stat])=>`<tr><td>${label}</td>${match.fighters.map(f=>`<td>${stat(f)}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('again').hidden=left;
+  quietCrowd(); screen('end');
+}
+
+const net=network({
+  profile:()=>{startAudio(false);return {skin:menu.skin,item:menu.item,chaos:menu.prefs.chaos};},
+  start(m,resumed) { kind='online'; match=m; bot=tutorial=null; begin(resumed); },
+  state(m,events) {
+    match=m; stamp=performance.now();
+    if (mode==='hold' && m.result) screen('play');
+    handle(events);
+  },
+  votes(mine,theirs) {
+    const rematch=match.phase==='end', button=$(rematch?'again':'skip');
+    button.disabled=mine;
+    button.textContent=mine?'Warte auf dein Gegenüber …':rematch?theirs?'Revanche annehmen':'Revanche':'Weiter';
+  },
+  hold(ms,own) {
+    waitingUntil=Date.now()+ms; ownHold=own;
+    input.reset(); pauseAudio(); screen('hold');
+  },
+  back() {
+    if (mode==='hold') { if (match.result) showEnd(); else resume(); }
+  },
+  closed() {
+    left=true; $('again').hidden=true;
+    if (match.result && mode==='hold') showEnd();
+    else if (!match.result) home();
+    else if (mode==='end') $('endNote').textContent='Dein Gegenüber ist gegangen.';
+  },
+  failure(message) {
+    home(); net.lobby(); $('netError').hidden=false; $('netError').textContent=message;
+  },
+});
+
+$('resume').onclick=resume; $('quit').onclick=$('toMenu').onclick=$('exitNet').onclick=home;
+$('pauseKey').onclick=pause;
+$('skip').onclick=()=>online()?net.vote():skipBreak(match);
+$('again').onclick=()=>online()?net.vote():start(setup);
+for (const id of ['pause','break','end','connection']) $(id).oncancel=e=>{
+  e.preventDefault();
+  if (id==='pause') resume();
+  else if (id==='end') home();
+};
+addEventListener('keydown',e=>{
+  if (mode==='pause' && e.code==='KeyP' && !split() && !$('help').open && !$('options').open) resume();
+});
+function blur() {
+  if (mode!=='play') return;
+  if (online()) input.reset(); else pause();
+}
+addEventListener('blur',blur);
+document.addEventListener('visibilitychange',()=>{if (document.hidden) blur(); last=performance.now();});
+
+function simulate(dt) {
+  for (acc+=dt;acc>=DT;acc-=DT) {
+    if (freeze>0) { freeze-=DT; continue; }
+    const a=input.read(), b=split()?input.read(1):bot?bot(match,1,DT):NO_INPUT;
+    handle(step(match,[a,b],DT));
+    if (match.phase==='end') { acc=0; break; }
   }
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now;
-  if (mode === 'pause') return;
-  if (mode === 'play') { view.watchSpeed(dt); update(dt); }
-  view.render(match, hitstop > 0 && mode === 'play' ? dt * 0.1 : dt); hud(dt);
+  const dt=Math.min(.2,Math.max(0,(now-last)/1000));
+  last=now;
+  if (mode==='menu') {
+    const [me,other]=match.fighters;
+    me.skin=menu.skin; me.item=menu.item;
+    other.taunt=Math.max(0,other.taunt-dt);
+    view.render(match,dt,menu.pose(dt)); return;
+  }
+  if (mode==='hold') {
+    $('reconnect').textContent=(ownHold?'Verbinde neu … ':'Warte auf dein Gegenüber … ')+Math.max(0,Math.ceil((waitingUntil-Date.now())/1000))+' s';
+    return;
+  }
+  if (mode==='end' || (mode==='pause'&&!online())) return;
+  if (online()) freeze=Math.max(0,freeze-dt);
+  else if (match.phase!=='end') simulate(dt);
+  if (endDelay>0 && (endDelay-=dt)<=0) { showEnd(); return; }
+  const onBreak=match.phase==='break'&&match.timer<RULES.breakTime-1.5;
+  if (onBreak && mode==='play') {
+    input.reset();
+    $('breakCards').innerHTML=cardTable(match,split());
+    screen('break');
+  }
+  if (mode==='break') {
+    if (!onBreak) screen('play');
+    else $('breakTime').textContent='Weiter in '+Math.ceil(match.timer)+' s';
+  }
+  const state=online()?animateState(match,freeze>0?0:(now-stamp)/1000):match;
+  const second=split()?otherView(match):null;
+  view.watchSpeed(dt);
+  view.render(state,freeze>0?dt*.1:dt,null,second);
+  boards[0].draw(state,dt);
+  if (second) boards[1].draw(second,dt);
+  input.display(state);
+  tutorial?.draw(match.fighters[0],menu.prefs.touch);
 }
 
-/* ---------- Menü ---------- */
-$('start').onclick = start; $('again').onclick = start; $('resume').onclick = resume; $('skip').onclick = () => skipBreak(match);
-for (const b of document.querySelectorAll('.toMenu')) b.onclick = toMenu;
-function toggle(id, def, apply) {
-  let v = store.get(id, def) === '1';
-  const set = () => { $(id).setAttribute('aria-pressed', v); $(id).querySelector('b').textContent = v ? 'an' : 'aus'; apply(v); };
-  $(id).onclick = () => { v = !v; store.set(id, v ? '1' : '0'); set(); }; set();
+$('loading').hidden=true;
+screen('menu');
+net.restore();
+last=performance.now(); requestAnimationFrame(frame);
+if (['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
+  window.box={ get match(){return match;}, get mode(){return mode;}, view };
 }
-toggle('sound', '1', setSound);
-toggle('shake', matchMedia('(prefers-reduced-motion: reduce)').matches ? '0' : '1', v => { view.setShake(v); document.body.classList.toggle('calm', !v); });
-const saved = [...document.querySelectorAll('input[name=level]')].find(i => i.value === store.get('level', 'leicht')); if (saved) saved.checked = true;
-
-$('loading').hidden = true; show('menu');
-requestAnimationFrame(t => { last = t; frame(t); });
-
-// Zugriff für Tests in der Entwicklerkonsole
-window.box = { get match() { return match; }, get mode() { return mode; }, view };

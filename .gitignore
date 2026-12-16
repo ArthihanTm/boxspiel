@@ -2,3 +2,6 @@ node_modules/
 .claude/settings.local.json
 .DS_Store
 Thumbs.db
+.vercel/
+boxspiel/dist/
+boxspiel/debug.log

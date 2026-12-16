@@ -1,5 +1,7 @@
 // Computergegner. Liefert dieselben Eingaben wie ein Mensch, ohne Sonderrechte.
 import { NO_INPUT, PUNCHES, makeRng, riseMarker } from './game.js';
+import { throws, FLIGHT } from './chaos.js';
+import { missing } from './arsenal.js';
 
 export const LEVELS = {
   leicht: { label: 'Leicht', tempo: 0.58, react: 0.3,  defend: 0.28, dodge: 0.3,  gap: [1.4, 2.6],  punish: 0.3, learn: 0.02, press: 0 },
@@ -15,6 +17,7 @@ const RISE = [0.78, 0.62, 0.5, 0.4];
 
 export function createBot(level, seed = 7) {
   const L = LEVELS[level], rng = makeRng(seed), between = ([a, b]) => a + rng() * (b - a);
+  let lastThrow = -1;
   let queue = [], gap = 1, seen = null, plan = null, blockFor = 0, tired = false, side = 0, hits = 0, lastHp = 100, lastName = '', repeat = 0, answer = false;
 
   return function think(m, i, dt) {
@@ -29,6 +32,14 @@ export function createBot(level, seed = 7) {
     if (m.phase !== 'fight') { queue = []; plan = null; blockFor = 0; gap = 0.8; side = 0; lastHp = me.hp; return out; }
 
     const weak = op.st < 15; // Gegner ist platt: weniger decken, mehr angreifen
+
+    // Pro Tomate nur eine Entscheidung. Ein laufender Schlag bleibt ein Risiko.
+    const c = m.chaos;
+    if (c?.kind !== 'tomato') lastThrow = -1;
+    else if (c.wave !== lastThrow && c.t > throws[c.wave] + FLIGHT - 0.34) {
+      lastThrow = c.wave;
+      if (rng() < L.defend + 0.2) { blockFor = 0.45; queue = []; }
+    }
 
     // Auf Schläge reagieren
     const a = op.act;
@@ -68,9 +79,13 @@ export function createBot(level, seed = 7) {
       gap -= dt;
       if (gap <= 0 && !tired) { queue = [...COMBOS[Math.floor(rng() * COMBOS.length)]]; gap = between(L.gap) * (weak ? 1 - L.press * 0.75 : 1); }
     }
-    if (queue.length && !me.act) {
+    if (!me.act && me.charge >= 100 && m.specials && gap < .6 && rng() < dt * (1.35 + L.press)) {
+      out.special = true;
+      queue = []; gap = between(L.gap);
+    } else if (queue.length && !me.act) {
       const p = queue.shift(); out.body = p.endsWith('*'); out.punch = p.replace('*', '');
       if (!PUNCHES[out.punch]) out.punch = null;
+      else if (missing(me,'arm',PUNCHES[out.punch].hand==='L'?-1:1)) out.punch = me.injury.side<0?'cross':'jab';
     }
     return out;
   };

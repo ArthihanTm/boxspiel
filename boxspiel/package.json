@@ -2,5 +2,20 @@
   "name": "boxspiel",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "start": "node server.js",
+    "build": "node tools/build.js",
+    "test": "node --test",
+    "test:browser": "node tools/browser.js",
+    "vendor": "node tools/vendor.js"
+  },
+  "dependencies": {
+    "ws": "8.23.3"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fredoka": "5.3.1",
+    "@fontsource/titan-one": "5.3.1",
+    "playwright-core": "1.66.0",
+    "three": "0.158.0"
+  }
 }

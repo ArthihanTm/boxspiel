@@ -1,4 +1,6 @@
 // Kampfregeln. Kennt weder Grafik noch Tastatur und läuft daher auch auf einem Server.
+import { activeEvent, advanceEvent, clearEvent, createChaos, invert, resolveTomatoes } from './chaos.js';
+import { collection, COINS, gain, missing, popPart, recover, spend } from './arsenal.js';
 
 export const RULES = { rounds: 3, roundTime: 90, introTime: 2.6, breakTime: 12, tkoDowns: 3 };
 
@@ -8,6 +10,7 @@ export const PUNCHES = {
   cross:    { label: 'Cross',    hand: 'R', windup: 0.27, recover: 0.32, dmg: 4.5,  cost: 11, heavy: true },
   hook:     { label: 'Haken',    hand: 'L', windup: 0.35, recover: 0.4,  dmg: 6.5, cost: 16, heavy: true },
   uppercut: { label: 'Uppercut', hand: 'R', windup: 0.43, recover: 0.5,  dmg: 9, cost: 22, heavy: true },
+  special:  { label: 'Randale',  hand: 'R', windup: 0.52, recover: 0.55, dmg: 12, cost: 0, heavy: true },
 };
 export const DODGE = { time: 0.5, from: 0.04, to: 0.4, cost: 8 };
 
@@ -27,16 +30,22 @@ export function makeRng(seed) {
   };
 }
 
-const makeFighter = (name, tempo) => ({
-  name, tempo, hp: 100, st: 100, stMax: 100,
+const makeFighter = (name, tempo, skin, profile) => ({
+  name, tempo, skin, hp: 100, st: 100, stMax: 100,
   act: null, block: false, buffer: null,
   counter: 0, rest: 0, armor: 0,
   downs: 0, downsRound: 0, dealt: 0, thrown: 0, landed: 0,
+  splat: 0, tomatoes: 0, combo: 0, comboTime: 0, best: 0, taunt: 0,
+  ...collection(profile),
 });
 
-export function createMatch({ names = ['Du', 'Gegner'], tempo = [1, 1], seed = 1 } = {}) {
+export function createMatch({ names = ['Du', 'Gegner'], tempo = [1, 1], seed = 1,
+  skins = [0, 1], chaos = false, practice = false, profiles = [] } = {}) {
   return {
-    fighters: names.map((n, i) => makeFighter(n, tempo[i])),
+    fighters: names.map((n, i) => makeFighter(n, tempo[i], skins[i], profiles[i])),
+    specials: chaos || practice, effectsRng: makeRng(seed ^ 0x5ca1), debris: [],
+    // Unabhängige Zufallsfolge, damit Events das Aufstehen nicht beeinflussen.
+    chaos: chaos && !practice ? createChaos(makeRng(seed ^ 0xb055)) : null, practice,
     phase: 'intro', timer: RULES.introTime, round: 1, clock: RULES.roundTime,
     tick: 0, down: null, cards: [], result: null, rng: makeRng(seed),
   };
@@ -65,18 +74,37 @@ export function step(m, inputs, dt) {
 export function skipBreak(m) { if (m.phase === 'break') m.timer = 0; }
 
 function stepFight(m, inputs, dt, emit) {
-  m.clock = Math.max(0, m.clock - dt);
+  if (!m.practice) m.clock = Math.max(0, m.clock - dt);
+  advanceEvent(m, dt, emit);
+  const effect = activeEvent(m);
   const landing = [];
-  for (const i of [0, 1]) { const act = advance(m.fighters[i], i, inputs[i], dt, emit); if (act) landing.push([i, act]); }
+  for (const i of [0, 1]) {
+    const input = effect === 'mirror' ? invert(inputs[i]) : inputs[i];
+    const act = advance(m.fighters[i], i, input, dt, emit, effect, m.specials);
+    if (act) landing.push([i, act]);
+  }
+  resolveTomatoes(m, evading, emit);
   if (m.tick % 2) landing.reverse(); // bei Gleichstand hat niemand dauerhaft Vorrang
   for (const [i, act] of landing) if (m.phase === 'fight') resolve(m, i, act, emit); // bei Doppeltreffern zählen beide
   if (m.phase === 'fight' && m.clock <= 0) endRound(m, emit);
 }
 
-function advance(f, i, input, dt, emit) {
+const evading = d => d?.type === 'dodge' && d.t >= DODGE.from && d.t <= (d.until ?? DODGE.to);
+
+function advance(f, i, input, dt, emit, effect, specials) {
   let lands = null;
+  recover(f, i, dt, emit);
+  if (specials) gain(f, 2 * dt);
   f.counter = Math.max(0, f.counter - dt);
   f.armor = Math.max(0, f.armor - dt);
+  f.splat = Math.max(0, f.splat - dt);
+  f.comboTime = Math.max(0, f.comboTime - dt);
+  if (!f.comboTime) f.combo = 0;
+  f.taunt = Math.max(0, f.taunt - dt);
+  if (input.taunt && !f.taunt && !f.act) {
+    f.taunt = 2.5;
+    emit('taunt', { who: i, skin: f.skin });
+  }
 
   const a = f.act;
   if (a) {
@@ -87,12 +115,22 @@ function advance(f, i, input, dt, emit) {
     } else if (a.t >= a.time) f.act = null;
   }
 
-  if (input.punch) f.buffer = { punch: input.punch, body: !!input.body, t: BUFFER };
+  if (specials && input.special && f.charge >= 100) f.buffer = { punch: 'special', body: false, t: BUFFER };
+  else if (input.punch && input.punch !== 'special' && Object.hasOwn(PUNCHES, input.punch)) {
+    f.buffer = { punch: input.punch, body: !!input.body, t: BUFFER };
+  }
   else if (input.dodge) f.buffer = { dodge: input.dodge, t: BUFFER };
   if (f.buffer && !f.act) {
     const b = f.buffer; f.buffer = null;
-    if (b.punch) startPunch(f, i, b, emit);
-    else if (f.st >= DODGE.cost) { f.st -= DODGE.cost; f.rest = 0; f.act = { type: 'dodge', dir: b.dodge, t: 0, time: DODGE.time }; emit('dodgeStart', { who: i, dir: b.dodge }); }
+    if (b.punch) startPunch(f, i, b, emit, effect, specials);
+    else {
+      const limp = missing(f, 'leg'), cost = DODGE.cost * (limp ? 1.5 : 1);
+      if (f.st >= cost) {
+        f.st -= cost; f.rest = 0;
+        f.act = { type: 'dodge', dir: b.dodge, t: 0, time: DODGE.time, until: limp ? 0.27 : DODGE.to };
+        emit('dodgeStart', { who: i, dir: b.dodge });
+      }
+    }
   } else if (f.buffer && (f.buffer.t -= dt) <= 0) f.buffer = null;
 
   f.block = !!input.block && !f.act;
@@ -101,24 +139,29 @@ function advance(f, i, input, dt, emit) {
   return lands;
 }
 
-function startPunch(f, i, { punch, body }, emit) {
+function startPunch(f, i, { punch, body }, emit, effect, specials) {
   const p = PUNCHES[punch], counter = f.counter > 0;
-  const pace = f.tempo * lerp(0.55, 1, clamp(f.st / 40));
+  const special = punch === 'special';
+  const hand = special && missing(f,'arm',1) ? 'L' : p.hand;
+  if (missing(f,'arm',hand === 'L' ? -1 : 1)) return;
+  const item = special ? spend(f) : specials && hand === 'R' ? f.item : null;
+  const pace = f.tempo * lerp(0.55, 1, clamp(f.st / 40)) * (effect === 'rush' ? 1.42 : 1);
   f.act = {
     type: 'punch', name: punch, body, counter, t: 0, done: false,
     windup: p.windup / pace * (counter ? 0.7 : 1), recover: p.recover / pace,
-    power: p.dmg * lerp(0.42, 1, clamp(f.st / 45)) * (counter ? COUNTER_POWER : 1),
+    power: p.dmg * lerp(0.42, 1, clamp(f.st / 45)) * (counter ? COUNTER_POWER : 1) * (effect === 'giant' ? 1.4 : 1),
+    giant: effect === 'giant', hand, item,
   };
-  f.st = Math.max(0, f.st - p.cost); f.counter = 0; f.thrown++;
-  emit('punch', { who: i, name: punch, body, counter });
+  f.st = Math.max(0, f.st - p.cost * (effect === 'rush' ? 0.5 : 1)); f.counter = 0; f.thrown++;
+  emit('punch', { who: i, name: punch, body, counter, hand, item });
 }
 
 function resolve(m, i, act, emit) {
   const a = m.fighters[i], b = m.fighters[1 - i], p = PUNCHES[act.name], d = b.act;
-  const info = { by: i, target: 1 - i, name: act.name, body: act.body, counter: act.counter };
+  const info = { by: i, target: 1 - i, name: act.name, body: act.body, counter: act.counter, giant: act.giant, hand: act.hand, item: act.item };
 
   // Haken erwischt seitliches Ausweichen, nur Zurückweichen hilft.
-  if (d?.type === 'dodge' && d.t >= DODGE.from && d.t <= DODGE.to && (d.dir === 'back' || act.name !== 'hook')) {
+  if (evading(d) && (d.dir === 'back' || act.name !== 'hook')) {
     act.recover *= 1.35;
     if (d.dir !== 'back') b.counter = COUNTER_TIME;
     emit('miss', { ...info, dir: d.dir, counterReady: d.dir !== 'back' });
@@ -126,6 +169,7 @@ function resolve(m, i, act, emit) {
   }
 
   if (b.block) {
+    if (m.specials) gain(b, 8);
     const dmg = act.power * (act.body ? 0.35 : 0.15);
     b.st -= act.power * 2.2; b.rest = 0; b.hp = Math.max(1, b.hp - dmg); a.dealt += dmg;
     const broken = b.st <= 0;
@@ -141,17 +185,42 @@ function resolve(m, i, act, emit) {
   if (act.body) { b.st = Math.max(0, b.st - act.power * 2.4); b.stMax = Math.max(50, b.stMax - act.power * 0.8); b.st = Math.min(b.st, b.stMax); }
   a.dealt += dmg; a.landed++; b.hp = Math.max(0, b.hp - dmg); b.rest = 0;
   if (p.heavy && b.armor <= 0 && d?.type !== 'broken') { b.act = { type: 'flinch', t: 0, time: 0.16 + dmg * 0.02 }; b.buffer = null; b.armor = 1; }
-  emit('hit', { ...info, dmg, blocked: false, open });
+  a.combo++; a.comboTime = 2; a.best = Math.max(a.combo, a.best);
+  b.combo = 0;
+  const reward = m.practice ? COINS.training : COINS.hit;
+  a.earned += reward;
+  // Nur die noch nicht gesicherten Münzen dieses Kampfes können wegfliegen.
+  const lost = m.practice ? 0 : Math.min(1, b.earned);
+  b.earned -= lost;
+  b.lost += lost;
+  if (m.specials) {
+    if (act.name !== 'special') gain(a, 20);
+    gain(b, 15);
+  }
+  emit('hit', { ...info, dmg, blocked: false, open, combo: a.combo, lost, reward });
+  if (m.practice) { b.hp = 100; return; }
+  if (m.chaos && (act.name === 'special' || (dmg >= 10 && m.effectsRng() < .34))) {
+    popPart(m, 1 - i, emit);
+    if (b.injury?.part === 'arm' && b.act?.type === 'punch' && missing(b,'arm',b.act.hand==='L' ? -1 : 1)) b.act = null;
+  }
   if (b.hp <= 0) knockdown(m, 1 - i, emit);
 }
 
 function knockdown(m, who, emit) {
+  m.fighters[1 - who].earned += COINS.down;
   const f = m.fighters[who]; f.downs++; f.downsRound++;
-  for (const x of m.fighters) { x.act = null; x.buffer = null; x.block = false; x.counter = 0; }
+  resetExchange(m);
   emit('down', { who, total: f.downs });
   if (f.downsRound >= RULES.tkoDowns) return finish(m, 1 - who, 'tko', emit);
   m.phase = 'down';
   m.down = { who, t: 0, count: 0, got: 0, need: 2 + f.downs, speed: 0.7 + 0.2 * f.downs, width: Math.max(0.13, 0.3 - 0.05 * f.downs), zone: 0.5 };
+}
+
+function resetExchange(m) {
+  clearEvent(m);
+  for (const f of m.fighters) Object.assign(f, {
+    act: null, buffer: null, block: false, counter: 0, splat: 0, combo: 0, comboTime: 0, taunt: 0,
+  });
 }
 
 function stepDown(m, inputs, dt, emit) {
@@ -167,6 +236,7 @@ function stepDown(m, inputs, dt, emit) {
     if (d.got >= d.need) {
       const f = m.fighters[d.who];
       f.hp = Math.max(20, 75 - 15 * f.downs); f.st = f.stMax * 0.8; f.armor = 1;
+      for (const boxer of m.fighters) boxer.injury = null;
       m.phase = 'resume'; m.timer = 1.6; m.down = null; emit('up', { who: d.who });
     }
   } else { d.got = Math.max(0, d.got - 1); emit('rise', { who: d.who, ok: false }); }
@@ -178,8 +248,9 @@ function endRound(m, emit) {
   if (Math.abs(diff) >= 2) card[diff > 0 ? 1 : 0] = 9;
   card[0] -= a.downsRound; card[1] -= b.downsRound;
   m.cards.push(card);
+  resetExchange(m);
   for (const f of m.fighters) {
-    Object.assign(f, { dealt: 0, downsRound: 0, act: null, buffer: null, block: false, counter: 0 });
+    Object.assign(f, { dealt: 0, downsRound: 0, injury: null });
     f.hp = Math.min(100, f.hp + 18); f.stMax = Math.min(100, f.stMax + 20); f.st = f.stMax;
   }
   emit('bell', { start: false });
@@ -192,4 +263,25 @@ function endRound(m, emit) {
 
 export const totals = m => m.cards.reduce((s, c) => [s[0] + c[0], s[1] + c[1]], [0, 0]);
 
-function finish(m, winner, how, emit) { m.phase = 'end'; m.result = { winner, how, round: m.round }; emit('end', m.result); }
+function finish(m, winner, how, emit) {
+  if (winner >= 0 && how !== 'left') m.fighters[winner].earned += COINS.win;
+  m.phase = 'end'; m.result = { winner, how, round: m.round }; emit('end', m.result);
+}
+
+export function forfeit(m, who) {
+  if (m.phase === 'end') return [];
+  resetExchange(m);
+  m.down = null;
+  const events = [];
+  finish(m, 1 - who, 'left', (type, data) => events.push({ type, ...data }));
+  return events;
+}
+
+// Gleiche kurze Trefferpause in der lokalen und der Server-Simulation.
+export function hitPause(events) {
+  let pause = 0;
+  for (const e of events) if (e.type === 'hit' && !e.blocked) {
+    pause = Math.max(pause, Math.min(0.095, 0.012 + e.dmg * 0.007));
+  }
+  return pause;
+}
