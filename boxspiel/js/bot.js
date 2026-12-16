@@ -4,9 +4,9 @@ import { throws, FLIGHT } from './chaos.js';
 import { missing } from './arsenal.js';
 
 export const LEVELS = {
-  leicht: { label: 'Leicht', tempo: 0.58, react: 0.3,  defend: 0.28, dodge: 0.3,  gap: [1.4, 2.6],  punish: 0.3, learn: 0.02, press: 0, feet: 0.65 },
-  mittel: { label: 'Mittel', tempo: 0.74, react: 0.22, defend: 0.5,  dodge: 0.45, gap: [0.65, 1.5], punish: 0.6, learn: 0.1, press: 0.5, feet: 0.82 },
-  schwer: { label: 'Schwer', tempo: 0.85, react: 0.17, defend: 0.68, dodge: 0.55, gap: [0.35, 1.0], punish: 0.9, learn: 0.18, press: 1, feet: 1 },
+  leicht: { label: 'Easy', tempo: 0.58, react: 0.3,  defend: 0.28, dodge: 0.3,  gap: [1.4, 2.6],  punish: 0.3, learn: 0.02, press: 0, feet: 0.65 },
+  mittel: { label: 'Medium', tempo: 0.74, react: 0.22, defend: 0.5,  dodge: 0.45, gap: [0.65, 1.5], punish: 0.6, learn: 0.1, press: 0.5, feet: 0.82 },
+  schwer: { label: 'Hard', tempo: 0.85, react: 0.17, defend: 0.68, dodge: 0.55, gap: [0.35, 1.0], punish: 0.9, learn: 0.18, press: 1, feet: 1 },
 };
 
 const COMBOS = [

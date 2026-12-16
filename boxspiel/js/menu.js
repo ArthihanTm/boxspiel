@@ -66,7 +66,7 @@ export function setupMenu(view,actions) {
   function display() {
     $('fighterName').textContent=BOXERS[skin].name;
     $('progress').textContent=cash.coins;
-    $('locker').title=`${cash.coins} Münzen · ${itemName(cash.item)} ausgerüstet`;
+    $('locker').title=`${cash.coins} coins · ${itemName(cash.item)} equipped`;
     choiceDots.forEach((el,i)=>el.classList.toggle('selected',i===skin));
   }
   function choose(dir) {
@@ -82,7 +82,7 @@ export function setupMenu(view,actions) {
     refresh(); cash.coins+=value; save();
   }
   function shop() {
-    $('wallet').innerHTML = `<svg aria-hidden="true"><use href="assets/icons.svg#coin"/></svg>${cash.coins} Münzen`;
+    $('wallet').innerHTML = `<svg aria-hidden="true"><use href="assets/icons.svg#coin"/></svg>${cash.coins} coins`;
     const list = $('shelf');
     if (!list.childElementCount) {
       for (let id=-1;id<ITEMS.length;id++) {
@@ -105,8 +105,8 @@ export function setupMenu(view,actions) {
       const id=i-1, item=ITEMS[id], active=cash.item===id, owned=id===-1 || cash.owned.includes(id);
       b.setAttribute('aria-pressed',active);
       b.disabled=!owned && cash.coins<item.cost;
-      b.querySelector('strong').textContent=active?'Aktiv':owned?'Ausrüsten':b.disabled?item.cost+' Münzen':'Kaufen · '+item.cost;
-      b.querySelector('small').textContent=b.disabled?'Noch '+(item.cost-cash.coins)+' Münzen':item?.tag??'Deine Startausrüstung';
+      b.querySelector('strong').textContent=active?'Equipped':owned?'Equip':b.disabled?item.cost+' coins':'Buy · '+item.cost;
+      b.querySelector('small').textContent=b.disabled?(item.cost-cash.coins)+' more coins needed':item?.tag??'Your starting gear';
     });
   }
   addEventListener('storage',e=>{
@@ -116,9 +116,9 @@ export function setupMenu(view,actions) {
 
   function setup(local) {
     kind=local?'couch':'solo';
-    $('setupTitle').textContent=local?'Am selben PC':'Solo spielen';
+    $('setupTitle').textContent=local?'On one PC':'Play solo';
     $('difficulty').hidden=local;
-    $('opLabel').textContent=local?'Boxer für Spieler 2':'Gegner';
+    $('opLabel').textContent=local?'Boxer for player 2':'Opponent';
     $('localHelp').hidden=!local;
     const selected=otherSkin(skin);
     $('opponents').innerHTML=BOXERS.map((b,i)=>`<label>

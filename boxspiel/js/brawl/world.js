@@ -73,7 +73,7 @@ function ground(decals) {
   });
 }
 
-const SLOGANS = ['FRISCHE ORGANE', 'HAUPTSACHE HAUPT AB', 'INNEREIEN NACH AUSSEN', 'BITTE NICHT STERBEN', 'ARM AB? ARM DRAN!', 'HEUTE: LEBER', 'GEWEBE SPENDEN', 'KOPFLOS GLÜCKLICH'];
+const SLOGANS = ['FRESH ORGANS', 'HEADS WILL ROLL', 'INSIDES OUT', 'PLEASE DO NOT DIE', 'LOST AN ARM? TOUGH!', 'TODAY: LIVER', 'DONATE TISSUE', 'HAPPILY HEADLESS'];
 function boards(n) {
   return canvasTex(2048, 270, (g, w, h) => {
     g.fillStyle = '#5c3aa8'; g.fillRect(0, 0, w, h);

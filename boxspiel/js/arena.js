@@ -243,7 +243,7 @@ function makeSide(scene,n,standMat,flash,beamTex) {
   for (let i=-7;i<=7;i++) add(rail,starShape(5,.127),0xc096fe,[i*.49,.554,-3.728],undefined,0);
   bake(rail);
   const fans = [];
-  const signs = n%2 ? {4:['JA!','#59d9d0'],13:['LOS!','#f3c1ff']} : {4:['BÄM!','#ffbd54'],13:['K.O.!','#ff89a1']};
+  const signs = n%2 ? {4:['YES!','#59d9d0'],13:['GO!','#f3c1ff']} : {4:['BAM!','#ffbd54'],13:['K.O.!','#ff89a1']};
   for (let i=3;i<15;i++) {
     const fan = makeFan(scene,i+n*5,(i-8.5)*.68,1.12+(i*7%5)*.088,-4.46-(i%3)*.17);
     if (signs[i]) placard(fan.hands[i<9?0:1],...signs[i]);

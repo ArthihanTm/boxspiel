@@ -19,12 +19,12 @@ export function slotMachine({ view, state, spin, done }) {
     const s = state();
     $('slotMoney').textContent = s.money;
     $('spin').disabled = busy || s.money < COST;
-    $('slotNote').textContent = s.money < COST && !busy ? `Dir fehlen ${COST - s.money} Münzen. Geld gibt es für Kills und gute Plätze.` : '';
+    $('slotNote').textContent = s.money < COST && !busy ? `You need ${COST - s.money} more coins. Earn them with kills and good placements.` : '';
     if (busy) return; // die Zahlen unten würden den Fund verraten
     $('odds').replaceChildren(...Object.entries(RARITY).map(([id, r]) => {
       const all = SORTED.filter(i => WEAPONS[i].rarity === id), li = document.createElement('li');
       li.style.setProperty('--r', r.color);
-      for (const t of [r.name, String(r.odds).replace('.', ',') + ' %', `${all.filter(i => owns(s, i)).length} von ${all.length}`]) li.append(Object.assign(document.createElement('span'), { textContent: t }));
+      for (const t of [r.name, r.odds + '%', `${all.filter(i => owns(s, i)).length} of ${all.length}`]) li.append(Object.assign(document.createElement('span'), { textContent: t }));
       return li;
     }));
   }
@@ -32,8 +32,8 @@ export function slotMachine({ view, state, spin, done }) {
     won = r?.weapon ?? null;
     const w = r && WEAPONS[r.weapon], tier = w && RARITY[w.rarity];
     $('slotResult').style.setProperty('--r', tier?.color ?? 'transparent');
-    $('slotName').textContent = w ? w.name : 'Was steckt drin?';
-    $('slotTier').textContent = w ? `${tier.name}, ${r.fresh ? 'neu in deiner Sammlung!' : 'hast du schon'}` : `Eine Runde kostet ${COST} Münzen.`;
+    $('slotName').textContent = w ? w.name : 'What’s inside?';
+    $('slotTier').textContent = w ? `${tier.name}, ${r.fresh ? 'new in your collection!' : 'you already have it'}` : `One spin costs ${COST} coins.`;
     $('useWeapon').hidden = !r;
     $('machine').classList.toggle('won', !!r?.fresh);
   }
@@ -41,7 +41,7 @@ export function slotMachine({ view, state, spin, done }) {
     if (busy) return;
     const r = spin(); if (!r) return;
     const id = ++run, calm = document.body.classList.contains('calm');
-    busy = true; result(null); paint(); $('slotTier').textContent = 'Die Walzen drehen …';
+    busy = true; result(null); paint(); $('slotTier').textContent = 'The reels are spinning …';
     slotSound('pull');
     const spins = reels.map((reel, k) => {
       const list = [reel.last, ...Array.from({ length: CELLS - 2 }, () => draw()), r.weapon];

@@ -69,13 +69,13 @@ function start(config) {
 }
 function begin(resumed) {
   acc=freeze=endDelay=0; left=settled=false;
-  $('again').disabled=false; $('again').textContent='Revanche'; $('endNote').textContent='';
-  $('skip').disabled=false; $('skip').textContent='Weiter';
+  $('again').disabled=false; $('again').textContent='Rematch'; $('endNote').textContent='';
+  $('skip').disabled=false; $('skip').textContent='Continue';
   startAudio(); view.reset(split()); input.configure(split(),menu.prefs.touch);
   const foe=match.fighters[1].name+(kind==='solo'?' · '+LEVELS[setup.level].label:'');
   for (const board of boards) {
     board.reset(kind,foe,menu.prefs.touch);
-    if (!resumed && !tutorial) board.say('Runde 1',1.6,'big');
+    if (!resumed && !tutorial) board.say('Round 1',1.6,'big');
   }
   stamp=last=performance.now();
   screen('play');
@@ -85,7 +85,7 @@ function begin(resumed) {
 function pause() {
   if (mode!=='play'||match.result) return;
   input.reset();
-  $('pauseNote').hidden=!online(); $('quit').textContent=online()?'Duell aufgeben':'Zum Menü';
+  $('pauseNote').hidden=!online(); $('quit').textContent=online()?'Forfeit':'Main menu';
   if (!online()) pauseAudio();
   screen('pause');
 }
@@ -104,7 +104,7 @@ function handle(events) {
       endDelay=e.how==='left'?.08:e.how==='points'?1.28:2.15;
       deposit();
     }
-    if (e.type==='roundEnd') { $('skip').disabled=false; $('skip').textContent='Weiter'; }
+    if (e.type==='roundEnd') { $('skip').disabled=false; $('skip').textContent='Continue'; }
     if (e.type==='intro'||e.type==='down') input.reset();
   }
   freeze=Math.max(freeze,hitPause(events));
@@ -112,12 +112,12 @@ function handle(events) {
 function showEnd() {
   deposit(); endDelay=0;
   const {winner,how,round}=match.result;
-  $('endTitle').textContent=winner<0?'Unentschieden':split()?`Spieler ${winner+1} gewinnt!`:winner===0?'Gewonnen!':'Verloren';
-  $('endText').textContent=how==='points'?'Entscheidung nach Punkten':how==='left'?'Dein Gegenüber hat den Ring verlassen.':
-    `${how==='ko'?'K. o.':'Technischer K. o.'} in Runde ${round}`;
+  $('endTitle').textContent=winner<0?'Draw':split()?`Player ${winner+1} wins!`:winner===0?'You won!':'You lost';
+  $('endText').textContent=how==='points'?'Decided on points':how==='left'?'Your opponent left the ring.':
+    `${how==='ko'?'K.O.':'Technical K.O.'} in round ${round}`;
   $('endCards').innerHTML=how==='points'?cardTable(match,split()):'';
-  $('endStats').innerHTML=`<table><tr><th></th><th>${split()?'Spieler 1':'Du'}</th><th>${split()?'Spieler 2':'Gegner'}</th></tr>${[
-    ['Treffer',f=>f.landed+' / '+f.thrown],['Beste Serie',f=>f.best+'×'],['Verlorene Teile',f=>f.losses],['Münzen',f=>'+'+f.earned],
+  $('endStats').innerHTML=`<table><tr><th></th><th>${split()?'Player 1':'You'}</th><th>${split()?'Player 2':'Opponent'}</th></tr>${[
+    ['Hits',f=>f.landed+' / '+f.thrown],['Best streak',f=>f.best+'×'],['Parts lost',f=>f.losses],['Coins',f=>'+'+f.earned],
   ].map(([label,stat])=>`<tr><td>${label}</td>${match.fighters.map(f=>`<td>${stat(f)}</td>`).join('')}</tr>`).join('')}</table>`;
   $('again').hidden=left;
   quietCrowd(); screen('end');
@@ -134,7 +134,7 @@ const net=network({
   votes(mine,theirs) {
     const rematch=match.phase==='end', button=$(rematch?'again':'skip');
     button.disabled=mine;
-    button.textContent=mine?'Warte auf dein Gegenüber …':rematch?theirs?'Revanche annehmen':'Revanche':'Weiter';
+    button.textContent=mine?'Waiting for your opponent …':rematch?theirs?'Accept rematch':'Rematch':'Continue';
   },
   hold(ms,own) {
     waitingUntil=Date.now()+ms; ownHold=own;
@@ -147,7 +147,7 @@ const net=network({
     left=true; $('again').hidden=true;
     if (match.result && mode==='hold') showEnd();
     else if (!match.result) home();
-    else if (mode==='end') $('endNote').textContent='Dein Gegenüber ist gegangen.';
+    else if (mode==='end') $('endNote').textContent='Your opponent has left.';
   },
   failure(message) {
     home(); net.lobby(); $('netError').hidden=false; $('netError').textContent=message;
@@ -192,7 +192,7 @@ function frame(now) {
     view.render(match,dt,menu.pose(dt)); return;
   }
   if (mode==='hold') {
-    $('reconnect').textContent=(ownHold?'Verbinde neu … ':'Warte auf dein Gegenüber … ')+Math.max(0,Math.ceil((waitingUntil-Date.now())/1000))+' s';
+    $('reconnect').textContent=(ownHold?'Reconnecting … ':'Waiting for your opponent … ')+Math.max(0,Math.ceil((waitingUntil-Date.now())/1000))+' s';
     return;
   }
   if (mode==='end' || (mode==='pause'&&!online())) return;
@@ -207,7 +207,7 @@ function frame(now) {
   }
   if (mode==='break') {
     if (!onBreak) screen('play');
-    else $('breakTime').textContent='Weiter in '+Math.ceil(match.timer)+' s';
+    else $('breakTime').textContent='Next round in '+Math.ceil(match.timer)+' s';
   }
   const state=online()?animateState(match,freeze>0?0:(now-stamp)/1000):match;
   const second=split()?otherView(match):null;

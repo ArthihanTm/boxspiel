@@ -3,14 +3,14 @@ import { WEAPONS } from './weapons.js';
 import { R, SPIN, blast, hurt, put } from './sim.js';
 
 export const EVENTS = {
-  storm:    { name: 'Gewittersturm', hint: 'Wind schiebt dich. Raus aus den Blitzkreisen!', time: 15 },
-  frost:    { name: 'Eiszeit', hint: 'Spiegelglatt, und deine Steuerung driftet!', time: 14 },
-  saws:     { name: 'Sägewerk', hint: 'Springen oder in Scheiben!', time: 14 },
-  meteor:   { name: 'Meteoritenhagel', hint: 'Rote Kreise sind eine schlechte Adresse!', time: 13 },
-  moon:     { name: 'Mondgravitation', hint: 'Hoch hinaus!', time: 14 },
-  frenzy:   { name: 'Blutrausch', hint: 'Mehr Schaden, Ultimates laden rasend schnell!', time: 12 },
-  dark:     { name: 'Stromausfall', hint: 'Wer hat das Licht ausgemacht?', time: 13 },
-  roulette: { name: 'Waffenroulette', hint: 'Alle paar Sekunden eine andere Waffe!', time: 15 },
+  storm:    { name: 'Thunderstorm', hint: 'The wind pushes you. Get out of the lightning circles!', time: 15 },
+  frost:    { name: 'Ice Age', hint: 'Slick as glass, and your controls drift!', time: 14 },
+  saws:     { name: 'Sawmill', hint: 'Jump or get sliced!', time: 14 },
+  meteor:   { name: 'Meteor Shower', hint: 'Red circles are a bad address!', time: 13 },
+  moon:     { name: 'Moon Gravity', hint: 'Up you go!', time: 14 },
+  frenzy:   { name: 'Blood Frenzy', hint: 'More damage, and ultimates charge like crazy!', time: 12 },
+  dark:     { name: 'Blackout', hint: 'Who turned off the lights?', time: 13 },
+  roulette: { name: 'Weapon Roulette', hint: 'A different weapon every few seconds!', time: 15 },
 };
 export const WARN = 3;
 export const active = m => m.event?.t >= 0 ? m.event.kind : null;

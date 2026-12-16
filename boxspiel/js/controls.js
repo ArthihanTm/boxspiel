@@ -39,7 +39,7 @@ export function controls(actions) {
     pointers.clear(); held.forEach(h=>h.clear()); queued[0]={}; queued[1]={};
     low = false; mouse = null; track(); tilt(0,0); stickId = null;
     for (const b of document.querySelectorAll('.pressed')) b.classList.remove('pressed');
-    bodyButton.setAttribute('aria-pressed','false'); bodyButton.textContent='Kopf';
+    bodyButton.setAttribute('aria-pressed','false'); bodyButton.textContent='Head';
     $('aim').hidden=true;
     actions.send?.(state());
   }
@@ -56,7 +56,7 @@ export function controls(actions) {
         if (touchTap) {
           low=!low;
           bodyButton.setAttribute('aria-pressed',low);
-          bodyButton.textContent=low?'Körper':'Kopf';
+          bodyButton.textContent=low?'Body':'Head';
         }
         return;
       default: track(); msg.punch=a; msg.body=aimsLow(i);
@@ -169,7 +169,7 @@ export function controls(actions) {
       $('aim').classList.toggle('low',aim);
       $('aim').classList.toggle('far',gap(m)>PUNCHES.jab.range);
       $('aim').classList.toggle('counter',m.fighters[0].counter>0);
-      const label=aim?'Körper':'Kopf';
+      const label=aim?'Body':'Head';
       if ($('aim').firstChild.textContent!==label) $('aim').firstChild.textContent=label;
     }
     $('touch').hidden= !touch || split || !fight;

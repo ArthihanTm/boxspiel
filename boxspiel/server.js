@@ -49,9 +49,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const port = Number(process.env.PORT || 8770);
   const host = process.env.HOST || '127.0.0.1';
   arenaServer().listen(port, host, () => {
-    console.log(`Ringrandale  http://localhost:${port}/`);
+    console.log(`Rampaws      http://localhost:${port}/`);
     if (host === '0.0.0.0') for (const nic of Object.values(networkInterfaces()).flat()) {
-      if (nic.family === 'IPv4' && !nic.internal) console.log(`Im WLAN      http://${nic.address}:${port}/`);
+      if (nic.family === 'IPv4' && !nic.internal) console.log(`On your Wi-Fi http://${nic.address}:${port}/`);
     }
   });
 }

@@ -9,9 +9,9 @@ export const RULES = { rounds: 3, roundTime: 90, introTime: 2.6, breakTime: 12, 
 export const PUNCHES = {
   jab:      { label: 'Jab',      range: 2.3,  hand: 'L', windup: 0.17, recover: 0.2,  dmg: 2.5,  cost: 6,  heavy: false },
   cross:    { label: 'Cross',    range: 2.25, hand: 'R', windup: 0.27, recover: 0.32, dmg: 4.5,  cost: 11, heavy: true },
-  hook:     { label: 'Haken',    range: 2.05, hand: 'L', windup: 0.35, recover: 0.4,  dmg: 6.5, cost: 16, heavy: true },
+  hook:     { label: 'Hook',    range: 2.05, hand: 'L', windup: 0.35, recover: 0.4,  dmg: 6.5, cost: 16, heavy: true },
   uppercut: { label: 'Uppercut', range: 2,    hand: 'R', windup: 0.43, recover: 0.5,  dmg: 9, cost: 22, heavy: true },
-  special:  { label: 'Randale',  range: 2.35, hand: 'R', windup: 0.52, recover: 0.55, dmg: 12, cost: 0, heavy: true },
+  special:  { label: 'Rampage',  range: 2.35, hand: 'R', windup: 0.52, recover: 0.55, dmg: 12, cost: 0, heavy: true },
 };
 export const DODGE = { time: 0.5, from: 0.04, to: 0.4, cost: 8 };
 
@@ -45,7 +45,7 @@ const makeFighter = (name, tempo, skin, profile) => ({
   ...collection(profile),
 });
 
-export function createMatch({ names = ['Du', 'Gegner'], tempo = [1, 1], seed = 1,
+export function createMatch({ names = ['You', 'Opponent'], tempo = [1, 1], seed = 1,
   skins = [0, 1], chaos = false, practice = false, profiles = [] } = {}) {
   const m = {
     fighters: names.map((n, i) => makeFighter(n, tempo[i], skins[i], profiles[i])),

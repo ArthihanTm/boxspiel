@@ -1,16 +1,16 @@
 // Persönliche Sammlung. Die Freischaltungen ändern den Look der Spezialaktion.
 // Auch neue Spieler haben die gleich starke Grundaktion und dieselben Chancen.
 export const ITEMS = [
-  { name: 'Mango-Machete', cost: 12, color: '#ff9851', tag: 'Tropischer Wirbel' },
-  { name: 'Disco-Axt', cost: 24, color: '#b17bff', tag: 'Glitzergewitter' },
-  { name: 'Laserlachs', cost: 42, color: '#35d0c8', tag: 'Pinker Lichtstrahl' },
-  { name: 'Pizza-UFO', cost: 65, color: '#ffc139', tag: 'Fliegende Extrakäse-Pizza' },
-  { name: 'Quantenente', cost: 90, color: '#ff81ad', tag: 'Kosmischer Quietschstrudel' },
+  { name: 'Mango Machete', cost: 12, color: '#ff9851', tag: 'Tropical whirl' },
+  { name: 'Disco Axe', cost: 24, color: '#b17bff', tag: 'Glitter storm' },
+  { name: 'Laser Salmon', cost: 42, color: '#35d0c8', tag: 'Pink beam of light' },
+  { name: 'Pizza UFO', cost: 65, color: '#ffc139', tag: 'Flying pizza, extra cheese' },
+  { name: 'Quantum Duck', cost: 90, color: '#ff81ad', tag: 'Cosmic squeaky vortex' },
 ];
-export const PARTS = { arm: 'Arm', leg: 'Bein', eye: 'Auge' };
+export const PARTS = { arm: 'Arm', leg: 'Leg', eye: 'Eye' };
 export const RECOVERY = { arm: 7, leg: 8, eye: 6 };
 export const validItem = id => Number.isInteger(id) && id>=0 && id<ITEMS.length ? id : -1;
-export const itemName = id => ITEMS[id]?.name ?? 'Boxhandschuhe';
+export const itemName = id => ITEMS[id]?.name ?? 'Boxing gloves';
 export const COINS = { hit: 2, training: 1, down: 5, win: 12 };
 const amount = n => Number.isSafeInteger(n) ? Math.min(999999999, Math.max(0,n)) : 0;
 

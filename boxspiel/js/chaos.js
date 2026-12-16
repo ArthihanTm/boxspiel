@@ -1,10 +1,10 @@
 // Zufall, Zeiten und Auswirkungen werden nur in der Simulation bestimmt.
 // Grafik und Eingabegeräte lesen denselben Zustand, auch im Netzwerkspiel.
 export const EVENTS = {
-  tomato: { name: 'Tomatenalarm', hint: 'Blocken oder ausweichen!', duration: 6.3 },
-  mirror: { name: 'Spiegelverkehrt', hint: 'Links und rechts vertauscht!', duration: 7 },
-  giant:  { name: 'Riesenfäuste', hint: 'Mehr Wumms für beide!', duration: 8 },
-  rush:   { name: 'Zuckerrausch', hint: 'Schneller schlagen, halbe Kosten!', duration: 7 },
+  tomato: { name: 'Tomato Alert', hint: 'Block or dodge!', duration: 6.3 },
+  mirror: { name: 'Mirrored', hint: 'Left and right are swapped!', duration: 7 },
+  giant:  { name: 'Giant Fists', hint: 'More oomph for both!', duration: 8 },
+  rush:   { name: 'Sugar Rush', hint: 'Punch faster at half the cost!', duration: 7 },
 };
 
 export const WARNING = 2;

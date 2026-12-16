@@ -70,19 +70,19 @@ try {
   console.log('Bot-Kampf, Steuerung, Waffen, Automat, Pause und Ergebnis bestanden');
 
   // Auf Kills und ohne Maus: nur Tasten, Ziel sucht sich von selbst
-  const k = await page(); await click(k, 'solo'); await k.locator('#soloOptions label', { hasText: 'Auf Kills' }).click();
-  assert.equal(await k.locator('#soloOptions legend', { hasText: /^Zeit$/ }).count(), 0); await k.locator('#setup .noMouse').click(); await k.locator('#chaos').click(); await shot(k, 'setup-kills');
+  const k = await page(); await click(k, 'solo'); await k.locator('#soloOptions label', { hasText: 'By kills' }).click();
+  assert.equal(await k.locator('#soloOptions legend', { hasText: /^Time$/ }).count(), 0); await k.locator('#setup .noMouse').click(); await k.locator('#chaos').click(); await shot(k, 'setup-kills');
   await k.locator('#start').focus(); await k.keyboard.press('Enter'); await fight(k); await calm(k); await k.waitForTimeout(500);
   assert.notEqual(await k.evaluate(() => arena.input.target), null); assert.equal(await k.evaluate(() => document.pointerLockElement), null);
   const first = await k.evaluate(() => arena.input.target); await k.keyboard.press('Tab'); assert.notEqual(await k.evaluate(() => arena.input.target), first, 'Tab wechselt');
-  await k.waitForTimeout(400); await shot(k, 'keys'); assert.match(await k.locator('#goalText').textContent(), /Ziel: \d+ Kills/);
+  await k.waitForTimeout(400); await shot(k, 'keys'); assert.match(await k.locator('#goalText').textContent(), /Goal: \d+ kills/);
   await k.keyboard.down('w'); await k.keyboard.down('j'); await until(k, () => arena.match.fighters[0].kills > 0); await k.keyboard.up('w'); await k.keyboard.up('j');
   await k.keyboard.press('k'); await until(k, () => arena.match.fighters[0].cd > 0);
   await k.evaluate(() => { arena.match.fighters[0].ult = 100; }); await k.waitForTimeout(900); await k.keyboard.press('l'); await until(k, () => arena.match.fighters[0].ult < 60);
   await k.evaluate(() => { arena.match.fighters[0].score = arena.match.goal; }); await k.waitForSelector('#end[open]'); await k.context().close();
   // Gun Game: Axt, dann nächste Waffe, Geld auch ohne Sieg
   const g = await page(); await click(g, 'solo'); await g.locator('#soloOptions label', { hasText: 'Gun Game' }).click(); await shot(g, 'setup-gungame'); await click(g, 'start'); await fight(g); await calm(g);
-  assert.equal(await me(g, 'weapon'), index('wood')); assert.equal(await g.locator('#goalText').textContent(), 'Waffe 1 von 20');
+  assert.equal(await me(g, 'weapon'), index('wood')); assert.equal(await g.locator('#goalText').textContent(), 'Weapon 1 of 20');
   for (let i = 0; i < 12 && !await me(g, 'kills'); i++) { await g.evaluate(() => { const [f, o] = arena.match.fighters; f.safe = o.safe = 0; o.x = f.x + Math.sin(f.yaw) * 1.9; o.z = f.z + Math.cos(f.yaw) * 1.9; o.y = f.y; arena.input.face(f.yaw); }); await g.keyboard.down('j'); await g.waitForTimeout(350); await g.keyboard.up('j'); await g.waitForTimeout(250); }
   assert.equal(await me(g, 'weapon'), index('pan')); await shot(g, 'gungame');
   await g.evaluate(() => { const f = arena.match.fighters; f[1].score = 20; f[2].score = 5; }); await g.waitForSelector('#end[open]'); await g.waitForTimeout(400); await shot(g, 'gungame-end');
