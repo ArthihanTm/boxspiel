@@ -5,7 +5,7 @@ import { BLOCKS, R, groundAt } from './sim.js';
 import { INNARDS, part, weapon } from './models.js';
 
 const SPREAD = 18, MAP = 2048, MAX_PARTS = 84;
-const RED = [0xe30b34, 0xb10d36, 0xff1a31, 0x990828, 0xff3748], TOY = [C.teal, C.yellow, C.coral, C.blue, C.pink];
+export const RED = [0xe30b34, 0xb10d36, 0xff1a31, 0x990828, 0xff3748], TOY = [C.teal, C.yellow, C.coral, C.blue, C.pink];
 export const SMOKE = [0xfff6e3, 0xd8cbe6, 0xa898c4], DUST = [0xf8dcae, 0xe6bb80, 0xd09e66];
 export const FIRE = [0xfff3a0, 0xffc22e, 0xff7a1f, 0xe03418, 0x4a2838];
 const rand = (a = 1) => (Math.random() - .5) * 2 * a, up = V(0, 1, 0);
@@ -54,7 +54,7 @@ function stamper(target) {
 }
 
 // Feste Zahl von Instanzen mit einfacher Physik
-function cloud(scene, n, detail, move) {
+export function cloud(scene, n, detail, move) {
   const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, detail), new T.MeshBasicMaterial(), n);
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh);
   const dots = Array.from({ length: n }, () => ({ p: V(), v: V(), color: new T.Color(), t: 0 })), o = new T.Object3D();

@@ -354,12 +354,12 @@ export function createView(canvas) {
   const screen = V();
   return {
     draw, menu, onEvent, watchSpeed, renderer, eye, cam,
-    taunt: stage.taunt, swing: stage.swing,
+    taunt: stage.taunt, swing: stage.swing, whenHit: stage.whenHit,
     reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
     weapon: id => weaponImage(renderer, id),
     face: id => photo(renderer, 'face' + id, s => { const h = makeHead(s, id, BOXERS[id]); h.pivot.position.set(0, id === 3 ? -.03 : -.04, 0); h.pivot.rotation.set(.08, -.3, 0); h.pivot.scale.setScalar(1.28); h.surprised.visible = false; for (const e of h.eyes) { e.cross.visible = false; e.brow.rotation.z = e.k * .3; } }),
-    setShake(on) { calm = !on; }, setBlood(on) { gore.set(on); },
+    setShake(on) { calm = !on; }, setBlood(on) { gore.set(on); stage.setBlood(on); },
   };
   function project(p) {
     const d = eye.distanceTo(p); p.project(cam);

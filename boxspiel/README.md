@@ -22,11 +22,11 @@ Fights are in first person. Everyone walks in through their gate while the count
 | F, R or L | Ultimate when the meter is full |
 | Tab | Lock on to an enemy |
 | G | Taunt |
-| A and D, left and right arrows or mouse wheel while dead | Browse all own weapons for the next life |
-| 1 to 0 | Weapon on the current page for the next life |
-| Q / E while dead | Previous / next page of ten weapons |
+| A and D, left and right arrows or mouse wheel while dead | Browse your three weapons for the next life |
+| 1, 2, 3 | Weapon for the next life |
 | P or Esc | Pause |
 
+- Before a fight you pick three of your weapons in the menu. The first one is your start weapon, and you switch between the three for your next life. A click puts a weapon into the dashed slot.
 - You start with Wood Axe, Pistol and Shield. The other 27 weapons only come from the slot machine in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
 - At the end of a match you get one coin per kill. A win adds 60, 100 or 150 against easy, medium or hard bots and 150 online. Second place adds 20 and third place 10. Last place only gets its kill coins. Coins and collection are stored in the browser. The server doesn't check ownership.
 
@@ -54,5 +54,5 @@ Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are on
 - `npm test` checks rules, collection and server. `npm run test:browser` uses Chromium to check the interface and two separate online players. Set `CHROME_PATH` to your Chrome file if needed.
 - `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js`. Choose the inner `boxspiel` folder as the project root.
 - `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.
-- The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. The ten newest weapons have their own files: `arsenal-skills.js` (rules), `arsenal-models.js` (models) and `arsenal-view.js` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
+- The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. The ten newest weapons have their own files: `arsenal-skills.js` (rules), `arsenal-models.js` (models) and `arsenal-view.js` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `stage.js` runs the show on the title screen and `backdrop.js` draws its crowd, confetti and camera flashes in shaders. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
 - `npm run vendor` copies Three.js and the fonts with their licenses from the installed packages.
