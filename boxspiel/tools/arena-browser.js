@@ -82,13 +82,15 @@ try {
   await k.evaluate(() => { arena.match.fighters[0].ult = 100; }); await k.waitForTimeout(900); await k.keyboard.press('l'); await until(k, () => arena.match.fighters[0].ult < 60);
   await k.evaluate(() => { arena.match.fighters[0].score = arena.match.goal; }); await k.waitForSelector('#replay:not([hidden])'); await k.waitForTimeout(1200); await k.keyboard.press('Space'); await k.waitForSelector('#end[open]', { timeout: 1500 }); await k.context().close();
   // Gun Game: Axt, dann nächste Waffe, Geld auch ohne Sieg
-  const g = await page(); await click(g, 'solo'); await g.locator('#soloOptions label', { hasText: 'Gun Game' }).click(); await shot(g, 'setup-gungame'); await click(g, 'start'); await fight(g); await calm(g);
+  const g = await page(); await click(g, 'solo'); await g.locator('#soloOptions label', { hasText: 'Gun Game' }).click();
+  assert.deepEqual(await g.locator('#soloOptions fieldset', { hasText: 'Goal (weapons)' }).locator('label').allTextContents().then(l => l.map(t => t.trim())), ['10', '20', '30']);
+  await g.locator('#soloOptions label', { hasText: /^\s*20\s*$/ }).click(); await shot(g, 'setup-gungame'); await click(g, 'start'); await fight(g); await calm(g);
   assert.equal(await me(g, 'weapon'), index('wood')); assert.equal(await g.locator('#goalText').textContent(), 'Weapon 1 of 20');
   for (let i = 0; i < 12 && !await me(g, 'kills'); i++) { await g.evaluate(() => { const [f, o] = arena.match.fighters; f.safe = o.safe = 0; o.x = f.x + Math.sin(f.yaw) * 1.9; o.z = f.z + Math.cos(f.yaw) * 1.9; o.y = f.y; arena.input.face(f.yaw); }); await g.keyboard.down('j'); await g.waitForTimeout(350); await g.keyboard.up('j'); await g.waitForTimeout(250); }
   assert.equal(await me(g, 'weapon'), index('pan')); await shot(g, 'gungame');
   await g.evaluate(() => { const f = arena.match.fighters; f[1].score = 20; f[2].score = 5; }); await g.waitForSelector('#end[open]'); await g.waitForTimeout(400); await shot(g, 'gungame-end');
   assert.equal(await g.evaluate(() => JSON.parse(localStorage['box-arena-wallet']).money), 10 + await me(g, 'kills')); await g.context().close();
-  // Tot durch alle 20 Waffen blättern
+  // Tot durch alle Waffen blättern
   const w = await page(); await w.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await w.reload();
   await click(w, 'solo'); await click(w, 'start'); await fight(w); await calm(w);
   const on = () => w.evaluate(() => [...document.querySelectorAll('#picks button:not([hidden])')].findIndex(b => b.classList.contains('on')));

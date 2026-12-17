@@ -137,6 +137,13 @@ body[data-mode=play].captured #c { cursor: none; }
 #picks .on { background: var(--c); transform: scale(1.2); z-index: 1; outline: 4px solid #fff; }
 #pickName { display: block; margin-top: 14px; font-size: 20px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; } #pickHint { display: block; margin-top: 4px; font-size: 15px; } #pickName[hidden], #pickHint[hidden] { display: none; }
 #picks img { width: 100%; height: 100%; } #picks kbd { position: absolute; left: -5px; top: -7px; font-size: 12px; }
+/* Saugglocke im Gesicht und goldener Schimmer der mythischen Stufe */
+#suction { inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 46%,#5c140d 0 18%,#8d241b 18.5% 34%,#b83426 34.5% 47%,#c93a2be6 47.5% 56%,#1b1f3bcc 57%,#1b1f3b66 78%); animation: suck .35s infinite alternate ease-in-out; }
+#suction[hidden] { display: none; }
+@keyframes suck { to { transform: scale(1.07) rotate(2deg); } }
+.mythic { animation: shimmer 1.4s infinite alternate ease-in-out; }
+@keyframes shimmer { from { outline: 3px solid #a8761a; } to { outline: 3px solid #ffe9a0; } }
+.calm .mythic, .calm #suction { animation-duration: 0s; }
 /* Wiederholung: Kinobalken, sonst nichts */
 .replay #game > :not(#replay) { display: none !important; }
 #replay { inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 0 max(26px,env(safe-area-inset-left)) calc(max(9vh,44px) + 16px); }
@@ -170,10 +177,15 @@ body[data-mode=play].captured #c { cursor: none; }
   #body { width: 45px; height: 62px; } .gauge { height: 26px; } .gauge b { font-size: 15px; line-height: 20px; } .touch #stick { bottom: 92px; } #touch #pads { grid-template-columns: repeat(3,64px); } #pads .main { min-height: 50px !important; } .touch #arms { bottom: 190px; }
   .touch #pauseKey { top: 12px; left: calc(50% + 100px); }
 }
+/* Handy quer: fünf Reihen Waffen brauchen Platz, die Karte wird flach */
+@media (max-height: 480px) and (orientation: landscape) {
+  #armory { top: auto; bottom: 10px; transform: none; gap: 7px; } #card { padding: 5px 12px 6px; } #card .tier { margin-top: 3px; padding-block: 0 1px; } #card h2 { font-size: 17px; margin-top: 3px; } #card p { display: none; }
+  #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #card dt { font-size: .76rem; white-space: nowrap; }
+}
 @media (max-aspect-ratio: 11/10) and (min-height: 500px) {
   #openSlots { position: absolute; left: 0; top: 92px; min-height: 40px; font-size: .86rem; }
   #menu { --left: 50%; --right: 50%; } .playbill { width: auto; } h1 { width: min(56vw,27dvh); } #stage { top: 13%; height: 33%; width: 80%; } .picker { top: 47%; bottom: auto; width: min(70vw,300px); }
-  #armory { left: 4vw; right: 4vw; width: auto; top: 56%; transform: none; gap: 9px; } #card { min-height: 0; padding: 9px 14px; } #card h2 { font-size: 19px; margin-top: 5px; } #card p { display: none; } #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #card dd { font-size: .8rem; } #card dt { font-size: .9rem; }
+  #armory { left: 4vw; right: 4vw; width: auto; top: 54.4%; transform: none; gap: 9px; } #card { min-height: 0; padding: 9px 14px; } #card h2 { font-size: 19px; margin-top: 5px; } #card p { display: none; } #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #card dd { font-size: .8rem; } #card dt { font-size: .9rem; }
   #weapons { grid-template-columns: repeat(10,1fr); gap: 4px; } #weapons button { border-width: 2px; border-radius: 10px; } nav { top: auto; bottom: 5.5%; grid-template-columns: 1fr 1fr; width: 92vw; gap: 10px; } .btn.big { font-size: min(4.6vw,25px); padding-inline: .5em; } .classic { position: absolute; bottom: 1.2%; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
   #scores { width: 34vw; } .row { font-size: 12px; } .row img { width: 22px; height: 22px; } .row b { font-size: 14px; } #feed { top: 96px; right: 8px; font-size: 12px; } #feed img { width: 24px; height: 24px; } #timer { left: auto; right: 10px; transform: none; padding: 4px 12px; } #event { top: 150px; width: 84%; } #arms { font-size: 12px; } #vitals { bottom: 14px; left: 12px; }
   .touch #vitals { bottom: auto; top: 148px; } .touch #event { top: 245px; } .touch #body { width: 40px; height: 56px; } .touch #pauseKey { top: 98px; left: auto; right: 12px; } .touch #stick { bottom: 60px; } #touch #pads { grid-template-columns: repeat(3,62px); }

@@ -41,13 +41,13 @@ function take(i) { pick.weapon = seen = i; storage.set('weapon', i); view.swing(
 const weaponButtons = new Map(SORTED.map(i => {
   const w = WEAPONS[i], b = document.createElement('button'); b.style.setProperty('--c', w.color); b.style.setProperty('--r', RARITY[w.rarity].color); b.title = w.name;
   b.innerHTML = `<img alt="" src="${view.weapon(i)}">`; b.onclick = () => { uiSound('select'); if (owns(stash, i)) take(i); else { seen = i; show(); } };
-  $('weapons').append(b); return [i, b];
+  b.classList.toggle('mythic', w.rarity === 'mythic'); $('weapons').append(b); return [i, b];
 }));
 const dots = BOXERS.map(() => $('choices').appendChild(document.createElement('i')));
 function show() {
   const w = WEAPONS[seen], tier = RARITY[w.rarity], has = owns(stash, seen); $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin));
   weaponButtons.forEach((b, i) => { const got = owns(stash, i), w = WEAPONS[i]; b.setAttribute('aria-pressed', i === pick.weapon); b.classList.toggle('locked', !got); b.classList.toggle('seen', i === seen && !got); b.setAttribute('aria-label', `${w.name}, ${RARITY[w.rarity].name}${got ? '' : ', not found yet'}`); });
-  $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color); $('cardLock').hidden = has;
+  $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color); $('card').classList.toggle('mythic', w.rarity === 'mythic'); $('cardLock').hidden = has;
   $('money').textContent = stash.money; $('openSlots').classList.toggle('ready', stash.money >= COST);
   $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = w.tag;
   $('cardAbi').textContent = w.abi.name; $('cardAbiText').textContent = w.abi.text; $('cardUlt').textContent = w.ult.name; $('cardUltText').textContent = w.ult.text;
@@ -220,6 +220,7 @@ function emit(e) {
   view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
   if (e.type === 'spawn' && e.who === me) { input.face(e.yaw); snapView = true; }
+  if (e.type === 'blink' && e.who === me) { snapView = true; if (e.yaw !== undefined && !input.noMouse) input.face(e.yaw); }
   if (e.type === 'kill' && e.who === me) killer = e.by;
   if (e.type === 'kill' && e.who === input.target) input.target = null;
   if (e.who === me) { if (e.type === 'ability') input.used('ability'); if (e.type === 'ult') input.used('ult'); if (e.type === 'jump') input.used('jump'); if (e.type === 'dodge') { input.used('dodgeL'); input.used('dodgeR'); } }
@@ -266,7 +267,7 @@ function hint() {
 }
 function noise(m = match) { // Motoren und Wind nach Entfernung
   const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m) === 'storm' ? 1 : 0 };
-  for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
+  for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw' || w === 'mower') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
   engines(l);
 }
 show(); screen('menu'); $('loading').hidden = true;

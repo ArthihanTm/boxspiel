@@ -32,6 +32,7 @@ export function slotMachine({ view, state, spin, done }) {
     won = r?.weapon ?? null;
     const w = r && WEAPONS[r.weapon], tier = w && RARITY[w.rarity];
     $('slotResult').style.setProperty('--r', tier?.color ?? 'transparent');
+    $('machine').classList.toggle('mythic', w?.rarity === 'mythic');
     $('slotName').textContent = w ? w.name : 'What’s inside?';
     $('slotTier').textContent = w ? `${tier.name}, ${r.fresh ? 'new in your collection!' : 'you already have it'}` : `One spin costs ${COST} coins.`;
     $('useWeapon').hidden = !r;

@@ -4,10 +4,11 @@ import { T, V, group, add, band, clamp, lerp } from '../art.js';
 import { BOXERS } from '../roster.js';
 import { weapon, paw, stump, GUNS, OVERHEAD, TOOTH } from './models.js';
 import { WEAPONS } from './weapons.js';
+import { NEW_SIZE, THRUST } from './arsenal-models.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
 // Große Waffen kleiner zeigen, sonst verdecken sie die Gegner
-const SIZE = { axe: .54, wood: .64, hammer: .52, pan: .58, machete: .56, hook: .68, pizza: .46, shield: .56, laser: .5, duck: .5, gnome: .58, bees: .6, bone: .62, saw: .7, flame: .72, lance: .74 };
+const SIZE = { axe: .54, wood: .64, hammer: .52, pan: .58, machete: .56, hook: .68, pizza: .46, shield: .56, laser: .5, duck: .5, gnome: .58, bees: .6, bone: .62, saw: .7, flame: .72, lance: .74, ...NEW_SIZE };
 // Stoß nach vorne: kurz zurück, dann vor und langsam wieder her
 const thrust = (a, back, far) => a?.kind !== 'atk' ? 0 : a.t < a.wind ? -back * ease(a.t / a.wind) : far * (1 - ease(clamp((a.t - a.wind) / (a.time - a.wind))));
 
@@ -42,9 +43,14 @@ export function makeHands() {
       hand.set(k * lerp(.36, .2, up), lerp(-.4, -.08, up), .72); dir.set(k * .3 * Math.sin(time * 11), 1, .15);
       return { both: up > .5 };
     }
-    if (id === 'lance') {
+    if (THRUST.has(id)) {
       const q = ch === 'rush' ? .3 : thrust(a, .22, .5);
       hand.set(k * .3, -.36, .45 + q); dir.set(k * -.16, .12, 1);
+      return { both: true };
+    }
+    if (id === 'mower') { // Griff quer vor dem Bauch, das Gerät schaut unten ins Bild
+      const shake = f.ch || a?.kind === 'atk' ? .008 * Math.sin(time * 80) : .002 * Math.sin(time * 40);
+      hand.set(0, -.37 + shake, .6 + (f.ch ? .06 : 0)); dir.set(0, .44, 1);
       return { both: true };
     }
     if (GUNS.has(id)) {
@@ -115,6 +121,7 @@ export function makeHands() {
     hand.y += Math.abs(Math.cos(phase)) * .03 * walk + Math.sin(time * 1.9) * .006 - raise * .7 - fall + nod - (f.stun ? .1 + .03 * Math.sin(time * 14) : 0);
     dir.normalize(); held.position.copy(hand); held.quaternion.setFromUnitVectors(gun ? Z : Y, dir);
     if (tilt) held.rotateZ(tilt);
+    if (id === 'goose') held.rotateY(-k * 1.25); // sonst sieht man nur den Rücken
     const s = (SIZE[id] ?? .8) * (aspect < 1 ? .66 : 1); held.scale.setScalar(s);
 
     for (const { k: j, arm, tube, end, gone } of limbs(f.skin)) {
@@ -122,7 +129,8 @@ export function makeHands() {
       gone.visible = off; arm.visible = !off && (!idle || !!f.ch || a?.kind === 'cast' || !!f.sprint);
       if (!arm.visible) continue;
       const at = hand.clone();
-      if (j === k) { if (gun) at.y -= .03; }
+      if (id === 'mower' && both) at.add(V(j * .3, -.07, -.03));
+      else if (j === k) { if (gun) at.y -= .03; }
       else if (gun && both) at.addScaledVector(dir, .36 * s).add(V(j * .03, -.05, 0));
       else if (id === 'shield' && both) at.x += j * .22;
       else if (both) at.addScaledVector(dir, -.17);

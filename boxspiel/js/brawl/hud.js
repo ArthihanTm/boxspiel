@@ -9,6 +9,7 @@ import { SEAT, TEAM } from './view.js';
 const HOW = { half: 'got cut in half', head: 'lost their head', boom: 'popped', melt: 'is well done', squash: 'is flat now', drop: 'bled out' };
 const HAZARD = { bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck' };
 const MULTI = { 2: 'Double kill!', 3: 'Triple butchery!', 4: 'Four-pack!' }, STREAK = { 3: 'Butcher!', 5: 'Slaughterfest!', 8: 'Meat God!' };
+const CURSE = { blind: 'You can’t see a thing!', root: 'Stapled to the floor!', fear: 'Run from the goose!', dizzy: 'Left is right!', float: 'No gravity for you!', drop: 'Wrong exit!' };
 const clockText = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; parent?.append(e); return e; };
 // Nur schreiben, was sich geändert hat
@@ -40,7 +41,13 @@ export function makeHud(view, onPick, owned) {
     const name = i => i === me ? 'You' : m.fighters[i]?.name, f = m.fighters[e.who];
     switch (e.type) {
       case 'count': say(String(e.n), 'big', .8); break;
-      case 'start': say('Tear them apart!', 'big', 1.2); break;
+      case 'curse': if (e.who === me && CURSE[e.kind]) say(CURSE[e.kind], 'bad', 1.2); break;
+      case 'mend': if (e.who === me) say('Good as new!', 'good', 1.2); break;
+      case 'start':
+        if (m.mode !== 'ladder') for (const o of m.fighters) if (WEAPONS[o.weapon].rarity === 'mythic') { // alle sollen es wissen
+          const item = el('div', 'mythic', $('feed')), n = el('b', '', item); n.textContent = o.name; n.style.color = color(m, o); el('img', '', item).src = view.weapon(o.weapon); el('em', '', item).textContent = WEAPONS[o.weapon].name; feed.push({ item, t: 8 });
+        }
+        say('Tear them apart!', 'big', 1.2); break;
       case 'hit':
         if (e.who === me) { pain = Math.min(1, pain + e.dmg / 60); splat = Math.min(1, splat + e.dmg / 90); }
         if (e.by === me && e.who !== me) {
@@ -104,6 +111,7 @@ export function makeHud(view, onPick, owned) {
 
     const e = m.event; put($('event'), 'hidden', !e);
     if (e) { const d = EVENTS[e.kind], warn = e.t < 0; put($('event'), '.warning', warn); put($('eventName'), 'text', (warn ? 'Incoming: ' : '') + d.name); put($('eventHint'), 'text', d.hint); put($('eventBar'), 'transform', `scaleX(${clamp(warn ? -e.t / 3 : 1 - e.t / d.time).toFixed(3)})`); }
+    put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end');
     const dead = !f.alive && m.phase !== 'end'; put($('dead'), 'hidden', !dead);
     if (dead) {
       const a = m.fighters[killer?.by]; put($('deadBy'), 'text', a ? `Butchered by ${a.name}` : `Killed by: ${HAZARD[killer?.weapon] ?? 'bad luck'}`);

@@ -8,7 +8,7 @@ import { makeRng } from '../js/game.js';
 import { WEAPONS, RARITY } from '../js/brawl/weapons.js';
 
 // Seltenere Waffen dürfen etwas stärker sein: angestrebte Kills im Vergleich zum Durchschnitt
-const AIM = { common: .95, uncommon: .97, rare: 1, epic: 1.03, legendary: 1.07 };
+const AIM = { common: .95, uncommon: .97, rare: 1, epic: 1.03, legendary: 1.07, mythic: 1.1 };
 const DT = 1 / 60, N = Number(process.argv[2]) || 200, tune = process.argv.includes('--tune');
 function measure(offset) {
   const stat = WEAPONS.map(() => ({ k: 0, d: 0, n: 0 })), rng = makeRng(offset + 1); let env = 0, kills = 0, parts = 0, time = 0, bag = [];
@@ -37,4 +37,4 @@ if (tune) for (let r = 0; r < 7; r++) {
 }
 const { mean, stat, line } = measure(1);
 console.log(line);
-stat.map((t, i) => [i, t.k / t.n, t.d / t.n]).sort((a, b) => b[1] - a[1]).forEach(([i, k, d]) => console.log(RARITY[WEAPONS[i].rarity].name.padEnd(13), WEAPONS[i].name.padEnd(16), `Kills ${k.toFixed(1)} (${Math.round(k / mean * 100)}%)  Tode ${d.toFixed(1)}  power ${WEAPONS[i].power}`));
+stat.map((t, i) => [i, t.k / t.n, t.d / t.n]).sort((a, b) => b[1] - a[1]).forEach(([i, k, d]) => console.log(RARITY[WEAPONS[i].rarity].name.padEnd(13), WEAPONS[i].name.padEnd(20), `Kills ${k.toFixed(1)} (${Math.round(k / mean * 100)}%)  Tode ${d.toFixed(1)}  power ${WEAPONS[i].power}`));

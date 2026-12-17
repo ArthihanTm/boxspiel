@@ -4,6 +4,7 @@ import { BOXERS } from '../roster.js';
 import { makeHead, shoe, shorts } from '../boxers.js';
 import { prop, photo } from '../props.js';
 import { WEAPONS } from './weapons.js';
+import { newBuilders, NEW_GUNS } from './arsenal-models.js';
 
 const sides = [-1, 1], TAU = Math.PI * 2;
 const RED = 0xd3122f, DARK = 0x8d0c28, MEAT = 0xf0566a, BONE = 0xfff3d6;
@@ -19,11 +20,12 @@ export function paw(parent, spec, side) {
 }
 
 // Griff im Ursprung. Klingen zeigen nach +y, Schusswaffen nach +z.
-export const GUNS = new Set(['saw', 'flame', 'laser', 'duck', 'bone', 'pistol', 'nailer', 'bees', 'guitar', 'tesla', 'gnome', 'lance']);
+export const GUNS = new Set(['saw', 'flame', 'laser', 'duck', 'bone', 'pistol', 'nailer', 'bees', 'guitar', 'tesla', 'gnome', 'lance', ...NEW_GUNS]);
 export const TOOTH = BONE;
-export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan']);
+export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan', 'goose', 'moon']);
 const outline = points => new T.Shape(points.map(p => new T.Vector2(...p)));
 const builders = {
+  ...newBuilders,
   axe: g => { prop(g, 1).scale.setScalar(1.45); },
   machete: g => { prop(g, 0).scale.setScalar(1.45); },
   pizza: g => { prop(g, 3).scale.setScalar(1.45); },
