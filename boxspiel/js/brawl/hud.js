@@ -105,6 +105,7 @@ export function makeHud(view, onPick, owned) {
     const e = m.event; put($('event'), 'hidden', !e);
     if (e) { const d = EVENTS[e.kind], warn = e.t < 0; put($('event'), '.warning', warn); put($('eventName'), 'text', (warn ? 'Incoming: ' : '') + d.name); put($('eventHint'), 'text', d.hint); put($('eventBar'), 'transform', `scaleX(${clamp(warn ? -e.t / 3 : 1 - e.t / d.time).toFixed(3)})`); }
     const dead = !f.alive && m.phase !== 'end'; put($('dead'), 'hidden', !dead);
+    put($('touch'), 'hidden', !f.alive || m.phase === 'end');
     if (dead) {
       const a = m.fighters[killer?.by]; put($('deadBy'), 'text', a ? `Butchered by ${a.name}` : `Killed by: ${HAZARD[killer?.weapon] ?? 'bad luck'}`);
       put($('deadIn'), 'text', f.out ? 'You’re out. Watch the others die.' : `New body in ${Math.max(0, f.wait).toFixed(1)}`); put($('picks'), 'hidden', f.out || m.mode === 'ladder');

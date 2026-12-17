@@ -55,11 +55,19 @@ export function brawlSound(e, near = 1, own = false) {
 }
 
 // Waffenautomat. Je seltener der Fund, desto länger die Fanfare.
-export function slotSound(kind) {
+export function slotSound(kind, step = 0) {
   if (!audio()) return;
-  if (kind === 'tick') tone(900 + Math.random() * 300, 700, .03, .05, 'square');
-  else if (kind === 'pull') { burst(500, .2, .3); tone(180, 420, .25, .14, 'sawtooth'); }
-  else if (kind === 'stop') { burst(1200, .06, .3); tone(320, 160, .09, .2, 'triangle'); }
+  if (kind === 'tick') {
+    const note = [392, 494, 587, 659][step % 4] * (1 + step * .021);
+    tone(note * 1.5, note, .054, .067, 'triangle');
+  } else if (kind === 'pull') {
+    burst(500, .2, .25); tone(145, 460, .28, .12, 'triangle');
+    [330, 494, 660].forEach((f, i) => tone(f, f * 1.035, .14, .1, 'sine', .062 * i));
+  } else if (kind === 'stop') {
+    const bell = [524, 659, 784][step];
+    burst(1200, .06, .24); tone(285, 93, .12, .27, 'triangle');
+    tone(bell, bell, .27, .17, 'sine'); tone(bell * 2, bell * 2, .16, .07, 'sine');
+  }
   else if (kind === 'double') [330, 262].forEach((f, i) => tone(f, f * .98, .2, .14, 'triangle', i * .13));
   else {
     const n = 3 + ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(kind);

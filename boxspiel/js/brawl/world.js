@@ -146,7 +146,9 @@ function gate(root, i) {
   oval(skull, 0xfff3d6, [0, .12, 0], [.55, .5, .3], 3, 20); add(skull, rbox(.55, .3, .4, .08), 0xfff3d6, [0, -.36, -.03]);
   for (const k of [-1, 1]) { oval(skull, C.ink, [k * .21, .1, -.24], [.15, .17, .1], 0, 14); add(skull, rbox(.04, .2, .05, .01), C.ink, [k * .09, -.38, -.23], undefined, 0); }
   // Gang nach draußen
-  const inner = inward(new T.BoxGeometry(3.75, 3.5, 11)); inner.setIndex([...inner.index.array].slice(0, 30)); // ohne Wand zur Arena add(solid, inner, 0x2f1d62, [0, 1.72, WALL + 5.2], undefined, 0);
+  const inner = inward(new T.BoxGeometry(3.75, 3.5, 11));
+  inner.setIndex([...inner.index.array].slice(0, 30)); // ohne Wand zur Arena
+  add(solid, inner, 0x2f1d62, [0, 1.72, WALL + 5.2], undefined, 0);
   for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { add(solid, rbox(.2, 3.3, .3, .06), 0x5a3da3, [s * 1.82, 1.65, WALL + 1.6 + k * 2.4], undefined, 0); oval(solid, 0xffc65c, [s * 1.7, 2.5, WALL + 1.6 + k * 2.4], [.13, .19, .13], 1.5, 10); }
   add(solid, new T.PlaneGeometry(3.7, 11), 0xb07c50, [0, .012, WALL + 5.2], undefined, 0).rotation.x = -Math.PI / 2;
   bake(solid);
@@ -196,6 +198,7 @@ function crowd(root) {
       void main(){ vec3 n=normalize(vN); float l=dot(n,normalize(vec3(-.54,.82,.57)));
         vec3 c=mix(vTint*vec3(.52,.44,.72)+vec3(.03,.02,.09),vTint*vec3(.92,.86,.95),smoothstep(-.1,-.04,l));
         c=mix(vec3(.106,.122,.231),c,smoothstep(.16,.3,dot(n,normalize(vEye))));
+        c = mix(c,vec3(.23,.13,.42),.25+.28*smoothstep(9.,33.,length(vEye)));
         gl_FragColor=vec4(air(c,length(vEye)*.45),1.); }` });
   const rng = makeRng(31), dummy = new T.Object3D(), geos = [0, 1, 2].map(fanGeometry);
   const color = (list, out) => { const c = new T.Color(list[Math.floor(rng() * list.length)]).convertLinearToSRGB(); out.push(c.r, c.g, c.b); };

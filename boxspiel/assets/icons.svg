@@ -70,4 +70,9 @@
     <circle cx="16" cy="14.5" r="10.5" stroke="#ed9423" stroke-width="2" fill="#ffb52d"/>
     <path fill="#fff292" d="m16 6 2.6 5.8 6.4.6-4.7 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1L7 12.4l6.4-.6Z"/>
   </symbol>
+  <symbol id="lock" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="3.5" d="M6 12V8a6 6 0 1 1 12 0v4"/>
+    <rect x="3" y="10" width="18" height="13" rx="3" fill="currentColor"/>
+    <path d="M12 15v3" fill="none" stroke="#fff6e3" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
 </svg>

@@ -6,8 +6,10 @@ import { BOXERS } from '../roster.js';
 import { makeWorld } from './world.js';
 import { makeGore, stains, FIRE, DUST, SMOKE } from './gore.js';
 import { gladiator } from './gladiator.js';
-import { prepare, weapon, weaponImage, crown, meteor, sawblade, boneShot, giantDuck, ammo, OVERHEAD } from './models.js';
+import { prepare, weapon, weaponImage, crown, meteor, sawblade, boneShot, giantDuck, ammo } from './models.js';
+import { OVERHEAD } from './grip.js';
 import { makeHands } from './hands.js';
+import { makeStage } from './stage.js';
 import { WEAPONS, indexOf } from './weapons.js';
 import { BLOCKS, R, SEATS, size } from './sim.js';
 
@@ -15,15 +17,14 @@ const TAU = Math.PI * 2, Y = V(0, 1, 0), rand = (a = 1) => (Math.random() - .5) 
 const flat = (color, opacity = 1, o = {}) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: T.DoubleSide, ...o });
 export const TEAM = ['#35d0c8', '#ff5a6e'];
 export const SEAT = ['#35d0c8', '#ff6b76', '#ffc93d', '#b98bff'];
-const ME = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, alive: true, lost: 0, safe: 0, stun: 0, giant: 0, act: null, ch: null, air: false };
 
 export function createView(canvas) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1.5, .08, 150), target = stains();
   const world = makeWorld(scene, target.texture), gore = makeGore(scene, target);
   const actors = Array.from({ length: SEATS }, () => gladiator(scene)), corpses = [];
   const hands = makeHands();
-  const hero = gladiator(scene); hero.holder.visible = false;
+  const stage = makeStage();
   let width = 0, height = 0, sharp = 1.6, calm = false, time = 0, shake = 0, fov = 62, kick = 0, own = -1, bob = 0, roll = 0;
   const eye = V(0, 3, 8), look = V(0, 1, 0), tmp = V(), tmp2 = V(), right = V(), shade = new T.Color();
 
@@ -170,9 +171,9 @@ export function createView(canvas) {
       if (s.by === own && s.t < .06) { if (['axe', 'hook', 'shield'].includes(s.kind)) out.add(s.by); continue; } // nicht direkt vor der Nase auftauchen
       const o = pooled(s.kind, models[s.kind]), spin = time * 17 + s.id; o.position.set(s.x, s.y, s.z); const yaw = Math.atan2(s.vx, s.vz);
       if (s.kind === 'pizza') { o.position.y -= .25; o.rotation.set(.35, spin, 0); if (rate(20)) gore.puff(o.position, 1, { ramp: [0xffe9a0, 0xffc139, 0xff8b4d], speed: .4, size: .09, life: .3 }); }
-      else if (s.kind === 'axe') { o.rotation.set(0, yaw, 0); o.rotateX(spin * 1.2); out.add(s.by); }
+      else if (s.kind === 'axe') { o.rotation.set(0, yaw, 0); o.rotateX(spin * 1.2); o.rotateY(-Math.PI / 2); out.add(s.by); }
       else if (s.kind === 'hook') { o.rotation.set(0, yaw, 0); o.rotateX(1.4); out.add(s.by); between(pooled('chain', chain), actors[s.by].chest, o.position, 1); }
-      else if (s.kind === 'duck') { o.rotation.set(Math.sin(spin) * .3, yaw + Math.PI / 2, 0); if (rate(22)) gore.puff(o.position, 1, { ramp: SMOKE, speed: .3, size: .12, life: .35 }); }
+      else if (s.kind === 'duck') { o.rotation.set(Math.sin(spin) * .3, yaw, 0, 'YXZ'); if (rate(22)) gore.puff(o.position, 1, { ramp: SMOKE, speed: .3, size: .12, life: .35 }); }
       else if (s.kind === 'shield') { o.rotation.set(Math.PI / 2, 0, spin * 1.3); out.add(s.by); }
       else if (s.kind === 'gnome') { o.scale.setScalar(1); o.rotation.set(s.home ? .25 : spin * .5, yaw, s.home ? Math.sin(time * 22 + s.id) * .25 : 0); if (rate(14)) gore.puff(o.position, 1, { ramp: SMOKE, speed: .3, size: .12, life: .35 }); }
       else if (s.kind === 'bee') { o.rotation.set(0, yaw, Math.sin(time * 40 + s.id) * .3); o.position.y += Math.sin(time * 18 + s.id) * .08; }
@@ -293,6 +294,7 @@ export function createView(canvas) {
     if (first && Math.abs(roll) > .001) cam.rotateZ(roll);
     if (kick > .01) cam.rotateX(kick * .04);
     cam.fov = cam.aspect < 1 ? fov + (first ? 10 : 16) : fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    if (first) hands.worldMuzzle(cam, actors[own].muzzle);
     for (let i = fx.length; i--;) { const e = fx[i]; e.t += dt; const k = e.t / e.life; if (k >= 1) { scene.remove(e.o); e.o.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); fx.splice(i, 1); } else e.step(e.o, k); }
     for (const b of BLOCKS) if (b.h > 2 && Math.random() < dt * 22) gore.puff(tmp.set(b.x + rand(.3), b.h + .4, b.z + rand(.3)), 1, { ramp: FIRE, speed: .3, y: 1.6, size: .42, life: .6, rise: 2 });
     world.update(dt, time, kind, dir, intro, eye, calm); gore.update(dt); gore.flush(renderer, dt);
@@ -301,7 +303,7 @@ export function createView(canvas) {
 
   function draw(m, dt, me, aim, o = {}) {
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) resize();
-    time += dt; hero.holder.visible = false;
+    time += dt;
     const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1;
     const thrown = drawWorld(m, dt);
     actors.forEach((a, i) => {
@@ -324,24 +326,14 @@ export function createView(canvas) {
     else follow(m, me, aim, dt, o);
     if (first) {
       hands.update({ ...m.fighters[me], yaw: aim.yaw, pitch: aim.pitch, unarmed: thrown.has(me) }, dt, time, cam.aspect);
-      cam.position.copy(eye); cam.lookAt(look); cam.updateMatrixWorld(); actors[me].muzzle.copy(hands.muzzle).applyMatrix4(cam.matrixWorld);
     }
     const e = m.event; present(dt, e?.t >= 0 ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
   }
 
-  // Startbild: der gewählte Kämpfer auf dem Podest
-  const idle = { ...ME, y: .7 };
   function menu(dt, pick, pose) {
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) resize();
-    time += dt; drawWorld({ shots: [], strikes: [], saws: [], zones: [], fighters: [] }, dt);
-    actors.forEach((a, i) => { a.holder.visible = marks[i].g.visible = false; }); prize.visible = false;
-    if (idle.act && (idle.act.t += dt) > idle.act.time) idle.act = null;
-    hero.update({ ...idle, skin: pick.skin, weapon: pick.weapon, yaw: pose.turn }, dt, time, { exact: true });
-    // Der freie Platz der Bühne bestimmt den Bildausschnitt
-    const dist = 2.15 / Math.max(.2, pose.h) / (2 * Math.tan(T.MathUtils.degToRad(21))); fov = 42; const tall = cam.aspect < 1 ? (Math.tan(T.MathUtils.degToRad(29)) / Math.tan(T.MathUtils.degToRad(21))) : 1, unit = 2 * dist * Math.tan(T.MathUtils.degToRad(21)) * tall;
-    eye.set(-pose.x * unit * cam.aspect, 1.72 + pose.y * unit + Math.sin(time * .5) * .04, dist); look.set(eye.x, eye.y - .0, 0);
-    if (Math.random() < dt * .12) world.cheer(.7);
-    present(dt, null, 0, false);
+    stage.draw(renderer, dt, pick, pose, cam.aspect, calm);
+    prepare();
   }
 
   let mean = 1 / 60, slow = 0, fast = 0;
@@ -353,8 +345,7 @@ export function createView(canvas) {
   const screen = V();
   return {
     draw, menu, onEvent, watchSpeed, renderer, eye, cam,
-    taunt(skin) { idle.act = { kind: 'taunt', t: 0, time: 1.3 }; world.cheer(.8); },
-    swing(w) { const a = WEAPONS[w].atk; idle.act = { kind: 'atk', t: 0, wind: Math.max(.16, a.wind), time: Math.max(.5, a.time), n: 1 }; },
+    taunt: stage.taunt, swing: stage.swing,
     reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
     weapon: id => weaponImage(renderer, id),

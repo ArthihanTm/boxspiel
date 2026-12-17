@@ -2,14 +2,13 @@
 // Koordinaten wie beim Kämpfer: Auge im Ursprung, +z nach vorne, k = 1 ist die eigene linke Seite (+x).
 import { T, V, group, add, band, clamp, lerp } from '../art.js';
 import { BOXERS } from '../roster.js';
-import { weapon, paw, stump, GUNS, OVERHEAD, TOOTH } from './models.js';
+import { weapon, paw, stump, TOOTH } from './models.js';
+import { GUNS, LONG, OVERHEAD, hold, chop, braced, support, muzzlePoint, thrust, recoil } from './grip.js';
 import { WEAPONS } from './weapons.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
 // Große Waffen kleiner zeigen, sonst verdecken sie die Gegner
-const SIZE = { axe: .54, wood: .64, hammer: .52, pan: .58, machete: .56, hook: .68, pizza: .46, shield: .56, laser: .5, duck: .5, gnome: .58, bees: .6, bone: .62, saw: .7, flame: .72, lance: .74 };
-// Stoß nach vorne: kurz zurück, dann vor und langsam wieder her
-const thrust = (a, back, far) => a?.kind !== 'atk' ? 0 : a.t < a.wind ? -back * ease(a.t / a.wind) : far * (1 - ease(clamp((a.t - a.wind) / (a.time - a.wind))));
+const SIZE = { axe: .57, wood: .59, hammer: .52, pan: .49, machete: .47, hook: .47, pizza: .53, shield: .49, laser: .48, duck: .51, gnome: .53, bees: .55, bone: .6, saw: .51, flame: .58, lance: .62, guitar: .56, tesla: .64, nailer: .68 };
 
 export function makeHands() {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1.5, .03, 12), rig = group(scene);
@@ -24,7 +23,6 @@ export function makeHands() {
       const spec = BOXERS[skin], root = group(rig);
       const list = [-1, 1].map(k => {
         const arm = group(root), tube = add(arm, band(.095, 1, .04), spec.fur), end = paw(arm, spec, k), gone = stump(root, .12);
-        end.scale.setScalar(1.12);
         gone.position.set(k * .5, -.5, .42); gone.rotation.set(-.5, k * -.5, 0);
         return { k, arm, tube, end, gone };
       });
@@ -37,46 +35,46 @@ export function makeHands() {
   // Setzt hand und dir, meldet ob beide Pfoten zupacken und wie stark die Waffe wackelt
   function pose(f, k, time) {
     const w = WEAPONS[f.weapon], id = w.id, a = f.act, ch = f.ch?.kind;
-    if (a?.kind === 'taunt') {
+    if (a?.kind === 'taunt' && id !== 'shield' && id !== 'pistol') {
       const up = ease(clamp(Math.min(a.t / .2, (a.time - a.t) / .2)));
       hand.set(k * lerp(.36, .2, up), lerp(-.4, -.08, up), .72); dir.set(k * .3 * Math.sin(time * 11), 1, .15);
-      return { both: up > .5 };
+      return {};
     }
     if (id === 'lance') {
       const q = ch === 'rush' ? .3 : thrust(a, .22, .5);
-      hand.set(k * .3, -.36, .45 + q); dir.set(k * -.16, .12, 1);
-      return { both: true };
+      hand.set(k * .32, -.24, .74 + q); dir.set(k * -.14, .12, 1);
+      return {};
     }
     if (GUNS.has(id)) {
       const loop = w.atk.loop, on = a?.kind === 'atk', saw = id === 'saw', busy = saw && (on || !!ch);
-      const kick = !on ? 0 : loop ? .012 * Math.random() : a.t >= a.wind ? .13 * Math.exp(-(a.t - a.wind) * 13) : 0;
+      const kick = !on ? 0 : loop ? .012 * Math.sin(90 * time) : .13 * recoil(a);
       const buzz = saw ? Math.sin(time * 90) * (busy ? .008 : .003) : 0;
-      hand.set(k * (saw ? .27 : .25) + buzz, -.31 + buzz, .54 - kick + (busy ? .16 : 0) + jolt * .1);
-      dir.set(k * -.07, .05 + kick * 2.2, 1);
-      if (saw && !busy) dir.set(k * -.12, .42, 1);
+      hand.set(k * .33 + buzz, (id === 'pistol' ? -.27 : -.266) + buzz, .69 - kick * .6 + (busy ? .16 : 0) + jolt * .05);
+      dir.set(k * -.2, .065 + kick * 1.3, 1);
+      if (saw && !busy) dir.set(k * -.17, .4, 1);
       if (ch === 'spin') { hand.set(k * .1 + Math.sin(time * 19) * .4, -.3, .62); dir.set(Math.sin(time * 19) * 1.2, .05, 1); }
-      return { both: id !== 'pistol' || !!ch, tilt: id === 'guitar' && (ch || on) ? Math.sin(time * 30) * .12 : 0 };
+      if (id === 'guitar') { hand.y += .04; dir.y += .12; }
+      return { both: braced(id), tilt: id === 'guitar' ? k * .93 + (ch || on ? Math.sin(time * 30) * .12 : 0) : 0 };
     }
     if (id === 'shield') {
       const q = thrust(a, .12, .34), up = ch === 'guard';
-      hand.set(k * (up ? .06 : .36), (up ? -.43 : -.42) + q * .5, .66 + q); dir.set(up ? 0 : k * .16, 1, 0);
-      return { both: up };
+      hand.set(k * (up ? .08 : .42), (up ? -.21 : -.27) + q * .33, .65 + q); dir.set(0, 1, 0);
+      return {};
     }
-    hand.set(k * .4, -.44, .64); dir.set(k * .06, 1, .42);
+    const large = id === 'hammer' || id === 'axe';
+    hand.set(k * (large ? .35 : .41), LONG.has(id) ? -.24 : -.305, large ? .81 : .72); dir.set(0, 1, 0);
     if (ch === 'whirl' || ch === 'blades') { const s = Math.sin(time * 17); hand.set(s * .4, -.3, .62); dir.set(s * 1.3, .2, 1); return {}; }
     if (ch === 'leap') { hand.set(k * .12, -.02, .6); dir.set(0, 1, -.2); return { both: true }; }
     if (ch === 'rush') { hand.set(k * .22, -.28, .7); dir.set(-k * .5, .2, 1); return {}; }
+    if (OVERHEAD.has(id) || id === 'pizza') {
+      if (a?.kind === 'atk' || a?.kind === 'cast') chop(a, k, hand, dir, true);
+      return { both: LONG.has(id) && !f.unarmed };
+    }
     if (a?.kind !== 'atk' && a?.kind !== 'cast') return {};
     // ausholen, durchziehen, zurück
     const wind = a.kind === 'atk' ? a.wind : .12, q = a.t / wind;
     const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
     const back = q < 1 ? 0 : ease(clamp((a.t - wind) / (a.time - wind) * 1.5 - .5));
-    if (OVERHEAD.has(id) || id === 'pizza') {
-      const s = .95 - t * 1.15;
-      hand.lerp(V(k * .16, -.3 + Math.sin(s) * .28, .42 + Math.cos(s) * .28), 1 - back);
-      dir.normalize().lerp(V(-k * .1, Math.sin(s), Math.cos(s)), 1 - back);
-      return { both: OVERHEAD.has(id) };
-    }
     const s = k * (a.n ? -1 : 1) * -t * 1.25;
     hand.lerp(V(Math.sin(s) * .42, -.24, .38 + Math.cos(s) * .3), 1 - back);
     dir.normalize().lerp(V(Math.sin(s * 1.15), .28, Math.cos(s * 1.15)), 1 - back);
@@ -103,8 +101,10 @@ export function makeHands() {
 
     let { both = false, tilt = 0 } = pose(f, k, time);
     if (a?.kind === 'dodge') { hand.x -= a.dir * .12; hand.y -= .1; }
-    const thin = clamp(aspect - .5, .5, 1); // schmale Bilder brauchen die Waffe weiter innen
+    const thin = clamp(aspect / 1.44, .28, 1), narrow = clamp((1.14 - aspect) / .68);
     hand.x *= thin;
+    hand.z -= narrow * .13;
+    hand.y += narrow * .055;
     if (teeth) {
       const bite = a?.kind === 'atk' ? clamp(a.t / a.time) : 0;
       both = false; hand.set(0, -.27, .52);
@@ -113,31 +113,36 @@ export function makeHands() {
     mouth.visible = teeth; mouth.position.set(0, -.245, .46); mouth.scale.setScalar(.6);
     hand.x += Math.sin(phase) * .022 * walk + sway;
     hand.y += Math.abs(Math.cos(phase)) * .03 * walk + Math.sin(time * 1.9) * .006 - raise * .7 - fall + nod - (f.stun ? .1 + .03 * Math.sin(time * 14) : 0);
-    dir.normalize(); held.position.copy(hand); held.quaternion.setFromUnitVectors(gun ? Z : Y, dir);
-    if (tilt) held.rotateZ(tilt);
-    const s = (SIZE[id] ?? .8) * (aspect < 1 ? .66 : 1); held.scale.setScalar(s);
+    const s = (SIZE[id] ?? .8) * (1 - .24 * narrow);
+    hold(held, id, hand, dir, s, tilt);
+    if (id === 'pizza') held.rotateY(Math.PI);
 
     for (const { k: j, arm, tube, end, gone } of limbs(f.skin)) {
       const off = !!(f.lost & (j === 1 ? 1 : 2)), idle = j !== k && !both;
       gone.visible = off; arm.visible = !off && (!idle || !!f.ch || a?.kind === 'cast' || !!f.sprint);
       if (!arm.visible) continue;
       const at = hand.clone();
-      if (j === k) { if (gun) at.y -= .03; }
-      else if (gun && both) at.addScaledVector(dir, .36 * s).add(V(j * .03, -.05, 0));
-      else if (id === 'shield' && both) at.x += j * .22;
-      else if (both) at.addScaledVector(dir, -.17);
-      else at.set(j * .34 * thin, -.43 + Math.sin(phase) * .05, .55 + Math.sin(phase) * .12);
+      if (j !== k) {
+        if (both) support(held, id, at, j);
+        else at.set(j * .34 * thin, -.43 + Math.sin(phase) * .05, .55 + Math.sin(phase) * .12);
+      }
       const from = V(j * .46 * thin, -.78, .02), d = at.clone().sub(from), len = d.length();
       d.normalize();
-      tube.position.copy(from).addScaledVector(d, len / 2 - .06); tube.scale.set(1, len, 1); tube.quaternion.setFromUnitVectors(Y, d);
+      const size = .83 - narrow * .26;
+      tube.position.copy(from).addScaledVector(d, len / 2 - .06); tube.scale.set(size, len, size); tube.quaternion.setFromUnitVectors(Y, d);
+      end.scale.setScalar(size);
       end.position.copy(at); end.quaternion.setFromUnitVectors(Z, d);
     }
     held.updateWorldMatrix(true, false);
-    held.localToWorld(muzzle.set(0, gun ? .03 : .8, gun ? .95 : 0));
-    cam.aspect = aspect; cam.fov = aspect < 1 ? 72 : 58; cam.updateProjectionMatrix();
+    muzzlePoint(held, id, muzzle);
+    cam.aspect = aspect; cam.fov = 58 + narrow * 14; cam.updateProjectionMatrix();
   }
   return {
-    update, muzzle, jolt() { jolt = 1; }, reset() { last = -1; },
+    update, jolt() { jolt = 1; }, reset() { last = -1; sway = nod = jolt = fall = 0; },
+    worldMuzzle(camera, out) {
+      const ratio = cam.projectionMatrix.elements[5] / camera.projectionMatrix.elements[5];
+      return out.set(muzzle.x * ratio, muzzle.y * ratio, muzzle.z).applyMatrix4(camera.matrixWorld);
+    },
     render(renderer) { const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, cam); renderer.autoClear = auto; },
   };
 }

@@ -229,10 +229,10 @@ export function shoe(parent, spec, k) {
   const g = group(parent);
   add(g,band(.108,.195,.025),spec.glove,[0,.165,-.035]);
   add(g,band(.113,.041),C.cream,[0,.244,-.035]);
-  add(g,rbox(.242,.165,.354,.079),spec.glove,[0,.106,.036]);
+  add(g,rbox(.241,.163,.271,.068),spec.glove,[0,.109,-.006]);
   add(g,rbox(.25,.063,.38,.03),C.cream,[0,.039,.033],undefined,2.5);
-  oval(g,C.cream,[0,.1,.13],[.123,.079,.099],2.05);
-  for (const j of [0,1]) add(g,rbox(.124,.022,.026,.011),C.cream,[0,.166+j*.039,.086-j*.019],undefined,1.5);
+  add(g,rbox(.244,.129,.16,.06),C.cream,[0,.101,.14],undefined,2.05);
+  for (const j of [0,1]) add(g,rbox(.126,.024,.03,.011),C.cream,[0,.177+j*.021,.099-j*.042],undefined,1.25);
   add(g,starShape(5,.047),spec.trim,[.11*k,.162,-.04],undefined,0).rotation.y = k*Math.PI/2;
   return bake(g);
 }

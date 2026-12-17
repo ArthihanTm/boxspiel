@@ -4,6 +4,7 @@ import { BOXERS } from '../roster.js';
 import { makeHead, shoe, shorts } from '../boxers.js';
 import { prop, photo } from '../props.js';
 import { WEAPONS } from './weapons.js';
+import { GUNS } from './grip.js';
 
 const sides = [-1, 1], TAU = Math.PI * 2;
 const RED = 0xd3122f, DARK = 0x8d0c28, MEAT = 0xf0566a, BONE = 0xfff3d6;
@@ -15,13 +16,11 @@ export function paw(parent, spec, side) {
   for (const k of [-1, 0, 1]) oval(g, spec.fur, [k * .062, .02 - Math.abs(k) * .012, .088], [.04, .05, .04], 1.6, 10);
   oval(g, spec.fur, [-side * .095, -.02, .03], [.042, .045, .06], 1.8, 10);
   turned(add(g, band(.1, .07, .016), spec.suit, [0, 0, -.1], undefined, 2), Math.PI / 2);
+  g.name = side === 1 ? 'pawL' : 'pawR';
   return bake(g);
 }
 
-// Griff im Ursprung. Klingen zeigen nach +y, Schusswaffen nach +z.
-export const GUNS = new Set(['saw', 'flame', 'laser', 'duck', 'bone', 'pistol', 'nailer', 'bees', 'guitar', 'tesla', 'gnome', 'lance']);
 export const TOOTH = BONE;
-export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan']);
 const outline = points => new T.Shape(points.map(p => new T.Vector2(...p)));
 const builders = {
   axe: g => { prop(g, 1).scale.setScalar(1.45); },
@@ -32,7 +31,8 @@ const builders = {
   saw(g) {
     add(g, rbox(.24, .27, .42, .07), 0xff6a3d, [0, 0, .12]);
     add(g, rbox(.26, .1, .3, .04), C.ink, [0, -.12, .1], undefined, 1.5);
-    line(g, [[0, .1, -.06], [0, .27, .02], [0, .27, .2], [0, .12, .3]], .03, C.ink);
+    line(g, [[0, .07, -.06], [0, .075, -.18], [0, -.09, -.18], [0, -.095, -.06]], .032, C.ink);
+    line(g, [[-.1, -.09, .21], [-.18, -.05, .21], [-.18, .18, .21], [.18, .18, .21], [.18, -.05, .21], [.1, -.09, .21]], .029, C.ink);
     for (const k of sides) { add(g, starShape(5, .07), C.yellow, [k * .124, .02, .12], undefined, 0).rotation.y = k * Math.PI / 2; }
     turned(oval(g, C.steel, [.1, .13, -.03], [.05, .05, .09], 1.5, 12), 0, 0, 0);
     add(g, rbox(.045, .19, 1.02, .02), C.steel, [0, 0, .8], undefined, 2.4);
@@ -62,16 +62,23 @@ const builders = {
     turned(add(g, band(.055, .62), C.steel, [0, .04, .5]), Math.PI / 2);
     turned(add(g, tube(.13, .2, .06, 16), C.ink, [0, .04, .86]), Math.PI / 2);
     add(g, rbox(.07, .2, .09, .03), C.ink, [0, -.16, .28]);
+    add(g, rbox(.08, .18, .11, .03), C.ink, [0, -.22, -.09]);
     line(g, [[.1, -.05, -.2], [.2, -.15, .05], [.09, -.02, .3]], .02, 0x3f3d66);
     for (const k of sides) add(g, starShape(6, .075, .4), C.yellow, [k * .151, 0, -.06], undefined, 0).rotation.y = k * Math.PI / 2;
   },
   wood(g) {
-    line(g, [[0, -.22, 0], [0, .2, .015], [0, .6, -.01], [0, .86, 0]], .045, 0xa9683a, 2.4);
-    for (let i = 0; i < 3; i++) add(g, band(.055, .035, .01), C.red, [0, -.14 + i * .07, .004], undefined, 1.2);
+    add(g, band(.046, 1.1), 0xc77b42, [0, .31, 0], undefined, 2.4);
+    add(g, band(.055, .48), 0x753b33, [0, .03, 0], undefined, 1.7);
+    for (let i = 0; i < 6; i++) turned(add(g, band(.058, .055, .01), 0xe94b44, [0, -.156 + i * .074, 0], undefined, 1), 0, 0, -.15);
+    for (const y of [-.21, .268, .637, .854]) add(g, band(.064, .04, .01), C.yellow, [0, y, 0], undefined, 1.5);
     const head = group(g, [0, .74, 0]), blade = outline([[-.1, -.07], [.12, -.09], [.33, -.21], [.37, 0], [.33, .2], [.12, .09], [-.1, .08]]);
     add(head, new T.ExtrudeGeometry(blade, { depth: .05, bevelSize: .012, bevelThickness: .018, bevelSegments: 2 }), 0x8f9bbd, [0, 0, -.025], undefined, 2.4);
     const edge = outline([[.24, -.15], [.335, -.205], [.375, 0], [.335, .195], [.24, .14], [.275, 0]]);
     for (const k of sides) add(head, new T.ExtrudeGeometry(edge, { depth: .004, bevelEnabled: false }), 0xe8f0ff, [0, 0, k * .046 - .002], undefined, 0);
+    for (const k of sides) {
+      oval(head, 0x59648d, [0, 0, k * .048], [.041, .041, .016], 1.1, 12);
+      oval(head, C.yellow, [0, 0, k * .057], [.023, .023, .014], 0, 12);
+    }
   },
   pistol(g) {
     add(g, rbox(.1, .13, .52, .025), 0x7f8bb0, [0, .07, .2]); add(g, rbox(.085, .05, .5, .02), C.ink, [0, .005, .19], undefined, 1.4);
@@ -82,18 +89,19 @@ const builders = {
     add(g, rbox(.02, .035, .03, .006), C.yellow, [0, .15, .42], undefined, 1);
   },
   shield(g) {
-    const body = group(g, [0, .22, .09]), ring = (r, h, c, w) => turned(add(body, band(r, h, .03), c, undefined, undefined, w), Math.PI / 2);
+    const body = group(g, [0, 0, .185]), ring = (r, h, c, w) => turned(add(body, band(r, h, .03), c, undefined, undefined, w), Math.PI / 2);
     ring(.46, .07, 0x8f9bbd, 3); ring(.39, .09, 0x3b7bea, 1.4); ring(.23, .11, C.white, 1.2);
     add(body, starShape(5, .17), C.red, [0, 0, .062], undefined, 0);
     add(body, starShape(5, .15), C.yellow, [0, 0, -.062], undefined, 0).rotation.y = Math.PI;
     for (let i = 0; i < 8; i++) oval(body, C.yellow, [Math.sin(i * TAU / 8) * .425, Math.cos(i * TAU / 8) * .425, .035], [.026, .026, .02], 1.2, 8);
-    line(g, [[0, -.1, .04], [0, -.08, -.02], [0, .08, -.02], [0, .1, .04]], .028, 0x8a4f35, 1.5);
+    line(g, [[0, -.145, .15], [0, -.13, .012], [0, .13, .012], [0, .145, .15]], .028, 0x8a4f35, 1.5);
   },
   pan(g) {
     add(g, band(.04, .4), 0x3a3f58, [0, .04, 0]); oval(g, C.yellow, [0, -.17, 0], [.035, .035, .035], 1.4, 10); add(g, rbox(.07, .24, .035, .012), 0x6d7391, [0, .34, 0]);
     const disc = group(g, [0, .68, 0]);
     turned(add(disc, band(.285, .085, .03), 0x565c7c, undefined, undefined, 3), Math.PI / 2);
     for (const k of sides) turned(add(disc, band(.235, .012, .004), k > 0 ? 0x3a3f58 : 0x6d7391, [0, 0, k * .044], undefined, 0), Math.PI / 2);
+    add(disc, starShape(5, .135), C.yellow, [0, 0, -.053], undefined, 0).rotation.y = Math.PI;
     oval(disc, C.white, [.02, 0, .055], [.14, .12, .016], 1.3, 14); oval(disc, C.white, [-.08, .07, .055], [.07, .06, .014], 0, 12); oval(disc, 0xffb627, [.03, .01, .07], [.055, .055, .03], 1.2, 12);
   },
   nailer(g) {
