@@ -1,4 +1,4 @@
-// Arenaansicht: Kamera hinter dem eigenen Kämpfer, Geschosse, Flächen und Effekte.
+// Arenaansicht: Kamera in den Augen des eigenen Kämpfers, Geschosse, Flächen und Effekte.
 import { T, V, C, add, oval, band, group, bake, clamp, lerp, res } from '../art.js';
 import { photo } from '../props.js';
 import { makeHead } from '../boxers.js';
@@ -6,8 +6,9 @@ import { BOXERS } from '../roster.js';
 import { makeWorld } from './world.js';
 import { makeGore, stains, FIRE, DUST, SMOKE } from './gore.js';
 import { gladiator } from './gladiator.js';
-import { prepare, weapon, weaponImage, crown, meteor, sawblade, boneShot, giantDuck, OVERHEAD } from './models.js';
-import { WEAPONS } from './weapons.js';
+import { prepare, weapon, weaponImage, crown, meteor, sawblade, boneShot, giantDuck, ammo, OVERHEAD } from './models.js';
+import { makeHands } from './hands.js';
+import { WEAPONS, indexOf } from './weapons.js';
 import { BLOCKS, R, SEATS, size } from './sim.js';
 
 const TAU = Math.PI * 2, Y = V(0, 1, 0), rand = (a = 1) => (Math.random() - .5) * 2 * a;
@@ -21,9 +22,10 @@ export function createView(canvas) {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1.5, .08, 150), target = stains();
   const world = makeWorld(scene, target.texture), gore = makeGore(scene, target);
   const actors = Array.from({ length: SEATS }, () => gladiator(scene)), corpses = [];
+  const hands = makeHands();
   const hero = gladiator(scene); hero.holder.visible = false;
-  let width = 0, height = 0, sharp = 1.6, calm = false, time = 0, shake = 0, fov = 62, kick = 0;
-  const eye = V(0, 3, 8), look = V(0, 1, 0), tmp = V(), tmp2 = V(), right = V();
+  let width = 0, height = 0, sharp = 1.6, calm = false, time = 0, shake = 0, fov = 62, kick = 0, own = -1, bob = 0, roll = 0;
+  const eye = V(0, 3, 8), look = V(0, 1, 0), tmp = V(), tmp2 = V(), right = V(), shade = new T.Color();
 
   // Schatten und farbiger Ring unter jedem Kämpfer
   const marks = actors.map(() => {
@@ -42,7 +44,8 @@ export function createView(canvas) {
     const o = p.list[p.used++]; o.visible = true; return o;
   }
   const models = {
-    pizza: () => weapon(scene, 7), duck: () => weapon(scene, 8), axe: () => weapon(scene, 1), hook: () => weapon(scene, 4), bone: () => boneShot(scene),
+    pizza: () => weapon(scene, 7), duck: () => weapon(scene, 8), axe: () => weapon(scene, 1), hook: () => weapon(scene, 4), bone: () => boneShot(scene), shield: () => weapon(scene, indexOf('shield')),
+    ...Object.fromEntries(Object.entries(ammo).map(([k, make]) => [k, () => make(scene)])),
     blade: () => { const g = group(scene); for (let i = 0; i < 3; i++) add(g, new T.ConeGeometry(.12, .62, 4), 0xffb14d, [Math.sin(i / 3 * TAU) * .26, 0, Math.cos(i / 3 * TAU) * .26], [1, 1, .3], 2).rotation.set(Math.PI / 2, 0, -i / 3 * TAU); return bake(g); },
   };
   const disc = () => {
@@ -56,9 +59,10 @@ export function createView(canvas) {
     return Object.assign(g, { core, arms });
   };
   const chain = () => { const m = new T.Mesh(new T.CylinderGeometry(.035, .035, 1, 6), new T.MeshBasicMaterial({ color: 0x8a95bd })); scene.add(m); return m; };
-  const beam = () => {
-    const g = group(scene), a = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 12, 1, true), flat(0x35f0e4, .5, { blending: T.AdditiveBlending })), b = new T.Mesh(new T.CylinderGeometry(.45, .45, 1, 10, 1, true), flat(0xffffff, .95));
-    g.add(a, b); return g;
+  const BEAM = { laser: 0x35f0e4, pistol: 0xffc24a, nailer: 0xffe07a, tesla: 0x6ea8ff };
+  const beam = (color = 0x35f0e4) => {
+    const g = group(scene), a = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 12, 1, true), flat(color, .5, { blending: T.AdditiveBlending })), b = new T.Mesh(new T.CylinderGeometry(.45, .45, 1, 10, 1, true), flat(0xffffff, .95));
+    g.add(a, b); return Object.assign(g, { glow: a });
   };
   function between(o, a, b, r) {
     tmp2.subVectors(b, a); const d = tmp2.length(); o.position.copy(a).lerp(b, .5); o.scale.set(r, Math.max(.01, d), r); o.quaternion.setFromUnitVectors(Y, tmp2.normalize());
@@ -90,6 +94,15 @@ export function createView(canvas) {
     }, (g, k) => { g.visible = k < .35 || (k > .5 && k < .8); });
   }
 
+  function zap(a, b) { // gezackter Blitz zwischen zwei Punkten
+    const p = a.clone(), q = b.clone(), n = Math.max(3, Math.round(p.distanceTo(q) / .6));
+    effect(.2, () => {
+      const g = group(scene), points = Array.from({ length: n + 1 }, (_, i) => { const v = p.clone().lerp(q, i / n); return i && i < n ? v.add(V(rand(.28), rand(.28), rand(.28))) : v; });
+      const path = new T.CatmullRomCurve3(points, false, 'catmullrom', .05);
+      g.add(new T.Mesh(new T.TubeGeometry(path, n * 4, .07, 5), flat(0x7ab8ff, .55)), new T.Mesh(new T.TubeGeometry(path, n * 4, .025, 5), flat(0xffffff)));
+      return g;
+    }, (g, k) => { g.visible = k < .4 || k > .6; });
+  }
   const chestOf = i => actors[i]?.chest ?? tmp;
   const near = p => clamp(1 - eye.distanceTo(p) / 26);
   const bump = (x, p) => { if (!calm) shake = Math.min(1.1, shake + x * (p ? near(p) : 1)); };
@@ -104,6 +117,8 @@ export function createView(canvas) {
       case 'start': world.cheer(1); bump(.2); break;
       case 'attack': {
         const w = WEAPONS[f.weapon]; if (!w.atk.loop && w.atk.kind === 'melee') gore.later(w.atk.wind * .75, () => slash(f, w.color, OVERHEAD.has(w.id), f.act?.n));
+        if (e.who === me && w.atk.kind !== 'melee' && !w.atk.loop) hands.jolt();
+        if (w.id === 'pistol' || w.id === 'nailer') { gore.puff(actors[e.who].muzzle, 2, { ramp: FIRE.slice(0, 3), speed: 1, size: e.who === me ? .06 : .16, life: .07 }); if (e.who === me) kick = Math.max(kick, w.id === 'pistol' ? .35 : .08); }
         else if (w.id === 'bone') { const p = actors[e.who].muzzle.clone(); gore.later(w.atk.wind, () => gore.puff(p, 7, { ramp: FIRE.slice(0, 4), speed: 2, size: .22, life: .16 })); if (e.who === me) kick = .5; }
         break;
       }
@@ -111,7 +126,9 @@ export function createView(canvas) {
         if (e.type === 'ult') { world.cheer(.9); ringWave(f.x, f.y, f.z, 3, WEAPONS[f.weapon].color, .5); gore.puff(at, 22, { ramp: [0xffffff, WEAPONS[f.weapon].color, C.yellow], speed: 6, size: .2, life: .5, drag: 4 }); bump(.35, at); }
         if (['laser', 'hammer'].includes(WEAPONS[f.weapon].id)) bump(.35, at);
         break;
-      case 'ray': { const a = actors[e.who], p = a.muzzle.clone(), q = V(f.x + e.x * e.d, f.y + 1.25 * size(f) + e.y * e.d, f.z + e.z * e.d); effect(.16, beam, (g, k) => between(g, p, q, .13 * (1 - k))); gore.puff(q, 5, { ramp: [0xffffff, 0x8ffff5, C.teal], speed: 2.5, size: .14, life: .2 }); break; }
+      case 'ray': { const a = actors[e.who], p = a.muzzle.clone(), q = V(f.x + e.x * e.d, f.y + 1.25 * size(f) + e.y * e.d, f.z + e.z * e.d); const id = WEAPONS[f.weapon].id, c = BEAM[id] ?? 0x35f0e4, r = { laser: .13, tesla: .06 }[id] ?? .03; if (id === 'tesla') zap(p, q); effect(id === 'laser' ? .16 : .09, () => beam(c), (g, k) => between(g, p, q, r * (1 - k))); gore.puff(q, id === 'laser' ? 5 : 2, { ramp: [0xffffff, c, c], speed: 2.5, size: .14, life: .2 }); break; }
+      case 'arc': zap(actors[e.from].chest, actors[e.to].chest); break;
+      case 'block': { const p = at.clone().add(tmp2.set(Math.sin(f.yaw) * .9, .1, Math.cos(f.yaw) * .9)); gore.puff(p, 10, { ramp: [0xffffff, 0xffec9c, 0x5b9bff], speed: 4, size: .08, life: .3, grow: false }); if (e.who === me) bump(.25); break; }
       case 'dodge': case 'land': gore.puff(tmp2.set(f.x, f.y + .1, f.z), 6, { ramp: DUST, speed: 1.6, flat: .2, size: .2, life: .4 }); break;
       case 'hit': {
         const a = m.fighters[e.by], k = clamp(e.dmg / 45, .12, 1.5), dx = a ? f.x - a.x : rand(), dz = a ? f.z - a.z : rand(), d = Math.hypot(dx, dz) || 1;
@@ -150,11 +167,19 @@ export function createView(canvas) {
     for (const p of pools.values()) p.used = 0;
     const out = new Set(), rate = n => Math.random() < n * dt;
     for (const s of m.shots) {
+      if (s.by === own && s.t < .06) { if (['axe', 'hook', 'shield'].includes(s.kind)) out.add(s.by); continue; } // nicht direkt vor der Nase auftauchen
       const o = pooled(s.kind, models[s.kind]), spin = time * 17 + s.id; o.position.set(s.x, s.y, s.z); const yaw = Math.atan2(s.vx, s.vz);
       if (s.kind === 'pizza') { o.position.y -= .25; o.rotation.set(.35, spin, 0); if (rate(20)) gore.puff(o.position, 1, { ramp: [0xffe9a0, 0xffc139, 0xff8b4d], speed: .4, size: .09, life: .3 }); }
       else if (s.kind === 'axe') { o.rotation.set(0, yaw, 0); o.rotateX(spin * 1.2); out.add(s.by); }
       else if (s.kind === 'hook') { o.rotation.set(0, yaw, 0); o.rotateX(1.4); out.add(s.by); between(pooled('chain', chain), actors[s.by].chest, o.position, 1); }
       else if (s.kind === 'duck') { o.rotation.set(Math.sin(spin) * .3, yaw + Math.PI / 2, 0); if (rate(22)) gore.puff(o.position, 1, { ramp: SMOKE, speed: .3, size: .12, life: .35 }); }
+      else if (s.kind === 'shield') { o.rotation.set(Math.PI / 2, 0, spin * 1.3); out.add(s.by); }
+      else if (s.kind === 'gnome') { o.scale.setScalar(1); o.rotation.set(s.home ? .25 : spin * .5, yaw, s.home ? Math.sin(time * 22 + s.id) * .25 : 0); if (rate(14)) gore.puff(o.position, 1, { ramp: SMOKE, speed: .3, size: .12, life: .35 }); }
+      else if (s.kind === 'bee') { o.rotation.set(0, yaw, Math.sin(time * 40 + s.id) * .3); o.position.y += Math.sin(time * 18 + s.id) * .08; }
+      else if (s.kind === 'nail') o.rotation.set(-Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), yaw, 0);
+      else if (s.kind === 'note') { o.rotation.set(0, yaw, Math.sin(spin) * .3); o.scale.setScalar(1 + s.t * 1.2); if (rate(24)) gore.puff(o.position, 1, { ramp: [0xffffff, 0xff81ad, 0xff3d8b], speed: .6, size: .1, life: .3 }); }
+      else if (s.kind === 'egg') { o.rotation.set(spin * .6, yaw, 0); if (rate(24)) gore.puff(o.position, 1, { ramp: FIRE, speed: .4, size: .14, life: .3 }); }
+      else if (s.kind === 'orb') { o.rotation.set(time * 5, time * 7, 0); o.scale.setScalar(1 + .08 * Math.sin(time * 30)); if (rate(16)) zap(o.position, tmp2.set(s.x + rand(1.3), s.y + rand(), s.z + rand(1.3))); }
       else if (s.kind === 'blade') o.rotation.set(0, spin * 1.6, 0); else o.rotation.set(spin, yaw, 0);
     }
     for (const s of m.strikes) {
@@ -171,6 +196,12 @@ export function createView(canvas) {
         const o = pooled('fire', disc); o.position.set(z.x, .01, z.z); o.scale.set(z.r, 1, z.r); o.fill.material.color.set(0xff7a1f); o.grow.material.color.set(0xffc22e); o.grow.scale.setScalar(.7 + .08 * Math.sin(time * 14 + z.id)); o.ring.material.opacity = 0;
         const n = z.r * 22 * dt; for (let i = 0; i < n || Math.random() < n - i; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, .1, z.z + Math.cos(a) * d), 1, { ramp: FIRE, speed: .4, y: 2.2, size: .34, life: .5, rise: 2 }); if (i > 6) break; }
         if (rate(1)) gore.stamp(z.x, z.z, z.r * 2, 'burn');
+      } else if (z.kind === 'honey') {
+        const o = pooled('honey', disc), k = Math.max(.01, clamp(Math.min(z.t * 5, (z.time - z.t) * 3)));
+        o.position.set(z.x, .012, z.z); o.scale.set(z.r * k, 1, z.r * k); o.fill.material.color.set(0xffb300); o.fill.material.opacity = .75; o.grow.material.color.set(0xffd45e); o.grow.material.opacity = .6; o.grow.scale.setScalar(.6 + .06 * Math.sin(time * 3)); o.ring.material.color.set(0xd97f00);
+        if (rate(9)) { const a = Math.random() * TAU, d = Math.random() * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, .1, z.z + Math.cos(a) * d), 1, { ramp: [0xffe07a, 0xffb300, 0xd97f00], speed: .2, y: .8, size: .14, life: .6 }); }
+      } else if (z.kind === 'mine') {
+        const o = pooled('gnome', models.gnome); o.position.set(z.x, .33, z.z); o.rotation.set(0, z.id * 2.1, z.t > .7 ? Math.sin(time * 9 + z.id) * .06 : 0); o.scale.setScalar(Math.max(.01, clamp(z.t * 5)));
       } else {
         const o = pooled('hole', hole); o.position.set(z.x, 1, z.z); const k = clamp(Math.min(z.t * 5, (z.time - z.t) * 6)); o.scale.setScalar(k * (1 + .05 * Math.sin(time * 30))); o.arms.forEach((a, i) => { a.rotation.z = time * (9 - i * 1.7); a.position.y = -i * .2; });
         if (rate(45)) { const a = Math.random() * TAU; gore.puff(tmp.set(z.x + Math.sin(a) * 4.6, .4, z.z + Math.cos(a) * 4.6), 1, { ramp: [0xb98bff, 0xff81ad, 0x7b4be0], x: -Math.sin(a) * 9, z: -Math.cos(a) * 9, speed: .5, size: .13, life: .5, drag: 0, grow: false }); }
@@ -179,15 +210,16 @@ export function createView(canvas) {
     m.fighters.forEach((f, i) => {
       const a = actors[i], w = WEAPONS[f.weapon].id, s = Math.sin(f.yaw), c = Math.cos(f.yaw);
       if (!f.alive) return;
-      if (w === 'flame' && f.act?.kind === 'atk') for (let k = 0; k < (dt > .012 ? 3 : 2); k++) gore.puff(a.muzzle, 1, { ramp: FIRE, x: s * 10 + rand(1.8), z: c * 10 + rand(1.8), y: Math.sin(f.pitch ?? 0) * 7 + .4, speed: .6, size: .5, life: .52, rise: 2.4, drag: 1 });
+      const mine = i === own;
+      if (w === 'flame' && f.act?.kind === 'atk') for (let k = 0; k < (dt > .012 ? 3 : 2); k++) gore.puff(a.muzzle, 1, { ramp: FIRE, x: s * 10 + rand(1.8), z: c * 10 + rand(1.8), y: Math.sin(f.pitch ?? 0) * 7 + .4, speed: .6, size: mine ? .3 : .5, life: .52, rise: 2.4, drag: 1 });
       if (w === 'saw' && (f.act?.kind === 'atk' || f.ch) && rate(22)) gore.puff(a.muzzle, 1, { ramp: [0xfff3a0, 0xffd45e, 0xffffff], speed: 3, size: .05, life: .25, rise: -9, grow: false });
-      if (f.burn > 0 && rate(26)) gore.puff(tmp.set(f.x + rand(.25), f.y + .5 + Math.random(), f.z + rand(.25)), 1, { ramp: FIRE, speed: .4, y: 1.6, size: .3, life: .45, rise: 2 });
+      if (f.burn > 0 && !mine && rate(26)) gore.puff(tmp.set(f.x + rand(.25), f.y + .5 + Math.random(), f.z + rand(.25)), 1, { ramp: FIRE, speed: .4, y: 1.6, size: .3, life: .45, rise: 2 });
       if (f.bleed > 0) for (let bit = 1; bit <= 32; bit *= 2) if ((f.lost & bit) && rate(26)) gore.spray(a.wound(bit, tmp), 2, 2.2 + Math.abs(Math.sin(time * 8)) * 2, { y: .7, spread: .5 });
       if (f.lost & 15 && rate(5)) gore.spray(a.wound(f.lost & 3 || f.lost & 12, tmp), 1, .7);
-      if (f.hp < 35 && rate(3)) gore.spray(a.chest, 1, .6);
+      if (f.hp < 35 && !mine && rate(3)) gore.spray(a.chest, 1, .6);
       if (f.sprint && !f.air && rate(9)) gore.puff(tmp.set(f.x, f.y + .06, f.z), 1, { ramp: DUST, speed: .6, flat: .3, size: .16, life: .4 });
       if (f.ch?.kind === 'beam' && f.ch.d) {
-        const d = f.ch, q = tmp.set(f.x + d.x * d.d, f.y + 1.25 + d.y * d.d, f.z + d.z * d.d).clone(); between(pooled('beam', beam), a.muzzle, q, .34 + .06 * Math.sin(time * 50)); gore.puff(q, 1, { ramp: [0xffffff, 0x8ffff5, C.teal], speed: 4, size: .24, life: .25 }); if (rate(8)) gore.stamp(q.x, q.z, 1, 'burn');
+        const d = f.ch, q = tmp.set(f.x + d.x * d.d, f.y + 1.25 + d.y * d.d, f.z + d.z * d.d).clone(); const ray = pooled('beam', () => beam()); ray.glow.material.color.copy(d.rainbow ? shade.setHSL(time * 1.6 % 1, 1, .6) : shade.set(0x35f0e4)); between(ray, a.muzzle, q, (mine ? .16 : .34) + .05 * Math.sin(time * 50)); gore.puff(q, 1, { ramp: d.rainbow ? [0xffffff, 0xff81ad, 0xffe94a] : [0xffffff, 0x8ffff5, C.teal], speed: 4, size: .24, life: .25 }); if (rate(8)) gore.stamp(q.x, q.z, 1, 'burn');
       }
       if ((f.ch?.kind === 'spin' || f.ch?.kind === 'whirl') && rate(30)) { const q = Math.random() * TAU; gore.puff(tmp.set(f.x + Math.sin(q) * 2.5, f.y + 1, f.z + Math.cos(q) * 2.5), 1, { ramp: f.ch.kind === 'spin' ? DUST : [0xff4058, 0xd3122f, 0xffa0a8], x: Math.cos(q) * 6, z: -Math.sin(q) * 6, speed: .4, size: .2, life: .3, drag: 3 }); }
     });
@@ -204,22 +236,49 @@ export function createView(canvas) {
     return c;
   }
 
-  // Kamera über der Schulter, hinter Säulen und Wänden rückt sie heran
+  // Ego-Perspektive: Auge, Schrittwippen und Neigung
+  function inside(f, aim, dt) {
+    const k = size(f), v = f.air ? 0 : Math.hypot(f.vx, f.vz), legs = (f.lost & 4 ? 1 : 0) + (f.lost & 8 ? 1 : 0), soft = calm ? 0 : 1, act = f.act;
+    const sy = Math.sin(aim.yaw), cy = Math.cos(aim.yaw), cp = Math.cos(aim.pitch), side = clamp((-f.vx * cy + f.vz * sy) / 8, -1, 1);
+    bob += v * dt * 1.75;
+    eye.set(f.x + sy * .12, f.y + (legs === 2 ? .75 : 1.62) * k + Math.abs(Math.cos(bob)) * .045 * clamp(v / 5) * soft * (legs === 1 ? 2.5 : 1), f.z + cy * .12);
+    look.set(eye.x + sy * cp, eye.y + Math.sin(aim.pitch), eye.z + cy * cp);
+    const lean = side * -.025 + (act?.kind === 'dodge' ? -act.dir * .3 * Math.sin(clamp(act.t / act.time) * Math.PI) : 0) + (f.stun ? Math.sin(time * 9) * .09 : 0);
+    roll = lerp(roll, lean * soft, 1 - Math.exp(-16 * dt));
+    fov = lerp(fov, (f.sprint ? 80 : 72) + (f.ch?.kind === 'rush' ? 12 : 0), 1 - Math.exp(-8 * dt));
+  }
+  const clear = (x, y, z) => Math.hypot(x, z) < R - .2 && y > .25 && !BLOCKS.some(b => y < b.h + .2 && Math.hypot(x - b.x, z - b.z) < b.r + .25);
+  // Wiederholung: schräg hinter dem Sieger, sein Opfer im Blick
+  let film = 0;
+  function shoot(m, c, dt, snap) {
+    const f = m.fighters[c.who], dx = c.at.x - f.x, dz = c.at.z - f.z, gap = Math.hypot(dx, dz), ease = k => snap ? 1 : 1 - Math.exp(-k * dt);
+    const want = gap > .5 ? Math.atan2(dx, dz) : film; film = snap ? want : film + Math.atan2(Math.sin(want - film), Math.cos(want - film)) * ease(3.5);
+    const far = c.slow ? 2.9 : 3.9, top = f.y + 1.5 * size(f);
+    let best = null;
+    for (const side of [.6, -.6, 1.1, -1.1, 0]) { // freie Seite suchen, rechts bevorzugt
+      const a = film + Math.PI + side; let d = .8; while (d < far && clear(f.x + Math.sin(a) * (d + .1), top + d * .16, f.z + Math.cos(a) * (d + .1))) d += .1;
+      if (!best || d > best.d + .7) best = { a, d };
+    }
+    tmp.set(f.x + Math.sin(best.a) * best.d, top + best.d * .16, f.z + Math.cos(best.a) * best.d); eye.lerp(tmp, ease(c.slow ? 7 : 5));
+    const k = Math.min(.5, 2.2 / Math.max(.1, gap)); tmp.set(f.x + dx * k, f.y + 1.15 + ((c.at.y ?? 0) - f.y) * k, f.z + dz * k); look.lerp(tmp, ease(8));
+    fov = snap ? 60 : lerp(fov, c.slow ? 48 : 60, ease(5)); roll = 0;
+  }
+  // Nach dem eigenen Tod schaut man von außen zu, hinter Säulen und Wänden rückt die Kamera heran
   function follow(m, me, aim, dt, o) {
-    const f = m.fighters[me], dead = !f.alive, k = size(f);
+    const f = m.fighters[me], k = 1, dist = 4.1, side = .72;
+    if (f.alive) { inside(f, aim, dt); return; }
     const sy = Math.sin(aim.yaw), cy = Math.cos(aim.yaw), cp = Math.cos(aim.pitch), sp = Math.sin(aim.pitch);
-    const intro = m.phase === 'intro', walk = intro && m.t < 3.6, dist = (walk ? 3.4 : 4.1) * (1 + (k - 1) * .5), side = (walk ? .35 : .72) * k;
     const head = tmp.set(f.x, f.y + 1.75 * k, f.z).clone();
     right.set(-cy, 0, sy);
     const at = head.clone().addScaledVector(right, side); let d = .9;
-    const open = q => { const x = at.x - sy * cp * q, y = at.y - sp * q + .25, z = at.z - cy * cp * q; return (walk || Math.hypot(x, z) < R - .2) && y > .25 && !BLOCKS.some(b => y < b.h + .2 && Math.hypot(x - b.x, z - b.z) < b.r + .25); };
+    const open = q => clear(at.x - sy * cp * q, at.y - sp * q + .25, at.z - cy * cp * q);
     while (d < dist && open(d + .12)) d += .12; // von der Figur aus nach hinten tasten
     tmp2.set(at.x - sy * cp * d, Math.max(.3, at.y - sp * d + .25), at.z - cy * cp * d);
-    const out = Math.hypot(tmp2.x, tmp2.z); if (!walk && out > R - .2) { tmp2.x *= (R - .2) / out; tmp2.z *= (R - .2) / out; }
-    eye.lerp(tmp2, o.snap ? 1 : 1 - Math.exp(-(dead ? 5 : 26) * dt));
+    const out = Math.hypot(tmp2.x, tmp2.z); if (out > R - .2) { tmp2.x *= (R - .2) / out; tmp2.z *= (R - .2) / out; }
+    eye.lerp(tmp2, 1 - Math.exp(-5 * dt));
     look.set(eye.x + sy * cp, eye.y + sp, eye.z + cy * cp);
-    if (dead && m.fighters[o.killer]?.alive) { const e = m.fighters[o.killer]; look.copy(eye).add(tmp.set(e.x, e.y + 1.1, e.z).sub(eye).setLength(1).lerp(tmp2.set(sy * cp, sp, cy * cp), .45)); }
-    fov = lerp(fov, (f.sprint ? 69 : 62) + (f.ch?.kind === 'rush' ? 10 : 0), 1 - Math.exp(-8 * dt));
+    if (m.fighters[o.killer]?.alive) { const e = m.fighters[o.killer]; look.copy(eye).add(tmp.set(e.x, e.y + 1.1, e.z).sub(eye).setLength(1).lerp(tmp2.set(sy * cp, sp, cy * cp), .45)); }
+    fov = lerp(fov, 62, 1 - Math.exp(-8 * dt));
   }
 
   function resize() {
@@ -227,40 +286,47 @@ export function createView(canvas) {
     renderer.setPixelRatio(Math.min(sharp, devicePixelRatio, Math.sqrt(3200000 / Math.max(1, width * height)))); renderer.setSize(width, height, false);
     res.value.set(width, height); cam.aspect = width / Math.max(1, height);
   }
-  function present(dt, kind, dir, intro) {
+  function present(dt, kind, dir, intro, first = false) {
     shake *= Math.exp(-6 * dt); kick *= Math.exp(-14 * dt);
     cam.position.copy(eye); cam.lookAt(look);
     if (shake > .005) { cam.position.x += rand(.11) * shake; cam.position.y += rand(.11) * shake; cam.rotateZ(rand(.035) * shake); }
+    if (first && Math.abs(roll) > .001) cam.rotateZ(roll);
     if (kick > .01) cam.rotateX(kick * .04);
-    cam.fov = cam.aspect < 1 ? fov + 16 : fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.fov = cam.aspect < 1 ? fov + (first ? 10 : 16) : fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     for (let i = fx.length; i--;) { const e = fx[i]; e.t += dt; const k = e.t / e.life; if (k >= 1) { scene.remove(e.o); e.o.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); fx.splice(i, 1); } else e.step(e.o, k); }
     for (const b of BLOCKS) if (b.h > 2 && Math.random() < dt * 22) gore.puff(tmp.set(b.x + rand(.3), b.h + .4, b.z + rand(.3)), 1, { ramp: FIRE, speed: .3, y: 1.6, size: .42, life: .6, rise: 2 });
     world.update(dt, time, kind, dir, intro, eye, calm); gore.update(dt); gore.flush(renderer, dt);
-    renderer.render(scene, cam); prepare();
+    renderer.render(scene, cam); if (first) hands.render(renderer); prepare();
   }
 
   function draw(m, dt, me, aim, o = {}) {
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) resize();
     time += dt; hero.holder.visible = false;
-    const thrown = drawWorld(m, dt), ended = m.phase === 'end';
+    const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1;
+    const thrown = drawWorld(m, dt);
     actors.forEach((a, i) => {
       const f = m.fighters[i], k = marks[i]; if (!f) { a.holder.visible = k.g.visible = false; return; }
       const c = f.alive ? (corpses[i] && gore.remains(corpses[i].f, corpses[i].how, corpses[i].lost, V(corpses[i].f.x, .4, corpses[i].f.z)), corpses[i] = null) : corpse(i, dt);
       const cheer = ended && m.result?.winners.includes(i);
-      a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: thrown.has(i) });
+      a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: thrown.has(i) }); if (i === own) a.holder.visible = false;
       k.g.visible = f.alive; k.g.position.set(f.x, (f.ground ?? 0) + .02, f.z);
       const under = BLOCKS.reduce((h, b) => f.y >= b.h - .3 && Math.hypot(f.x - b.x, f.z - b.z) < b.r + .15 ? Math.max(h, b.h) : h, 0); k.g.position.y = under + .02;
-      k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i]); k.ring.visible = i !== me || m.mode === 'team';
+      k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i]); k.ring.visible = i !== me;
     });
     prize.visible = !!m.crown && m.phase !== 'intro';
     if (prize.visible) {
       const king = m.fighters[m.crown.by]; if (king?.alive) actors[king.id].headTop(prize.position).y += .12; else prize.position.set(m.crown.x, 1.5 + .15 * Math.sin(time * 3), m.crown.z);
-      prize.rotation.y = time * 2; prize.scale.setScalar(king?.alive ? 1 : 1.8);
-      if (Math.random() < dt * 12) gore.puff(prize.position, 1, { ramp: [C.yellow, 0xffffff, 0xffec9c], speed: 1, size: .06, life: .6, grow: false });
+      if (king && king.id === own) prize.visible = false; prize.rotation.y = time * 2; prize.scale.setScalar(king?.alive ? 1 : 1.8);
+      if (prize.visible && Math.random() < dt * 12) gore.puff(prize.position, 1, { ramp: [C.yellow, 0xffffff, 0xffec9c], speed: 1, size: .06, life: .6, grow: false });
     }
     if (ended) { const w = m.fighters[m.result.winners[0] ?? me], a = time * .35; tmp.set(w.x + Math.sin(a) * 4.6, 2.5, w.z + Math.cos(a) * 4.6); const r = Math.hypot(tmp.x, tmp.z); if (r > R - .3) { tmp.x *= (R - .3) / r; tmp.z *= (R - .3) / r; } eye.lerp(tmp, 1 - Math.exp(-3 * dt)); look.lerp(tmp2.set(w.x, w.y + 1.2, w.z), 1 - Math.exp(-6 * dt)); fov = lerp(fov, 55, .05); }
+    else if (o.film) shoot(m, o.film, dt, o.snap);
     else follow(m, me, aim, dt, o);
-    const e = m.event; present(dt, e?.t >= 0 ? e.kind : null, e?.dir ?? 0, m.phase === 'intro' && m.t < 4.2);
+    if (first) {
+      hands.update({ ...m.fighters[me], yaw: aim.yaw, pitch: aim.pitch, unarmed: thrown.has(me) }, dt, time, cam.aspect);
+      cam.position.copy(eye); cam.lookAt(look); cam.updateMatrixWorld(); actors[me].muzzle.copy(hands.muzzle).applyMatrix4(cam.matrixWorld);
+    }
+    const e = m.event; present(dt, e?.t >= 0 ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
   }
 
   // Startbild: der gewählte Kämpfer auf dem Podest
@@ -289,7 +355,7 @@ export function createView(canvas) {
     draw, menu, onEvent, watchSpeed, renderer, eye, cam,
     taunt(skin) { idle.act = { kind: 'taunt', t: 0, time: 1.3 }; world.cheer(.8); },
     swing(w) { const a = WEAPONS[w].atk; idle.act = { kind: 'atk', t: 0, wind: Math.max(.16, a.wind), time: Math.max(.5, a.time), n: 1 }; },
-    reset() { gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
+    reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
     weapon: id => weaponImage(renderer, id),
     face: id => photo(renderer, 'face' + id, s => { const h = makeHead(s, id, BOXERS[id]); h.pivot.position.set(0, id === 3 ? -.03 : -.04, 0); h.pivot.rotation.set(.08, -.3, 0); h.pivot.scale.setScalar(1.28); h.surprised.visible = false; for (const e of h.eyes) { e.cross.visible = false; e.brow.rotation.z = e.k * .3; } }),

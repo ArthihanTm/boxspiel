@@ -12,20 +12,20 @@ function fill(node,pct) {
   if (node.style.transform!==transform) node.style.transform=transform;
 }
 const icon = { tomato:'tomato', rush:'bolt', giant:'solo', mirror:'mirror' };
-const shouts = ['Kikeriki!', 'Brumm!', 'Blubb!', 'Quaaak!'];
+const shouts = ['Cock-a-doodle!', 'Grrr!', 'Blub!', 'Ribbit!'];
 const recovery = {
-  arm: 'Eine Faust fehlt',
-  leg: 'Ausweichen verkürzt',
-  eye: 'Eingeschränkte Sicht',
+  arm: 'One fist missing',
+  leg: 'Shorter dodges',
+  eye: 'Limited vision',
 };
 const calm = () => document.body.classList.contains('calm');
 const blood = () => !document.body.classList.contains('noBlood');
 
 export function cardTable(m,duo) {
   const total=totals(m);
-  return `<table><thead><tr><th>Runde</th><th>${duo?'Spieler 1':'Du'}</th><th>${duo?'Spieler 2':'Gegner'}</th></tr></thead><tbody>
+  return `<table><thead><tr><th>Round</th><th>${duo?'Player 1':'You'}</th><th>${duo?'Player 2':'Opponent'}</th></tr></thead><tbody>
     ${m.cards.map((c,i)=>`<tr><td>${i+1}</td><td>${c[0]}</td><td>${c[1]}</td></tr>`).join('')}
-    <tr class="sum"><td>Gesamt</td><td>${total[0]}</td><td>${total[1]}</td></tr></tbody></table>`;
+    <tr class="sum"><td>Total</td><td>${total[0]}</td><td>${total[1]}</td></tr></tbody></table>`;
 }
 
 function fighterMeter(node) {
@@ -39,7 +39,7 @@ function fighterMeter(node) {
     fill(hp,f.hp); fill(lag,trail); fill(st,f.st); fill(max,100-f.stMax);
     dots.forEach((d,i)=>d.classList.toggle('filled',i<f.downsRound));
     node.classList.toggle('low',f.st<25);
-    node.setAttribute('aria-label',`${name}, ${Math.ceil(f.hp)} Lebenspunkte, ${Math.ceil(f.st)} Ausdauer, ${f.downsRound} Niederschläge`);
+    node.setAttribute('aria-label',`${name}, ${Math.ceil(f.hp)} health, ${Math.ceil(f.st)} stamina, ${f.downsRound} knockdowns`);
   };
 }
 
@@ -74,33 +74,33 @@ export function makeBoard(index) {
           delta.classList.toggle('debit',!mine);
           deltaTime=.73;
         }
-        if (e.broken) say(mine?'Deckung offen!':'Deckung gebrochen!',.85,mine?'good':'bad');
-        else if (e.counter&&!e.blocked) say(mine?'Konter!':'Gekontert!',.62,mine?'good':'bad');
-        else if (e.name==='special'&&!e.blocked) say('BÄMM!',.46,mine?'good':'bad');
+        if (e.broken) say(mine?'Guard open!':'Guard broken!',.85,mine?'good':'bad');
+        else if (e.counter&&!e.blocked) say(mine?'Counter!':'Countered!',.62,mine?'good':'bad');
+        else if (e.name==='special'&&!e.blocked) say('BAM!',.46,mine?'good':'bad');
         break;
       }
       case 'punch':
-        if (e.name==='special' && e.who!==0) say('Achtung!',.43,'bad');
+        if (e.name==='special' && e.who!==0) say('Watch out!',.43,'bad');
         break;
       case 'miss':
-        if (mine&&e.short) say('Zu weit weg!',.5);
-        if (!mine&&e.counterReady) say('Jetzt kontern!',.63,'good'); break;
+        if (mine&&e.short) say('Too far away!',.5);
+        if (!mine&&e.counterReady) say('Counter now!',.63,'good'); break;
       case 'pop':
-        say(e.who===0 ? PARTS[e.part]+' weg!' : ['Autsch!','Plopp!','Abflug!'][e.index%3],.77,e.who===0?'bad':'good');
+        say(e.who===0 ? PARTS[e.part]+' gone!' : ['Ouch!','Pop!','Bye-bye!'][e.index%3],.77,e.who===0?'bad':'good');
         break;
       case 'recover':
-        if (e.who===0) { text(award,PARTS[e.part]+' ist zurück!'); awardTime=1; }
+        if (e.who===0) { text(award,PARTS[e.part]+' is back!'); awardTime=1; }
         break;
       case 'tomato':
-        if (e.who===0) say(e.saved?'Daneben!':'Matsch!',.55,e.saved?'good':'bad');
+        if (e.who===0) say(e.saved?'Missed!':'Splat!',.55,e.saved?'good':'bad');
         break;
       case 'taunt': say(shouts[e.skin],.76); break;
-      case 'down': say(e.who===0?'Du bist unten!':'Niederschlag!',1.2,e.who===0?'bad':'good'); break;
+      case 'down': say(e.who===0?'You’re down!':'Knockdown!',1.2,e.who===0?'bad':'good'); break;
       case 'count': say(String(e.n),.93,'count'); break;
-      case 'up': say(e.who===0?'Wieder da!':'Gegner steht!',1.05,'good'); break;
-      case 'bell': say(e.start?'Box!':'Rundenende',e.start?.64:1.3,'big'); break;
-      case 'intro': say('Runde '+e.round,1.54,'big'); break;
-      case 'end': say(({ko:'K. o.!',tko:'T. K. O.!',points:'Schluss!',left:'Abbruch'})[e.how],1.7,'big'); break;
+      case 'up': say(e.who===0?'Back up!':'They’re up!',1.05,'good'); break;
+      case 'bell': say(e.start?'Box!':'End of round',e.start?.64:1.3,'big'); break;
+      case 'intro': say('Round '+e.round,1.54,'big'); break;
+      case 'end': say(({ko:'K.O.!',tko:'T.K.O.!',points:'Time!',left:'Forfeit'})[e.how],1.7,'big'); break;
     }
   }
   function reset(kind,name,isTouch) {
@@ -108,17 +108,17 @@ export function makeBoard(index) {
     node.hidden=index===1&&!duo;
     say('',0);
     deltaTime=awardTime=0; text(delta,''); award.hidden=true; flash?.cancel();
-    text(tap,touch?'Tippen, wenn der Strich im grünen Feld ist!':`Aufstehen! ${duo&&index===1?'Enter':'Leertaste'} im grünen Feld drücken.`);
-    text(hotkey,touch?'Tippen':duo?index===1?'L':'V':'R');
+    text(tap,touch?'Tap while the marker is in the green zone!':`Get up! Press ${duo&&index===1?'Enter':'Space'} in the green zone.`);
+    text(hotkey,touch?'Tap':duo?index===1?'L':'V':'R');
   }
   function draw(m,dt) {
-    const [f,b]=m.fighters, c=m.chaos, other=duo?'Spieler '+(2-index):opponent;
-    const self=duo?'Spieler '+(index+1)+' · '+f.name:'Du · '+f.name;
+    const [f,b]=m.fighters, c=m.chaos, other=duo?'Player '+(2-index):opponent;
+    const self=duo?'Player '+(index+1)+' · '+f.name:'You · '+f.name;
     meters[0](f,self,dt);
-    meters[1](b,m.practice?'Sandsack':other,dt);
+    meters[1](b,m.practice?'Punching bag':other,dt);
     const secs=Math.ceil(m.clock);
     text(clock,m.practice?'∞':Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'));
-    text(round,m.practice?'Training':'Runde '+m.round+'/'+RULES.rounds);
+    text(round,m.practice?'Training':'Round '+m.round+'/'+RULES.rounds);
     clock.parentElement.classList.toggle('last',secs<=10);
     text(coins,f.earned);
     if (deltaTime>0 && (deltaTime-=dt)<=0) text(delta,'');
@@ -147,35 +147,35 @@ export function makeBoard(index) {
     if (!charge.hidden) {
       const ready=f.charge>=100;
       charge.classList.toggle('ready',ready);
-      text(action,(ITEMS[f.item]?.name??'Randale')+(ready?'!':' '+Math.floor(f.charge)+' %'));
+      text(action,(ITEMS[f.item]?.name??'Rampage')+(ready?'!':' '+Math.floor(f.charge)+'%'));
       fill(energy,f.charge);
     }
     text(streak,f.combo>=2&&fight?f.combo+'×':'');
     const injury=f.injury;
     impairment.hidden=!injury||!fight;
     if (!impairment.hidden) {
-      const hint=injury.part==='arm'?(injury.side<0?'Nur rechte Faust':'Nur linke Faust'):recovery[injury.part];
+      const hint=injury.part==='arm'?(injury.side<0?'Right fist only':'Left fist only'):recovery[injury.part];
       text(impairment,hint+' · '+Math.ceil(injury.remaining)+' s');
     }
     blind.classList.toggle('shut',injury?.part==='eye'&&fight);
     blind.classList.toggle('right',injury?.side===1);
     blind.classList.toggle('bloody',blood());
     splat.style.opacity=String(Math.min(1,f.splat*2).toFixed(2));
-    const tips=mode==='online'&&m.specials?'Leertaste blockt · R für Randale':'WASD laufen · Q / E ausweichen · Maus zielt und schlägt · Leertaste blockt';
+    const tips=mode==='online'&&m.specials?'Space blocks · R for Rampage':'WASD move · Q / E dodge · mouse aims and punches · Space blocks';
     text(hint,!m.practice&&!touch&&!duo&&fight&&m.round===1&&m.clock>81?tips:'');
   }
   return {reset,onEvent,draw,say};
 }
 
 const lessons = [
-  ['Laufen', 'Lauf mit WASD um den Sandsack', 'Schiebe den Steuerknüppel', null],
-  ['Jab', 'Linksklick oder J', 'Tippe auf Jab', e=>e.type==='hit'&&e.name==='jab'],
-  ['Cross', 'Rechtsklick oder K', 'Tippe auf Cross', e=>e.type==='hit'&&e.name==='cross'],
-  ['Haken', 'Umschalt + Linksklick oder U', 'Tippe auf Haken', e=>e.type==='hit'&&e.name==='hook'],
-  ['Uppercut', 'Umschalt + Rechtsklick oder I', 'Tippe auf Uppercut', e=>e.type==='hit'&&e.name==='uppercut'],
-  ['Körpertreffer', 'Ziele mit der Maus tief und schlage', 'Schalte Kopf auf Körper und triff', e=>e.type==='hit'&&e.body],
-  ['Ausweichen', 'Drücke Q oder E', 'Tippe auf einen Pfeil', e=>e.type==='dodgeStart'],
-  ['Randale', 'Bei voller Leiste R drücken', 'Bei voller Leiste auf Randale tippen', e=>e.type==='hit'&&e.name==='special'],
+  ['Move', 'Walk around the bag with WASD', 'Push the stick', null],
+  ['Jab', 'Left click or J', 'Tap Jab', e=>e.type==='hit'&&e.name==='jab'],
+  ['Cross', 'Right click or K', 'Tap Cross', e=>e.type==='hit'&&e.name==='cross'],
+  ['Hook', 'Shift + left click or U', 'Tap Hook', e=>e.type==='hit'&&e.name==='hook'],
+  ['Uppercut', 'Shift + right click or I', 'Tap Uppercut', e=>e.type==='hit'&&e.name==='uppercut'],
+  ['Body shot', 'Aim low with the mouse and punch', 'Switch Head to Body and land a hit', e=>e.type==='hit'&&e.body],
+  ['Dodge', 'Press Q or E', 'Tap an arrow', e=>e.type==='dodgeStart'],
+  ['Rampage', 'Press R when the bar is full', 'Tap Rampage when the bar is full', e=>e.type==='hit'&&e.name==='special'],
 ];
 export function training() {
   let stage=0, walked=0;
@@ -185,9 +185,9 @@ export function training() {
     draw(f,touch,dt) {
       if (stage===0 && (walked+=Math.hypot(f.vx,f.vz)*dt)>1.2) stage++;
       const l=lessons[stage];
-      text(title,l ? (stage+1)+'/'+lessons.length+' · '+l[0] : 'Freies Training');
-      text(detail,l ? l[touch?2:1] : touch?'Zum Beenden auf Pause tippen':'Mit Esc zurück ins Menü');
-      text(stats,`${f.landed} Treffer · Beste Serie ${f.best}×`);
+      text(title,l ? (stage+1)+'/'+lessons.length+' · '+l[0] : 'Free training');
+      text(detail,l ? l[touch?2:1] : touch?'Tap pause to finish':'Press Esc for the menu');
+      text(stats,`${f.landed} hits · best streak ${f.best}×`);
     },
   };
 }

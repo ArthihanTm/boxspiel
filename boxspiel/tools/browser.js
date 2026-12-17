@@ -60,7 +60,7 @@ try {
   await b.waitForSelector('.charge:not([hidden])',{timeout:14000});
   await b.keyboard.press('Escape'); await click(b,'quit');
   await a.waitForSelector('#end[open]',{timeout:11000});
-  assert.match(await a.locator('#endTitle').innerText(),/Gewonnen/);
+  assert.match(await a.locator('#endTitle').innerText(),/You won/);
   assert.deepEqual(errors,[]);
   console.log('Wiederverbinden und Abbruch bestanden');
 } finally {

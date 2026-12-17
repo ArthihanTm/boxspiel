@@ -4,11 +4,11 @@ import { WEAPONS } from './weapons.js';
 import { BLOCKS, R, attackOf, enemies } from './sim.js';
 
 export const LEVELS = {
-  leicht: { label: 'Leicht', turn: 3.2, miss: .34, react: .55, lazy: .5,  skill: .25, dodge: .1 },
-  mittel: { label: 'Mittel', turn: 5.5, miss: .18, react: .3,  lazy: .2, skill: .6,  dodge: .35 },
-  schwer: { label: 'Schwer', turn: 10,  miss: .06, react: .14, lazy: 0,   skill: 1,   dodge: .7 },
+  leicht: { label: 'Easy', turn: 3.2, miss: .34, react: .55, lazy: .5,  skill: .25, dodge: .1 },
+  mittel: { label: 'Medium', turn: 5.5, miss: .18, react: .3,  lazy: .2, skill: .6,  dodge: .35 },
+  schwer: { label: 'Hard', turn: 10,  miss: .06, react: .14, lazy: 0,   skill: 1,   dodge: .7 },
 };
-const NAMES = ['Hack-Horst', 'Gulasch-Gabi', 'Knochen-Kalle', 'Sülze-Susi', 'Milz-Manni', 'Darm-Dieter', 'Leber-Lotte', 'Wurst-Bernd'];
+const NAMES = ['Hacksaw Hank', 'Goulash Gabby', 'Bonesaw Bill', 'Meaty Martha', 'Spleen Steve', 'Gutsy Gary', 'Liver Lottie', 'Sausage Sid'];
 export function botNames(n, seed) {
   const rng = makeRng(seed), pool = [...NAMES];
   return Array.from({ length: n }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);

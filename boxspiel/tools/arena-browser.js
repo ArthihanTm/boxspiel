@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { arenaServer } from '../server.js';
+import { WEAPONS } from '../js/brawl/weapons.js';
 
 const server = arenaServer();
 server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -24,7 +25,12 @@ const calm = p => p.evaluate(() => { arena.setBots(arena.match.fighters.map((f, 
 try {
   const a = await page();
   await shot(a, 'menu');
-  await a.locator('#weapons button').nth(1).click();
+  // Am Anfang gibt es nur drei Waffen, gesperrte lassen sich ansehen, aber nicht nehmen
+  const index = id => WEAPONS.findIndex(w => w.id === id);
+  assert.equal(await a.locator('#weapons button:not(.locked)').count(), 3);
+  await a.locator('#weapons .locked').first().click(); assert(await a.locator('#cardLock').isVisible()); await shot(a, 'menu-locked');
+  await a.locator('#weapons button').first().click(); assert(!await a.locator('#cardLock').isVisible());
+  await click(a, 'openSlots'); assert(await a.locator('#spin').isDisabled(), 'Ohne Geld keine Runde'); await shot(a, 'slots-empty'); await a.keyboard.press('Escape');
   await click(a, 'solo'); await shot(a, 'setup'); await a.locator('#chaos').evaluate(e => { if (e.getAttribute('aria-pressed') === 'true') e.click(); }); await click(a, 'start');
   await fight(a); await calm(a);
 
@@ -43,15 +49,49 @@ try {
   await a.keyboard.press('c'); await until(a, () => arena.match.fighters[0].cd > 0);
   await a.evaluate(() => { arena.match.fighters[0].ult = 100; }); await a.waitForTimeout(600);
   await a.keyboard.press('f'); await until(a, () => arena.match.fighters[0].ult < 50);
-  await a.keyboard.press('3'); assert.equal(await me(a, 'pick'), 2);
+  await a.keyboard.press('3'); assert.equal(await me(a, 'pick'), index('shield')); await a.keyboard.press('4'); assert.equal(await me(a, 'pick'), index('shield'));
 
   // Pause hält an, danach geht es weiter bis zum Ergebnis
   await a.waitForTimeout(300); await a.keyboard.press('p'); await a.waitForSelector('#pause[open]'); await shot(a, 'pause');
   const t0 = await a.evaluate(() => arena.match.clock); await a.waitForTimeout(400); assert.equal(await a.evaluate(() => arena.match.clock), t0);
   await click(a, 'resume'); await a.evaluate(() => { arena.match.clock = .5; });
-  await a.waitForSelector('#end[open]', { timeout: 30000 }); await a.waitForTimeout(500); await shot(a, 'end');
+  await a.waitForSelector('#replay:not([hidden])', { timeout: 30000 }); assert(!await a.locator('#scores').isVisible()); assert.match(await a.locator('#replayWhat').textContent(), /\w/);
+  await a.waitForTimeout(2300); await shot(a, 'replay-1'); await a.waitForTimeout(900); await shot(a, 'replay-2'); await a.waitForSelector('#end[open]', { timeout: 15000 }); assert(await a.locator('#replay').isHidden()); await a.waitForTimeout(500); await shot(a, 'end');
+  const stash = () => a.evaluate(() => JSON.parse(localStorage['box-arena-wallet'] ?? '{"money":0,"owned":[]}'));
+  const gold = 100 + await me(a, 'kills'); assert.equal((await stash()).money, gold, 'Sieg und Kills bringen Geld'); assert(await a.locator('#prize').isVisible());
   await click(a, 'again'); await fight(a); await a.keyboard.press('p'); await click(a, 'quit'); await a.waitForSelector('#menu:not([hidden])');
-  console.log('Bot-Kampf, Steuerung, Waffen, Pause und Ergebnis bestanden');
+  // Zwei Runden am Automaten, danach ist das Geld weg
+  await click(a, 'openSlots');
+  for (const left of [gold - 50, gold - 100]) {
+    await click(a, 'spin'); await a.waitForTimeout(700); await shot(a, 'slots-spin'); assert.equal((await stash()).money, left); assert(await a.evaluate(() => { const d = document.getElementById('slots'); return d.scrollHeight <= d.clientHeight + 1; }), 'Automat passt ins Bild');
+    await a.waitForSelector('#useWeapon:not([hidden])'); await shot(a, 'slots-' + (left >= 50 ? 50 : 0));
+  }
+  assert(await a.locator('#spin').isDisabled()); await click(a, 'useWeapon'); await a.waitForSelector('#slots:not([open])', { state: 'attached' });
+  assert.equal(await a.locator('#weapons button:not(.locked)').count(), (await stash()).owned.length); await shot(a, 'menu-after');
+  console.log('Bot-Kampf, Steuerung, Waffen, Automat, Pause und Ergebnis bestanden');
+
+  // Auf Kills und ohne Maus: nur Tasten, Ziel sucht sich von selbst
+  const k = await page(); await click(k, 'solo'); await k.locator('#soloOptions label', { hasText: 'By kills' }).click();
+  assert.equal(await k.locator('#soloOptions legend', { hasText: /^Time$/ }).count(), 0); await k.locator('#setup .noMouse').click(); await k.locator('#chaos').click(); await shot(k, 'setup-kills');
+  await k.locator('#start').focus(); await k.keyboard.press('Enter'); await fight(k); await calm(k); await k.waitForTimeout(500);
+  assert.notEqual(await k.evaluate(() => arena.input.target), null); assert.equal(await k.evaluate(() => document.pointerLockElement), null);
+  const first = await k.evaluate(() => arena.input.target); await k.keyboard.press('Tab'); assert.notEqual(await k.evaluate(() => arena.input.target), first, 'Tab wechselt');
+  await k.waitForTimeout(400); await shot(k, 'keys'); assert.match(await k.locator('#goalText').textContent(), /Goal: \d+ kills/);
+  await k.keyboard.down('w'); await k.keyboard.down('j'); await until(k, () => arena.match.fighters[0].kills > 0); await k.keyboard.up('w'); await k.keyboard.up('j');
+  await k.keyboard.press('k'); await until(k, () => arena.match.fighters[0].cd > 0);
+  await k.evaluate(() => { arena.match.fighters[0].ult = 100; }); await k.waitForTimeout(900); await k.keyboard.press('l'); await until(k, () => arena.match.fighters[0].ult < 60);
+  await k.evaluate(() => { arena.match.fighters[0].score = arena.match.goal; }); await k.waitForSelector('#replay:not([hidden])'); await k.waitForTimeout(1200); await k.keyboard.press('Space'); await k.waitForSelector('#end[open]', { timeout: 1500 }); await k.context().close();
+  // Gun Game: Axt, dann nächste Waffe, Geld auch ohne Sieg
+  const g = await page(); await click(g, 'solo'); await g.locator('#soloOptions label', { hasText: 'Gun Game' }).click(); await shot(g, 'setup-gungame'); await click(g, 'start'); await fight(g); await calm(g);
+  assert.equal(await me(g, 'weapon'), index('wood')); assert.equal(await g.locator('#goalText').textContent(), 'Weapon 1 of 20');
+  for (let i = 0; i < 12 && !await me(g, 'kills'); i++) { await g.evaluate(() => { const [f, o] = arena.match.fighters; f.safe = o.safe = 0; o.x = f.x + Math.sin(f.yaw) * 1.9; o.z = f.z + Math.cos(f.yaw) * 1.9; o.y = f.y; arena.input.face(f.yaw); }); await g.keyboard.down('j'); await g.waitForTimeout(350); await g.keyboard.up('j'); await g.waitForTimeout(250); }
+  assert.equal(await me(g, 'weapon'), index('pan')); await shot(g, 'gungame');
+  await g.evaluate(() => { const f = arena.match.fighters; f[1].score = 20; f[2].score = 5; }); await g.waitForSelector('#end[open]'); await g.waitForTimeout(400); await shot(g, 'gungame-end');
+  assert.equal(await g.evaluate(() => JSON.parse(localStorage['box-arena-wallet']).money), 10 + await me(g, 'kills')); await g.context().close();
+  // Pfeiltasten drehen die Kamera
+  const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
+  const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();
+  console.log('Kampf auf Kills ohne Maus und Pfeiltasten bestanden');
 
   // Privater Raum mit zwei Menschen, Bots füllen auf
   const b = await page();
@@ -69,9 +109,20 @@ try {
   console.log('Online-Raum, Bewegung beim anderen und Rückkehr bestanden');
   await a.context().close(); await b.context().close();
 
+  // Raum ohne Bots zu zweit, danach gibt einer auf
+  const x = await page(), y = await page();
+  await click(x, 'multi'); await click(x, 'host'); await x.waitForSelector('#room:not([hidden]) #roomCode:not(:empty)');
+  await x.locator('#roomOptions label', { hasText: 'No bots' }).click(); await until(x, () => document.getElementById('beginRoom').disabled); await shot(x, 'nobots-alone');
+  await click(y, 'multi'); await y.fill('#code', await x.locator('#roomCode').textContent()); await y.locator('#join button').click();
+  await until(x, () => !document.getElementById('beginRoom').disabled); await shot(x, 'nobots-room'); await click(x, 'beginRoom'); for (const p of [x, y]) await fight(p);
+  assert.equal(await y.evaluate(() => arena.match.fighters.filter(f => !f.bot).length + '/' + arena.match.fighters.length), '2/2'); await y.waitForTimeout(900); await shot(y, 'nobots');
+  await y.keyboard.press('p'); await click(y, 'quit'); await x.waitForSelector('#end[open]', { timeout: 15000 }); assert.equal(await x.locator('#endTitle').textContent(), 'You win!'); await shot(x, 'nobots-end');
+  await click(y, 'multi'); await click(y, 'quick'); await until(y, () => /Random mode: \w/.test(document.getElementById('roomText').textContent)); await shot(y, 'quick');
+  console.log('Raum ohne Bots und schnelles Spiel bestanden'); await x.context().close(); await y.context().close();
+
   // Hochformat mit Touch
   const c = await page({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
-  await shot(c, 'touch-menu'); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(c, 'touch');
+  await shot(c, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(c, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(c, 'touch');
   assert(await c.locator('#stick').isVisible(), 'Touch-Knöpfe sichtbar');
   const overflow = await c.evaluate(() => document.documentElement.scrollWidth > innerWidth); assert(!overflow, 'Nichts ragt über den Rand');
   console.log('Touch bestanden');

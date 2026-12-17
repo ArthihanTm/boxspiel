@@ -1,15 +1,16 @@
 // Zufallsereignisse während des Kampfes. Alles wird vorher angekündigt.
+import { WEAPONS } from './weapons.js';
 import { R, SPIN, blast, hurt, put } from './sim.js';
 
 export const EVENTS = {
-  storm:    { name: 'Gewittersturm', hint: 'Wind schiebt dich. Raus aus den Blitzkreisen!', time: 15 },
-  frost:    { name: 'Eiszeit', hint: 'Spiegelglatt, und deine Steuerung driftet!', time: 14 },
-  saws:     { name: 'Sägewerk', hint: 'Springen oder in Scheiben!', time: 14 },
-  meteor:   { name: 'Meteoritenhagel', hint: 'Rote Kreise sind eine schlechte Adresse!', time: 13 },
-  moon:     { name: 'Mondgravitation', hint: 'Hoch hinaus!', time: 14 },
-  frenzy:   { name: 'Blutrausch', hint: 'Mehr Schaden, Ultimates laden rasend schnell!', time: 12 },
-  dark:     { name: 'Stromausfall', hint: 'Wer hat das Licht ausgemacht?', time: 13 },
-  roulette: { name: 'Waffenroulette', hint: 'Alle paar Sekunden eine andere Waffe!', time: 15 },
+  storm:    { name: 'Thunderstorm', hint: 'The wind pushes you. Get out of the lightning circles!', time: 15 },
+  frost:    { name: 'Ice Age', hint: 'Slick as glass, and your controls drift!', time: 14 },
+  saws:     { name: 'Sawmill', hint: 'Jump or get sliced!', time: 14 },
+  meteor:   { name: 'Meteor Shower', hint: 'Red circles are a bad address!', time: 13 },
+  moon:     { name: 'Moon Gravity', hint: 'Up you go!', time: 14 },
+  frenzy:   { name: 'Blood Frenzy', hint: 'More damage, and ultimates charge like crazy!', time: 12 },
+  dark:     { name: 'Blackout', hint: 'Who turned off the lights?', time: 13 },
+  roulette: { name: 'Weapon Roulette', hint: 'A different weapon every few seconds!', time: 15 },
 };
 export const WARN = 3;
 export const active = m => m.event?.t >= 0 ? m.event.kind : null;
@@ -53,7 +54,7 @@ export function stepEvent(m, dt, emit) {
     case 'roulette':
       if (every(5)) for (const f of m.fighters) {
         f.home ??= f.weapon;
-        f.weapon = (f.weapon + 1 + Math.floor(m.rng() * 9)) % 10;
+        f.weapon = (f.weapon + 1 + Math.floor(m.rng() * (WEAPONS.length - 1))) % WEAPONS.length;
         f.act = f.ch = null; f.cd = Math.min(f.cd, 1);
         emit('swap', { who: f.id });
       }
@@ -73,7 +74,7 @@ export function stepHazards(m, dt, emit) {
   m.strikes = m.strikes.filter(s => {
     if ((s.t += dt) < s.time) return true;
     emit('boom', { kind: s.kind, x: s.x, y: 0, z: s.z, r: s.r });
-    blast(m, { x: s.x, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.kind }, emit);
+    blast(m, { x: s.x, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.weapon ?? s.kind, selfless: s.weapon != null }, emit);
     return false;
   });
   m.saws = m.saws.filter(s => {

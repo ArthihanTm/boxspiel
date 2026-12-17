@@ -1,8 +1,8 @@
 // Arenaräume für bis zu vier Spieler. Clients senden nur Eingaben, alles andere
-// entscheidet der Server. Freie Plätze und Verbindungsabbrüche übernehmen Bots.
+// entscheidet der Server. Freie Plätze übernehmen Bots, in privaten Räumen nur auf Wunsch.
 import { randomBytes, randomInt } from 'node:crypto';
-import { createBrawl, step, snapshot, cleanInput, SEATS } from '../js/brawl/sim.js';
-import { MODES, TIMES, weaponId } from '../js/brawl/weapons.js';
+import { createBrawl, step, snapshot, cleanInput, retire, SEATS } from '../js/brawl/sim.js';
+import { WEAPONS, MODES, TIMES, ENDS, weaponId } from '../js/brawl/weapons.js';
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
 
@@ -12,7 +12,7 @@ const makeCode = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphab
 const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 * 1024) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) : '') || 'Gladiator';
 
-export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } = {}) {
+export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } = {}) {
   const rooms = new Map(), tokens = new Map();
   const humans = room => room.seats.filter(p => p);
   const online = room => humans(room).filter(p => p.ws);
@@ -24,23 +24,41 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
       left: room.open && !room.match ? Math.max(0, room.begin - Date.now()) : null,
       players: room.seats.map(p => p && { name: p.name, skin: p.skin, weapon: p.weapon, away: !p.ws, host: p === host }) });
   }
+  // Schnelle Spiele bekommen einen zufälligen Modus, nie zweimal denselben hintereinander
+  function shuffle(room) {
+    const list = Object.keys(MODES).filter(k => k !== room.options.mode);
+    room.options.mode = list[randomInt(list.length)];
+  }
+  function vacate(p) {
+    const { room } = p, f = room.match?.fighters[p.seat];
+    room.seats[p.seat] = null; tokens.delete(p.token);
+    if (room.strict && f && !f.gone && room.match.phase !== 'end') { retire(room.match, p.seat); room.events.push({ type: 'left', who: p.seat }); }
+  }
   function drop(room) {
     for (const p of humans(room)) { tokens.delete(p.token); if (p.ws) { p.ws.player = null; p.ws.close(1000); } }
     rooms.delete(room.code);
   }
   function begin(room) {
     const { options } = room, seed = randomInt(2 ** 32), names = botNames(SEATS, seed);
-    if (room.open) options.mode = Object.keys(MODES)[randomInt(Object.keys(MODES).length)];
-    const players = room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, bot: !p.ws }
-      : { name: names[i], skin: i, weapon: randomInt(10), bot: true });
+    room.strict = !options.fill;
+    if (room.strict) { // ohne Bots rücken die Anwesenden auf die vorderen Plätze
+      const here = online(room);
+      if (here.length < 2) return;
+      [...here, ...humans(room).filter(p => !p.ws), null, null, null, null].slice(0, SEATS).forEach((p, i) => { room.seats[i] = p; if (p) p.seat = i; });
+      for (const p of here) send(p.ws, { type: 'seat', seat: p.seat, token: p.token });
+    }
+    const players = (room.strict ? online(room) : room.seats).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, bot: !p.ws }
+      : { name: names[i], skin: i, weapon: randomInt(WEAPONS.length), bot: true });
     room.match = createBrawl({ ...options, players, seed });
+    room.match.key = randomBytes(6).toString('hex'); // damit ein Sieg nur einmal ausgezahlt wird
     room.bots = players.map((_, i) => createBot(options.level, seed + i + 1));
     room.events = []; room.over = 0;
     for (const p of humans(room)) p.input = { b: 0 };
     broadcast(room, { type: 'start', state: snapshot(room.match) });
   }
   function simulate(room) {
-    const m = room.match, inputs = room.seats.map((p, i) => {
+    const m = room.match, inputs = m.fighters.map((_, i) => {
+      const p = room.seats[i];
       if (!p?.ws) return room.bots[i](m, i, DT);
       const input = cleanInput(p.input);
       p.input.b &= HELD;
@@ -53,7 +71,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
     }
     if (m.phase === 'end') {
       room.over ||= Date.now() + after;
-      if (Date.now() > room.over) { room.match = null; room.begin = Date.now() + wait; info(room); }
+      if (Date.now() > room.over) { room.match = null; room.begin = Date.now() + wait; if (room.open) shuffle(room); info(room); }
     }
   }
 
@@ -63,8 +81,8 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
     room.seats[seat] = p; ws.player = p; tokens.set(p.token, p);
     send(ws, { type: 'seat', seat, token: p.token });
     const f = room.match?.fighters[seat];
-    if (f) { // Nachzügler übernehmen einen Bot
-      Object.assign(f, { bot: false, name: p.name, skin: p.skin, pick: p.weapon });
+    if (f && !room.strict) { // Nachzügler übernehmen einen Bot, ohne Bots warten sie auf den nächsten Kampf
+      Object.assign(f, { bot: false, name: p.name, skin: p.skin, pick: p.weapon, before: f.kills });
       send(ws, { type: 'start', state: snapshot(room.match), late: true });
     }
     info(room);
@@ -74,8 +92,8 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
     if (p.ws) p.ws.player = null;
     p.ws = null; p.until = Date.now() + grace;
     const f = room.match?.fighters[p.seat];
-    if (f) f.bot = true;
-    if (leaving) { room.seats[p.seat] = null; tokens.delete(p.token); }
+    if (f) f.bot = true; // springt ein, solange der Platz reserviert ist
+    if (leaving) vacate(p);
     if (!humans(room).length) drop(room); else info(room);
   }
 
@@ -88,11 +106,14 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
       if (msg.type === 'leave') { away(p, true); ws.close(1000); return; }
       if (msg.type === 'pick') {
         p.weapon = weaponId(msg.weapon); if ('skin' in msg && !room.match) p.skin = skinId(msg.skin);
-        if (room.match) room.match.fighters[p.seat].pick = p.weapon;
+        const f = room.match?.fighters[p.seat];
+        if (f && !f.gone) f.pick = p.weapon;
         info(room);
       }
       if (msg.type === 'options' && host && !room.open && !room.match) {
-        const { mode, goal, time, level } = msg;
+        const { mode, end, goal, time, level, fill } = msg;
+        if (typeof fill === 'boolean') room.options.fill = fill;
+        if (ENDS.includes(end)) room.options.end = end;
         if (Object.hasOwn(MODES, mode)) room.options.mode = mode;
         const { goals } = MODES[room.options.mode];
         room.options.goal = goals.includes(goal) ? goal : goals[0];
@@ -108,8 +129,9 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
       if (!back || back.ws) return error('expired');
       back.ws = ws; ws.player = back; back.input = { b: 0 };
       send(ws, { type: 'seat', seat: back.seat, token: back.token });
-      if (back.room.match) {
-        back.room.match.fighters[back.seat].bot = false;
+      const f = back.room.match?.fighters[back.seat];
+      if (f && !f.gone) {
+        f.bot = false;
         send(ws, { type: 'start', state: snapshot(back.room.match), late: true });
       }
       return info(back.room);
@@ -129,7 +151,8 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
     if (rooms.size >= 128) return error('full');
     let code;
     do { code = makeCode(); } while (rooms.has(code));
-    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', goal: 15, time: 180, level: 'mittel' }, match: null, begin: Date.now() + wait, events: [] };
+    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', end: 'time', goal: 15, time: 180, level: 'mittel', fill: true }, match: null, begin: Date.now() + wait, events: [] };
+    if (open) shuffle(room);
     rooms.set(code, room);
     assign(ws, room, msg);
   }
@@ -154,7 +177,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 12000 } 
       if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); }
     }
     for (const room of [...rooms.values()]) {
-      for (const p of humans(room)) if (!p.ws && Date.now() > p.until) { room.seats[p.seat] = null; tokens.delete(p.token); }
+      for (const p of humans(room)) if (!p.ws && Date.now() > p.until) vacate(p);
       if (!humans(room).length) drop(room);
     }
   }, 4000);

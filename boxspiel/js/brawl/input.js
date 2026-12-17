@@ -1,20 +1,34 @@
 // Tastatur, Maus und Touch für die Arena. Liefert dieselben Eingaben wie ein Bot.
 import { $ } from '../menu.js';
 import { clamp } from '../art.js';
+import { BLOCKS } from './sim.js';
 
-const KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyJ: 'attack' };
-const TAPS = { Space: 'jump', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyF: 'ult', KeyR: 'ult', KeyC: 'ability', KeyG: 'taunt' };
+const KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'lookU', ArrowDown: 'lookD', ArrowLeft: 'lookL', ArrowRight: 'lookR', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyJ: 'attack' };
+const TAPS = { Space: 'jump', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyF: 'ult', KeyR: 'ult', KeyL: 'ult', KeyC: 'ability', KeyK: 'ability', KeyG: 'taunt' };
 const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128 };
-const SHOULDER = .72, FAR = 14;
+const EYE = 1.62, HAND = 1.25, FAR = 14;
+
+// Ohne Maus führt der Weg immer gerade auf den Gegner zu: über Niedriges springen, um Säulen herum laufen
+export function pathAssist(f, yaw, move, foe) {
+  const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), n = Math.hypot(...move); let heading = yaw - Math.atan2(move[0], move[1]), jump = false;
+  if (n < .2) return { move, jump };
+  for (const b of BLOCKS) {
+    const dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), gap = d - b.r, off = turn(Math.atan2(dx, dz) - heading);
+    if (f.y >= b.h - .3 || gap > 1.4 || Math.abs(off) > 1.2 || foe && Math.hypot(foe.x - f.x, foe.z - f.z) < gap + .4) continue;
+    if (b.h < 1.1) jump ||= gap < 1; else heading += (off > 0 ? -1 : 1) * (1.45 - Math.abs(off));
+  }
+  const a = yaw - heading;
+  return { move: [Math.sin(a) * n, Math.cos(a) * n], jump };
+}
 
 export function controls({ playing, pause, pick, lockOn }) {
   const canvas = $('c'), held = new Set(), taps = new Map();
-  let yaw = 0, pitch = -.08, touch = false, speed = 1, stick = [0, 0], target = null, captured = false;
+  let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0;
 
-  const capture = () => { if (!touch && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
+  const capture = () => { if (!touch && !noMouse && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
   const reset = () => { held.clear(); taps.clear(); stick = [0, 0]; $('stick').firstElementChild.style.transform = ''; for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed'); };
   const tap = a => taps.set(a, .14); // kurz merken, damit Eingaben während eines Schlags nicht verloren gehen
-  const turn = (dx, dy, k) => { if (target !== null && !touch) return; yaw -= dx * k * speed; pitch = clamp(pitch - dy * k * speed, -1, .75); };
+  const turn = (dx, dy, k) => { if (target !== null && !touch) return; yaw -= dx * k * speed; pitch = clamp(pitch - dy * k * speed, -1.25, 1.15); };
 
   addEventListener('keydown', e => {
     if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -35,7 +49,7 @@ export function controls({ playing, pause, pick, lockOn }) {
     if (e.button === 1) { e.preventDefault(); lockOn(); }
   });
   addEventListener('mouseup', e => { if (e.button === 0) held.delete('attack'); });
-  addEventListener('mousemove', e => { if (playing() && !touch && Math.abs(e.movementX) < 400) turn(e.movementX, e.movementY, .0023); });
+  addEventListener('mousemove', e => { if (playing() && !touch && !noMouse && Math.abs(e.movementX) < 400) turn(e.movementX, e.movementY, .0023); });
   document.addEventListener('pointerlockchange', () => {
     const now = document.pointerLockElement === canvas;
     if (captured && !now && playing()) pause();
@@ -63,27 +77,31 @@ export function controls({ playing, pause, pick, lockOn }) {
     capture, reset,
     release() { captured = false; if (document.pointerLockElement) document.exitPointerLock(); },
     set touch(v) { touch = v; reset(); }, get touch() { return touch; }, set speed(v) { speed = v; },
-    face(y) { yaw = y; pitch = -.08; target = null; },
+    set noMouse(v) { noMouse = v; target = null; if (v && document.pointerLockElement) { captured = false; document.exitPointerLock(); } }, get noMouse() { return noMouse; },
+    face(y) { yaw = y; pitch = 0; target = null; },
     set target(t) { target = t; }, get target() { return target; },
     // Blick nachführen, wenn ein Gegner anvisiert ist
     track(f, foe, dt) {
+      // Pfeiltasten drehen die Kamera, erst langsam zum Zielen, dann schneller
+      const side = (held.has('lookR') ? 1 : 0) - (held.has('lookL') ? 1 : 0), lift = (held.has('lookU') ? 1 : 0) - (held.has('lookD') ? 1 : 0);
+      spin = side || lift ? Math.min(1, spin + dt * 3) : 0;
+      if (!foe && playing()) { yaw -= side * (.9 + 2.3 * spin) * dt; pitch = clamp(pitch + lift * (.6 + 1 * spin) * dt, -1.25, 1.15); }
       if (!foe) return;
-      const dx = foe.x - f.x, dz = foe.z - f.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz) + Math.atan2(SHOULDER, Math.max(2.5, d)) * .8, k = 1 - Math.exp(-11 * dt);
+      const dx = foe.x - f.x, dz = foe.z - f.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), k = 1 - Math.exp(-11 * dt);
       yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * k;
-      pitch += (clamp(Math.atan2(foe.y - f.y - .75, Math.max(2, d)), -.5, .4) - pitch) * k;
+      pitch += (clamp(Math.atan2(foe.y + 1.15 - f.y - EYE, Math.max(1, d)), -.7, .7) - pitch) * k;
     },
     aim(f, foe) {
-      const s = Math.sin(yaw), c = Math.cos(yaw);
       if (foe) return { yaw, pitch, face: Math.atan2(foe.x - f.x, foe.z - f.z), tilt: Math.atan2(foe.y - f.y, Math.hypot(foe.x - f.x, foe.z - f.z)) };
-      // Die Figur zielt auf den Punkt unter dem Fadenkreuz, nicht parallel zur Kamera
-      const far = FAR * Math.cos(pitch), x = -c * SHOULDER + s * far, z = s * SHOULDER + c * far;
-      return { yaw, pitch, face: Math.atan2(x, z), tilt: Math.atan2(.75 + Math.sin(pitch) * FAR, Math.hypot(x, z)) };
+      // Geschossen wird auf Brusthöhe, gezielt auf den Punkt unter dem Fadenkreuz
+      return { yaw, pitch, face: yaw, tilt: Math.atan2(EYE - HAND + Math.sin(pitch) * FAR, Math.cos(pitch) * FAR) };
     },
-    read(aim, dt) {
+    read(aim, dt, f, foe) {
       const axis = (a, b) => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
-      const m = [clamp(axis('right', 'left') + stick[0], -1, 1), clamp(axis('up', 'down') + stick[1], -1, 1)];
+      let m = [clamp(axis('right', 'left') + stick[0], -1, 1), clamp(axis('up', 'down') + stick[1], -1, 1)];
       let b = 0; for (const a of held) b |= BIT[a] ?? 0; for (const a of taps.keys()) b |= BIT[a];
       if (touch && stick[1] > .82) b |= BIT.sprint;
+      if (noMouse && foe && f?.alive) { const way = pathAssist(f, aim.face, m, foe); m = way.move; if (way.jump) b |= BIT.jump; }
       for (const [a, t] of taps) if (t - dt <= 0) taps.delete(a); else taps.set(a, t - dt);
       return { m, y: aim.face, p: aim.tilt, b };
     },

@@ -32,12 +32,12 @@ export function animateState(m,elapsed) {
 }
 
 const errors = {
-  missing:'Dieser Raum ist voll oder der Code stimmt nicht mehr.',
-  full:'Die Arena ist voll. Bitte versuche es später erneut.',
-  expired:'Die Rückkehrfrist ist abgelaufen.',
-  offline:'Der Spielserver ist nicht erreichbar. Online-Duelle brauchen den Node-Server. Am selben PC könnt ihr direkt spielen.',
-  timeout:'Die Suche ist abgelaufen. Du kannst sie erneut starten.',
-  left:'Dein Gegenüber hat den Ring verlassen.',
+  missing:'This room is full or the code is no longer valid.',
+  full:'The arena is full. Please try again later.',
+  expired:'You took too long to return.',
+  offline:'The game server can’t be reached. Online duels need the Node server. You can still play on one PC.',
+  timeout:'The search timed out. You can start it again.',
+  left:'Your opponent left the ring.',
 };
 const remember = value => storage.set('session',value,'sessionStorage');
 
@@ -85,12 +85,12 @@ export function network(actions) {
       case 'seat':
         token=msg.token; seat=msg.seat; code=msg.code;
         if (active) return;
-        $('waitingText').textContent=code?'Gib den Raumcode deinem Gegenüber.':'Suche läuft · '+(msg.chaos?'Chaosmodus':'Klassisch');
+        $('waitingText').textContent=code?'Give the room code to your opponent.':'Searching · '+(msg.chaos?'Chaos mode':'Classic');
         $('roomCode').textContent=code??'';
         $('invitation').hidden=!code;
         $('linkHint').textContent=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-          ? 'Dieser Link gilt auf diesem PC. Für weitere Geräte öffne das Spiel über die gemeinsame Serveradresse.'
-          : 'Öffnet den Link auf dem zweiten Gerät oder gebt den Code ein.';
+          ? 'This link works on this PC. For other devices, open the game through the shared server address.'
+          : 'Open the link on the second device or enter the code.';
         break;
       case 'start':
         active=true; waiting=false; deadline=0;
@@ -133,9 +133,9 @@ export function network(actions) {
     if (type==='join' && !/^[A-Z2-9]{5}$/.test(code)) { fail('missing'); return; }
     waiting=true;
     $('matchmaking').hidden=true; $('waiting').hidden=false; $('invitation').hidden=true;
-    $('waitingText').textContent='Verbinde mit der Arena …';
+    $('waitingText').textContent='Connecting to the arena …';
     $('copyFallback').hidden=true;
-    $('copy').querySelector('span').textContent='Einladungslink kopieren';
+    $('copy').querySelector('span').textContent='Copy invite link';
     connect({type,code,...actions.profile()});
   }
   $('host').onclick=()=>queue('create');
@@ -145,17 +145,17 @@ export function network(actions) {
   $('versus').addEventListener('close',()=>{ if (waiting&&!active) stop(); });
   $('copy').onclick=async()=>{
     const link=new URL(location.href);
-    link.hash='raum='+code;
+    link.hash='room='+code;
     try {
       await navigator.clipboard.writeText(link.href);
-      $('copy').querySelector('span').textContent='Link kopiert';
+      $('copy').querySelector('span').textContent='Link copied';
     } catch {
       $('copyFallback').hidden=false;
       $('copyFallback').value=link.href; $('copyFallback').select();
     }
   };
   function restore() {
-    const room=location.hash.match(/^#raum=([A-Z2-9]{5})$/i);
+    const room=location.hash.match(/^#(?:room|raum)=([A-Z2-9]{5})$/i);
     if (room) {
       history.replaceState(null,'',location.pathname+location.search);
       lobby(room[1].toUpperCase()); return;

@@ -19,8 +19,10 @@ export function paw(parent, spec, side) {
 }
 
 // Griff im Ursprung. Klingen zeigen nach +y, Schusswaffen nach +z.
-export const GUNS = new Set(['saw', 'flame', 'laser', 'duck', 'bone']);
-export const OVERHEAD = new Set(['axe', 'hammer', 'hook']);
+export const GUNS = new Set(['saw', 'flame', 'laser', 'duck', 'bone', 'pistol', 'nailer', 'bees', 'guitar', 'tesla', 'gnome', 'lance']);
+export const TOOTH = BONE;
+export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan']);
+const outline = points => new T.Shape(points.map(p => new T.Vector2(...p)));
 const builders = {
   axe: g => { prop(g, 1).scale.setScalar(1.45); },
   machete: g => { prop(g, 0).scale.setScalar(1.45); },
@@ -63,6 +65,78 @@ const builders = {
     line(g, [[.1, -.05, -.2], [.2, -.15, .05], [.09, -.02, .3]], .02, 0x3f3d66);
     for (const k of sides) add(g, starShape(6, .075, .4), C.yellow, [k * .151, 0, -.06], undefined, 0).rotation.y = k * Math.PI / 2;
   },
+  wood(g) {
+    line(g, [[0, -.22, 0], [0, .2, .015], [0, .6, -.01], [0, .86, 0]], .045, 0xa9683a, 2.4);
+    for (let i = 0; i < 3; i++) add(g, band(.055, .035, .01), C.red, [0, -.14 + i * .07, .004], undefined, 1.2);
+    const head = group(g, [0, .74, 0]), blade = outline([[-.1, -.07], [.12, -.09], [.33, -.21], [.37, 0], [.33, .2], [.12, .09], [-.1, .08]]);
+    add(head, new T.ExtrudeGeometry(blade, { depth: .05, bevelSize: .012, bevelThickness: .018, bevelSegments: 2 }), 0x8f9bbd, [0, 0, -.025], undefined, 2.4);
+    const edge = outline([[.24, -.15], [.335, -.205], [.375, 0], [.335, .195], [.24, .14], [.275, 0]]);
+    for (const k of sides) add(head, new T.ExtrudeGeometry(edge, { depth: .004, bevelEnabled: false }), 0xe8f0ff, [0, 0, k * .046 - .002], undefined, 0);
+  },
+  pistol(g) {
+    add(g, rbox(.1, .13, .52, .025), 0x7f8bb0, [0, .07, .2]); add(g, rbox(.085, .05, .5, .02), C.ink, [0, .005, .19], undefined, 1.4);
+    turned(add(g, rbox(.085, .28, .13, .03), 0x8a4f35, [0, -.1, -.01]), .22);
+    turned(add(g, new T.TorusGeometry(.055, .014, 6, 14), C.ink, [0, -.04, .12], undefined, 1), 0, Math.PI / 2);
+    turned(add(g, band(.035, .05), C.ink, [0, .08, .47], undefined, 0), Math.PI / 2);
+    for (let i = 0; i < 4; i++) add(g, rbox(.104, .09, .014, .004), C.ink, [0, .08, -.02 + i * .032], undefined, 0);
+    add(g, rbox(.02, .035, .03, .006), C.yellow, [0, .15, .42], undefined, 1);
+  },
+  shield(g) {
+    const body = group(g, [0, .22, .09]), ring = (r, h, c, w) => turned(add(body, band(r, h, .03), c, undefined, undefined, w), Math.PI / 2);
+    ring(.46, .07, 0x8f9bbd, 3); ring(.39, .09, 0x3b7bea, 1.4); ring(.23, .11, C.white, 1.2);
+    add(body, starShape(5, .17), C.red, [0, 0, .062], undefined, 0);
+    add(body, starShape(5, .15), C.yellow, [0, 0, -.062], undefined, 0).rotation.y = Math.PI;
+    for (let i = 0; i < 8; i++) oval(body, C.yellow, [Math.sin(i * TAU / 8) * .425, Math.cos(i * TAU / 8) * .425, .035], [.026, .026, .02], 1.2, 8);
+    line(g, [[0, -.1, .04], [0, -.08, -.02], [0, .08, -.02], [0, .1, .04]], .028, 0x8a4f35, 1.5);
+  },
+  pan(g) {
+    add(g, band(.04, .4), 0x3a3f58, [0, .04, 0]); oval(g, C.yellow, [0, -.17, 0], [.035, .035, .035], 1.4, 10); add(g, rbox(.07, .24, .035, .012), 0x6d7391, [0, .34, 0]);
+    const disc = group(g, [0, .68, 0]);
+    turned(add(disc, band(.285, .085, .03), 0x565c7c, undefined, undefined, 3), Math.PI / 2);
+    for (const k of sides) turned(add(disc, band(.235, .012, .004), k > 0 ? 0x3a3f58 : 0x6d7391, [0, 0, k * .044], undefined, 0), Math.PI / 2);
+    oval(disc, C.white, [.02, 0, .055], [.14, .12, .016], 1.3, 14); oval(disc, C.white, [-.08, .07, .055], [.07, .06, .014], 0, 12); oval(disc, 0xffb627, [.03, .01, .07], [.055, .055, .03], 1.2, 12);
+  },
+  nailer(g) {
+    add(g, rbox(.17, .2, .42, .05), 0xffd23f, [0, .05, .12]); turned(add(g, rbox(.1, .26, .12, .03), C.ink, [0, -.14, .02], undefined, 2), .15);
+    turned(add(g, band(.085, .2), 0x7f8bb0, [0, .05, .4]), Math.PI / 2); turned(add(g, band(.035, .3), C.steel, [0, .05, .6]), Math.PI / 2);
+    add(g, rbox(.07, .32, .12, .02), 0xe2543b, [0, -.16, .3]);
+    for (let i = 0; i < 5; i++) add(g, rbox(.08, .012, .1, .004), C.steel, [0, -.28 + i * .05, .3], undefined, 0);
+    for (const k of sides) add(g, starShape(4, .06, .35), C.ink, [k * .087, .06, .1], undefined, 0).rotation.y = k * Math.PI / 2;
+  },
+  bees(g) {
+    const hive = group(g, [0, .09, .22]);
+    [[.13, -.17], [.19, -.085], [.215, 0], [.18, .09], [.12, .17]].forEach(([r, z], i) => oval(hive, i % 2 ? 0xe8951c : 0xffb938, [0, 0, z], [r, r, .075], 2.2, 16));
+    turned(add(hive, band(.07, .05), C.ink, [0, 0, .235], undefined, 1), Math.PI / 2);
+    add(g, rbox(.08, .26, .1, .03), 0x8a4f35, [0, -.14, 0]);
+    for (const [x, y, z] of [[.19, .27, .28], [-.24, .18, .14], [.06, .33, .08]]) bug(g, x, y, z, .5);
+  },
+  guitar(g) {
+    const body = outline([[-.3, -.26], [-.09, -.12], [.09, -.12], [.3, -.3], [.2, .02], [.26, .27], [.06, .16], [-.06, .16], [-.22, .34], [-.2, .02]]), b = group(g, [0, 0, .08]);
+    b.rotation.x = Math.PI / 2; b.scale.setScalar(.95);
+    add(b, new T.ExtrudeGeometry(body, { depth: .07, bevelSize: .014, bevelThickness: .014, bevelSegments: 2 }), 0xff3d8b, [0, 0, -.035], undefined, 2.6);
+    add(b, starShape(5, .1), C.yellow, [0, -.04, -.052], undefined, 0).rotation.y = Math.PI;
+    add(g, rbox(.07, .045, .72, .014), 0x3a2748, [0, .055, .56]); add(g, rbox(.13, .05, .17, .02), C.ink, [0, .055, .97]);
+    for (let i = 0; i < 7; i++) add(g, rbox(.072, .012, .012, .003), C.steel, [0, .078, .3 + i * .09], undefined, 0);
+    for (const k of sides) for (const z of [.92, .98, 1.04]) oval(g, C.yellow, [k * .085, .055, z], [.022, .022, .022], 1, 8);
+    for (const k of [-.02, 0, .02]) line(g, [[k, .085, 0], [k, .085, .95]], .004, C.white);
+  },
+  tesla(g) {
+    turned(add(g, band(.05, .62), 0x54335b, [0, 0, .12]), Math.PI / 2);
+    for (let i = 0; i < 5; i++) add(g, new T.TorusGeometry(.085 - i * .008, .024, 8, 18), i % 2 ? 0xe0883a : 0xffb45e, [0, 0, .28 + i * .06], undefined, 1.6);
+    oval(g, 0xd8f4ff, [0, 0, .74], [.07, .07, .07], 1.6, 14); oval(g, 0x7ab8ff, [0, 0, -.22], [.075, .075, .075], 2, 12);
+    for (const k of sides) { line(g, [[0, 0, .55], [k * .13, 0, .6], [k * .15, 0, .75], [k * .11, 0, .98]], .028, 0xbfd0ff, 2.2); oval(g, C.yellow, [k * .11, 0, 1], [.035, .035, .035], 1.4, 10); }
+  },
+  gnome(g) {
+    turned(add(g, band(.15, .62, .03), 0x4f9d56, [0, .05, .32]), Math.PI / 2);
+    for (const z of [.06, .58]) turned(add(g, band(.17, .06, .02), C.yellow, [0, .05, z], undefined, 1.8), Math.PI / 2);
+    add(g, rbox(.09, .24, .11, .03), 0x8a4f35, [0, -.16, .08]); dwarf(group(g, [0, .06, .64]), .72);
+  },
+  lance(g) {
+    turned(add(g, band(.045, .42), 0x8d5bd1, [0, 0, -.06]), Math.PI / 2); turned(add(g, tube(.06, .16, .2, 20), C.white, [0, 0, .22]), Math.PI / 2);
+    turned(add(g, new T.ConeGeometry(.095, 1.15, 14), 0xfff0c4, [0, 0, .87]), Math.PI / 2);
+    line(g, Array.from({ length: 40 }, (_, i) => { const t = i / 39, r = .098 * (1 - t * .96); return [Math.sin(t * 26) * r, Math.cos(t * 26) * r, .32 + t * 1.08]; }), .014, 0xff81ad);
+    [0xff4d5e, 0xffb22e, 0xffe94a, 0x5fd35f, 0x4aa8ff, 0xc063ff].forEach((c, i) => line(g, [[.06, .05, -.16], [.05 + i * .012, .16 + i * .014, -.24], [.02, .1 + i * .03, -.42 - i * .02]], .022, c, 1.2));
+  },
   bone(g) {
     for (const [x, y] of [[-.07, 0], [.07, 0], [0, .11]]) {
       turned(add(g, band(.045, .78), BONE, [x, y, .46]), Math.PI / 2);
@@ -74,6 +148,34 @@ const builders = {
     add(g, rbox(.08, .23, .1, .03), 0x8a4f35, [0, -.15, -.02]);
     add(g, rbox(.24, .07, .07, .02), RED, [0, .04, .34], undefined, 1.6);
   },
+};
+// Zwerg und Biene schauen nach +z
+function dwarf(g, s = 1) {
+  const m = group(g); m.scale.setScalar(s);
+  turned(add(m, new T.ConeGeometry(.15, .36, 14), C.red, [0, .3, 0]), -.12);
+  oval(m, 0xffc9a3, [0, .1, .02], [.13, .12, .12], 2, 14); oval(m, 0xff9d86, [0, .09, .15], [.035, .03, .03], 1.2, 10); oval(m, C.white, [0, -.02, .09], [.12, .13, .07], 1.8, 12); oval(m, 0x3b7bea, [0, -.14, 0], [.15, .16, .13], 2.2, 14);
+  for (const k of sides) { oval(m, C.ink, [k * .05, .13, .125], [.016, .022, .012], 0, 8); oval(m, C.ink, [k * .07, -.28, .04], [.06, .045, .09], 1.2, 10); }
+}
+function bug(g, x = 0, y = 0, z = 0, s = 1) {
+  const m = group(g, [x, y, z]); m.scale.setScalar(s);
+  oval(m, C.yellow, [0, 0, 0], [.07, .065, .1], 2, 10);
+  for (const q of [-.03, .03]) oval(m, C.ink, [0, 0, q], [.073, .068, .014], 0, 10);
+  for (const k of sides) { oval(m, C.white, [k * .075, .07, -.01], [.065, .012, .04], 1.2, 8); oval(m, C.ink, [k * .03, .025, .09], [.016, .02, .012], 0, 6); }
+}
+// Geschosse, die keine Waffe sind
+export const ammo = {
+  gnome(p) { const g = group(p); dwarf(g); return bake(g); },
+  bee(p) { const g = group(p); bug(g, 0, 0, 0, 1.5); return bake(g); },
+  nail(p) {
+    const g = group(p); turned(add(g, band(.022, .38), C.steel, undefined, undefined, 1.6), Math.PI / 2); turned(add(g, band(.055, .025, .006), C.steel, [0, 0, -.19], undefined, 1.4), Math.PI / 2);
+    turned(add(g, new T.ConeGeometry(.024, .08, 6), 0xe8f0ff, [0, 0, .22], undefined, 1.2), Math.PI / 2); return bake(g);
+  },
+  note(p) {
+    const g = group(p); for (const k of sides) { oval(g, 0xff3d8b, [k * .2, -.2, 0], [.13, .1, .07], 2.4, 12); add(g, band(.028, .48), 0xff3d8b, [k * .2 + .1, .03, 0], undefined, 1.8); }
+    add(g, rbox(.46, .1, .06, .02), 0xff3d8b, [.1, .27, 0]); return bake(g);
+  },
+  egg(p) { const g = group(p); oval(g, C.white, [0, 0, 0], [.3, .06, .25], 2.4, 14); oval(g, C.white, [.17, 0, .12], [.14, .045, .13], 0, 12); oval(g, 0xffb627, [0, .06, 0], [.11, .08, .11], 1.8, 12); return bake(g); },
+  orb(p) { const g = group(p); oval(g, 0xd8f4ff, [0, 0, 0], [.32, .32, .32], 2, 16); for (let i = 0; i < 3; i++) turned(add(g, new T.TorusGeometry(.48, .03, 6, 24), 0x7ab8ff, undefined, undefined, 1.2), i * 1.05, i * .8); return bake(g); },
 };
 const templates = new Map();
 export function weapon(parent, id) {

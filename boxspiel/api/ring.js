@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { createLobby } from '../server/lobby.js';
 
-const server = createServer((req,res) => res.writeHead(426).end('WebSocket erforderlich'));
+const server = createServer((req,res) => res.writeHead(426).end('WebSocket required'));
 const sockets = new WebSocketServer({
   server, maxPayload: 1024, perMessageDeflate: false,
   verifyClient({origin,req}) {

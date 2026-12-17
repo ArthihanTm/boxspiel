@@ -2,11 +2,11 @@
 import { storage } from '../menu.js';
 
 const errors = {
-  missing: 'Diesen Raum gibt es nicht mehr. Stimmt der Code?',
-  taken: 'Dieser Raum ist voll.',
-  full: 'Alle Arenen sind belegt. Versuch es gleich noch einmal.',
-  expired: 'Dein Platz ist nicht mehr frei.',
-  offline: 'Der Spielserver ist nicht erreichbar. Gegen Bots kannst du trotzdem spielen.',
+  missing: 'This room no longer exists. Is the code right?',
+  taken: 'This room is full.',
+  full: 'All arenas are taken. Try again in a moment.',
+  expired: 'Your spot is no longer available.',
+  offline: 'The game server can’t be reached. You can still play against bots.',
 };
 
 export function network(on) {

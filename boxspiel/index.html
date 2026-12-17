@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2b1b59">
-  <meta name="description" content="Ringrandale Arena – blutiges Cartoon-Gemetzel für bis zu vier Kämpfer mit Kettensäge, Laserlachs und Quantenente. Online oder gegen Bots.">
-  <title>Ringrandale – Arena</title>
+  <meta name="description" content="Rampaws: Raging Rampage – bloody cartoon carnage for up to four fighters with chainsaw, laser salmon and quantum duck. Online or against bots.">
+  <title>Rampaws: Raging Rampage</title>
   <link rel="icon" href="assets/skull.svg">
   <link rel="preload" href="vendor/fredoka.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/titan.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,51 +14,50 @@
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body data-mode="menu">
-<canvas id="c" aria-label="Arena in 3D"></canvas>
+<canvas id="c" aria-label="3D arena"></canvas>
 <main id="menu" hidden>
   <header class="topbar">
-    <button class="btn compact" id="controls" aria-label="Steuerung"><svg><use href="assets/icons.svg#help"/></svg><span>Steuerung</span></button>
+    <button class="btn compact" id="controls" aria-label="Controls"><svg><use href="assets/icons.svg#help"/></svg><span>Controls</span></button>
     <div class="rightTools">
-      <button id="sound" class="btn round audio" title="Ton" aria-label="Ton"><svg><use href="assets/icons.svg#sound"/></svg></button>
-      <button id="settings" class="btn round" title="Einstellungen" aria-label="Einstellungen"><svg><use href="assets/icons.svg#gear"/></svg></button>
+      <button id="openSlots" class="btn teal" aria-label="Open slot machine"><svg><use href="assets/icons.svg#coin"/></svg><b id="money">0</b><span>Slots</span></button>
+      <button id="sound" class="btn round audio" title="Sound" aria-label="Sound"><svg><use href="assets/icons.svg#sound"/></svg></button>
+      <button id="settings" class="btn round" title="Settings" aria-label="Settings"><svg><use href="assets/icons.svg#gear"/></svg></button>
     </div>
   </header>
-  <section class="playbill" aria-label="Hauptmenü">
-    <h1><span class="sr">Ringrandale Arena</span>
+  <section class="playbill" aria-label="Main menu">
+    <h1><span class="sr">Rampaws: Raging Rampage</span>
 <svg class="logo" viewBox="0 0 560 270" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ff9a8a"/><stop offset=".3" stop-color="#ff4d5e"/><stop offset="1" stop-color="#c4132f"/></linearGradient>
-    <linearGradient id="vanilla" x2=".04" y2="1"><stop stop-color="#ffffff"/><stop offset=".72" stop-color="#fff6da"/><stop offset="1" stop-color="#ffdfac"/></linearGradient>
-    <g id="first-word" transform="translate(86 132) skewX(-8)"><text textLength="301" lengthAdjust="spacingAndGlyphs" font-size="143">RING</text></g>
-    <g id="last-word" transform="translate(28 227) skewX(-8)"><text textLength="493" lengthAdjust="spacingAndGlyphs" font-size="114">RANDALE</text></g>
+    <g id="first-word" transform="translate(32 196) skewX(-8)"><text textLength="496" lengthAdjust="spacingAndGlyphs" font-size="126">RAMPAWS</text></g>
   </defs>
   <g stroke="#1b1f3b" stroke-linejoin="round" stroke-width="7" fill="#e2203f">
-    <path d="M88 106 14 78l30 36-33 3 72 30-19-29 23 4Z"/><path d="m468 141 79-45-17 37 24 2-69 35 13-27Z"/><circle cx="112" cy="38" r="12"/><circle cx="72" cy="46" r="7"/><circle cx="526" cy="52" r="10"/>
+    <path d="M190 84 92 40l36 38-38-1 92 36-22-29 30 2Z"/><path d="m370 84 98-44-36 38 38-1-92 36 22-29-30 2Z"/><circle cx="66" cy="70" r="8"/><circle cx="494" cy="70" r="8"/>
   </g>
+  <image href="assets/skull.svg" x="213" y="0" width="134" height="134"/>
   <g stroke-linejoin="round" font-family="Titan, sans-serif" fill="#1b1f3b">
     <use href="#first-word" stroke="#1b1f3b" stroke-width="24" y="12"/><use href="#first-word" stroke="#1b1f3b" stroke-width="20"/>
     <use href="#first-word" stroke="#7d0c24" stroke-width="4" y="8" fill="#7d0c24"/><use href="#first-word" fill="url(#gold)" stroke="#ff7480" stroke-width="2"/>
-    <image href="assets/skull.svg" x="372" y="12" width="146" height="146" transform="rotate(12 435 94)"/>
-    <use href="#last-word" stroke="#1b1f3b" stroke-width="23" y="12"/><use href="#last-word" stroke="#1b1f3b" stroke-width="18"/>
-    <use href="#last-word" stroke="#dd4d55" stroke-width="4" y="8" fill="#df5550"/><use href="#last-word" fill="url(#vanilla)" stroke="#fff3ce" stroke-width="2"/>
+    <path d="M92 212h392l-10 48H82Z" fill="#fff6e3" stroke="#1b1f3b" stroke-width="7"/>
+    <text x="283" y="248" text-anchor="middle" font-size="33" textLength="350" lengthAdjust="spacingAndGlyphs" transform="skewX(-8) translate(35 0)">RAGING RAMPAGE</text>
   </g>
 </svg>
     </h1>
     <nav>
-      <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#target"/></svg>Gegen Bots<svg><use href="assets/icons.svg#right"/></svg></button>
+      <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#target"/></svg>Vs bots<svg><use href="assets/icons.svg#right"/></svg></button>
       <button class="btn teal big" id="multi"><svg><use href="assets/icons.svg#duel"/></svg>Online<svg><use href="assets/icons.svg#right"/></svg></button>
     </nav>
-    <a class="classic" href="boxen.html">Klassisches Boxen</a>
+    <a class="classic" href="boxen.html">Classic boxing</a>
   </section>
   <div id="stage" aria-hidden="true"></div>
-  <section class="picker" aria-label="Dein Kämpfer">
-    <button class="btn round" id="prev" aria-label="Vorheriger Kämpfer"><svg><use href="assets/icons.svg#left"/></svg></button>
+  <section class="picker" aria-label="Your fighter">
+    <button class="btn round" id="prev" aria-label="Previous fighter"><svg><use href="assets/icons.svg#left"/></svg></button>
     <div class="identity" aria-live="polite"><strong id="fighterName">Rocko</strong><div id="choices" aria-hidden="true"></div></div>
-    <button class="btn round" id="next" aria-label="Nächster Kämpfer"><svg><use href="assets/icons.svg#right"/></svg></button>
+    <button class="btn round" id="next" aria-label="Next fighter"><svg><use href="assets/icons.svg#right"/></svg></button>
   </section>
-  <section id="armory" aria-label="Deine Waffe">
-    <div id="card" aria-live="polite"><h2 id="cardName"></h2><p id="cardTag"></p>
-      <dl><div><dt id="cardAbi"></dt><dd id="cardAbiText"></dd></div><div><dt id="cardUlt"></dt><dd id="cardUltText"></dd></div></dl></div>
+  <section id="armory" aria-label="Your weapon">
+    <div id="card" aria-live="polite"><span id="cardTier" class="tier"></span><h2 id="cardName"></h2><p id="cardTag"></p>
+      <dl><div><dt id="cardAbi"></dt><dd id="cardAbiText"></dd></div><div><dt id="cardUlt"></dt><dd id="cardUltText"></dd></div></dl><p id="cardLock" hidden>Not found yet. Only the slot machine has it.</p></div>
     <div id="weapons"></div>
   </section>
 </main>
@@ -81,7 +80,7 @@
   </section>
   <section id="arms">
     <div id="weaponBox"><img id="weaponImg" alt=""><span id="weaponName"></span></div>
-    <div id="abi" class="skill"><b id="abiTime"></b><svg><use href="assets/icons.svg#star"/></svg><kbd>Rechtsklick</kbd><span id="abiName"></span></div>
+    <div id="abi" class="skill"><b id="abiTime"></b><svg><use href="assets/icons.svg#star"/></svg><kbd>C</kbd><span id="abiName"></span></div>
     <div id="ult" class="skill"><b id="ultTime"></b><svg><use href="assets/icons.svg#bolt"/></svg><kbd>F</kbd><span id="ultName"></span></div>
   </section>
   <div id="hintLine" hidden></div>
@@ -90,93 +89,113 @@
     <div id="look"></div>
     <div id="stick"><i></i></div>
     <div id="pads">
-      <button data-do="dodgeL">Rolle<br>links</button><button data-do="dodgeR">Rolle<br>rechts</button><button data-do="lock">Ziel</button>
-      <button data-do="ability">Fähigkeit</button><button data-do="ult">Ultimate</button><button data-do="jump">Sprung</button>
-      <button data-do="attack" class="main">Angriff</button>
+      <button data-do="dodgeL">Roll<br>left</button><button data-do="dodgeR">Roll<br>right</button><button data-do="lock">Target</button>
+      <button data-do="ability">Ability</button><button data-do="ult">Ultimate</button><button data-do="jump">Jump</button>
+      <button data-do="attack" class="main">Attack</button>
     </div>
   </div>
+  <section id="replay" role="status" hidden><b>Highlight</b><strong id="replayWho"></strong><span id="replayWhat"></span><small id="replaySkip"></small></section>
   <button type="button" class="btn round" id="pauseKey" aria-label="Pause"><svg><use href="assets/icons.svg#pause"/></svg></button>
 </div>
 
 <dialog id="setup" class="roomy" aria-labelledby="setupTitle">
-  <button class="btn close" data-close aria-label="Schließen"><svg><use href="assets/icons.svg#close"/></svg></button>
-  <h2 id="setupTitle">Gegen Bots</h2>
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="setupTitle">Vs bots</h2>
   <div id="soloOptions"></div>
-  <button class="setting" id="chaos"><span>Zufallsereignisse<small>Gewitter, Glatteis, Sägen, Meteoriten und mehr</small></span><i></i></button>
-  <button class="btn yellow wide" id="start">In die Arena<svg><use href="assets/icons.svg#play"/></svg></button>
+  <button class="setting" id="chaos"><span>Random events<small>Storms, ice, saws, meteors and more</small></span><i></i></button>
+  <button class="setting noMouse"><span>Play without a mouse<small>Aims for you. J attack, K ability, L ultimate</small></span><i></i></button>
+  <button class="btn yellow wide" id="start">Enter the arena<svg><use href="assets/icons.svg#play"/></svg></button>
+</dialog>
+
+<dialog id="slots" class="roomy" aria-labelledby="slotsTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="slotsTitle">Weapon slot machine</h2>
+  <div id="machine"><div id="reels" aria-hidden="true"></div></div>
+  <div id="slotResult" role="status"><strong id="slotName"></strong><span id="slotTier"></span></div>
+  <div id="slotButtons">
+    <button class="btn yellow" id="spin">Spin<svg><use href="assets/icons.svg#coin"/></svg>50</button>
+    <button class="btn" id="useWeapon" hidden>Equip</button>
+    <span id="purse"><svg><use href="assets/icons.svg#coin"/></svg><b id="slotMoney">0</b></span>
+  </div>
+  <p id="slotNote"></p>
+  <ul id="odds" aria-label="Odds per spin and weapons found"></ul>
 </dialog>
 
 <dialog id="online" class="roomy" aria-labelledby="onlineTitle">
-  <button class="btn close" data-close aria-label="Schließen"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <section id="lobby">
     <h2 id="onlineTitle">Online</h2>
-    <label class="field">Dein Name<input type="text" id="name" maxlength="14" autocomplete="nickname" placeholder="Namenlos" spellcheck="false"></label>
-    <button class="btn yellow wide" id="quick"><svg><use href="assets/icons.svg#search"/></svg>Schnelles Spiel</button>
-    <button class="btn teal wide" id="host"><svg><use href="assets/icons.svg#plus"/></svg>Raum erstellen</button>
-    <form id="join"><input type="text" maxlength="5" id="code" placeholder="Raumcode" aria-label="Raumcode" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn">Beitreten</button></form>
+    <label class="field">Your name<input type="text" id="name" maxlength="14" autocomplete="nickname" placeholder="Nameless" spellcheck="false"></label>
+    <button class="btn yellow wide" id="quick"><svg><use href="assets/icons.svg#search"/></svg>Quick match</button>
+    <button class="btn teal wide" id="host"><svg><use href="assets/icons.svg#plus"/></svg>Create room</button>
+    <form id="join"><input type="text" maxlength="5" id="code" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn">Join</button></form>
     <p id="netError" class="error" role="alert" hidden></p>
   </section>
   <section id="room" hidden>
     <h2 id="roomTitle"></h2>
-    <div id="invite"><strong id="roomCode"></strong><button id="copy" class="btn teal"><svg><use href="assets/icons.svg#copy"/></svg><span>Link kopieren</span></button><input id="copyFallback" readonly aria-label="Einladungslink" hidden></div>
+    <div id="invite"><strong id="roomCode"></strong><button id="copy" class="btn teal"><svg><use href="assets/icons.svg#copy"/></svg><span>Copy link</span></button><input id="copyFallback" readonly aria-label="Invite link" hidden></div>
     <div id="seats"></div>
     <p id="roomText" role="status"></p>
     <div id="roomOptions"></div>
-    <button class="btn yellow wide" id="beginRoom">Kampf starten<svg><use href="assets/icons.svg#play"/></svg></button>
-    <button class="btn wide" id="leaveRoom">Raum verlassen</button>
+    <button class="btn yellow wide" id="beginRoom">Start match<svg><use href="assets/icons.svg#play"/></svg></button>
+    <button class="btn wide" id="leaveRoom">Leave room</button>
   </section>
 </dialog>
 
 <dialog id="settingsBox" aria-labelledby="settingsTitle">
-  <button class="btn close" data-close aria-label="Schließen"><svg><use href="assets/icons.svg#close"/></svg></button>
-  <h2 id="settingsTitle">Einstellungen</h2>
-  <button class="setting audio"><span>Ton und Publikum</span><i></i></button>
-  <button class="setting" id="shake"><span>Kamerawackeln<small>Aus für ruhigere Bewegungen</small></span><i></i></button>
-  <button class="setting" id="blood"><span>Blut und Organe<small>Aus für buntes Konfetti statt Innereien</small></span><i></i></button>
-  <button class="setting" id="touchMode"><span>Touch-Steuerung<small>Knöpfe auf dem Bildschirm einblenden</small></span><i></i></button>
-  <label class="field">Mausgeschwindigkeit<input type="range" id="speed" min=".3" max="2.5" step=".1"></label>
-  <button class="btn yellow wide" data-close>Fertig</button>
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="settingsTitle">Settings</h2>
+  <button class="setting audio"><span>Sound and crowd</span><i></i></button>
+  <button class="setting" id="shake"><span>Camera shake<small>Turn off for calmer motion</small></span><i></i></button>
+  <button class="setting" id="blood"><span>Blood and organs<small>Turn off for colourful confetti instead of guts</small></span><i></i></button>
+  <button class="setting" id="touchMode"><span>Touch controls<small>Show buttons on the screen</small></span><i></i></button>
+  <button class="setting noMouse"><span>Play without a mouse<small>Aims for you. J attack, K ability, L ultimate</small></span><i></i></button>
+  <label class="field">Mouse speed<input type="range" id="speed" min=".3" max="2.5" step=".1"></label>
+  <button class="btn yellow wide" data-close>Done</button>
 </dialog>
 
 <dialog id="help" aria-labelledby="helpTitle">
-  <button class="btn close" data-close aria-label="Schließen"><svg><use href="assets/icons.svg#close"/></svg></button>
-  <h2 id="helpTitle">Steuerung</h2>
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="helpTitle">Controls</h2>
   <dl>
-    <div><dt>Laufen / Sprinten</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>Umschalt</kbd></dd></div>
-    <div><dt>Springen</dt><dd><kbd>Leertaste</kbd></dd></div>
-    <div><dt>Ausweichrolle</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
-    <div><dt>Zielen / Angriff</dt><dd>Maus / Linksklick</dd></div>
-    <div><dt>Fähigkeit</dt><dd>Rechtsklick <kbd>C</kbd></dd></div>
-    <div><dt>Ultimate</dt><dd><kbd>F</kbd></dd></div>
-    <div><dt>Gegner anvisieren</dt><dd><kbd>Tab</kbd></dd></div>
-    <div><dt>Publikum anheizen</dt><dd><kbd>G</kbd></dd></div>
-    <div><dt>Waffe fürs nächste Leben</dt><dd><kbd>1</kbd> bis <kbd>0</kbd></dd></div>
+    <div><dt>Move / sprint</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>Shift</kbd></dd></div>
+    <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
+    <div><dt>Dodge roll</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
+    <div><dt>Look around</dt><dd>Mouse or arrow keys</dd></div>
+    <div><dt>Attack</dt><dd>Left click <kbd>J</kbd></dd></div>
+    <div><dt>Ability</dt><dd><kbd>C</kbd> <kbd>K</kbd> Right click</dd></div>
+    <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>L</kbd></dd></div>
+    <div><dt>Lock on to enemy</dt><dd><kbd>Tab</kbd></dd></div>
+    <div><dt>Hype the crowd</dt><dd><kbd>G</kbd></dd></div>
+    <div><dt>Weapon for your next life</dt><dd><kbd>1</kbd> to <kbd>0</kbd></dd></div>
   </dl>
-  <p>Treffer und Zeit laden das Ultimate. Kills heilen dich. Abgetrennte Teile bleiben weg, bis du stirbst: Einarmig schlägst du langsamer, einbeinig humpelst du, ohne Arme kommt die Waffe zwischen die Zähne.</p>
-  <button class="btn yellow wide" data-close>Alles klar</button>
+  <p>No room for a mouse? Turn on <b>Play without a mouse</b> in the settings. It always aims at the nearest enemy, and Tab switches targets.</p>
+  <p>Each kill earns one coin, a win earns a lot, and second and third place earn a few. Spend them at the slot machine in the menu to win new weapons. You can’t buy weapons directly.</p>
+  <p>Hits and time charge your ultimate. Kills heal you. Severed parts stay gone until you die: with one arm you swing slower, on one leg you limp, and with no arms you hold the weapon in your teeth.</p>
+  <button class="btn yellow wide" data-close>Got it</button>
 </dialog>
 
 <dialog id="pause" aria-labelledby="pauseTitle">
-  <h2 id="pauseTitle">Pause</h2>
-  <p id="pauseNote" hidden>Der Online-Kampf läuft weiter.</p>
-  <button id="resume" class="btn yellow wide">Weiter</button>
-  <button id="pauseControls" class="btn wide">Steuerung</button>
-  <button id="pauseSettings" class="btn wide">Einstellungen</button>
-  <button id="quit" class="btn wide">Zum Menü</button>
+  <h2 id="pauseTitle">Paused</h2>
+  <p id="pauseNote" hidden>The online match keeps going.</p>
+  <button id="resume" class="btn yellow wide">Continue</button>
+  <button id="pauseControls" class="btn wide">Controls</button>
+  <button id="pauseSettings" class="btn wide">Settings</button>
+  <button id="quit" class="btn wide">Main menu</button>
 </dialog>
 <dialog id="end" class="roomy" aria-labelledby="endTitle">
-  <h2 id="endTitle"></h2><p id="endText"></p><div id="endCards"></div><p id="endNote" role="status"></p>
-  <button id="again" class="btn yellow wide">Nochmal</button>
-  <button id="toMenu" class="btn wide">Zum Menü</button>
+  <h2 id="endTitle"></h2><p id="endText"></p><p id="prize" hidden><svg><use href="assets/icons.svg#coin"/></svg><b>+<span id="prizeSum"></span></b><span id="prizeNote"></span></p><div id="endCards"></div><p id="endNote" role="status"></p>
+  <button id="again" class="btn yellow wide">Play again</button>
+  <button id="toMenu" class="btn wide">Main menu</button>
 </dialog>
-<dialog id="connection" aria-labelledby="netTitle"><h2 id="netTitle">Verbindung weg</h2><p>Ein Bot kämpft für dich weiter, bis du zurück bist.</p><button class="btn wide" id="exitNet">Verlassen</button></dialog>
-<div id="loading" role="status"><img alt="" src="assets/skull.svg"><b>Die Arena wird gefegt …</b></div>
+<dialog id="connection" aria-labelledby="netTitle"><h2 id="netTitle">Connection lost</h2><p>A bot fights for you until you’re back.</p><button class="btn wide" id="exitNet">Leave</button></dialog>
+<div id="loading" role="status"><img alt="" src="assets/skull.svg"><b>Sweeping the arena …</b></div>
 <script type="module">
   import('./js/brawl/main.js').catch(error => {
     console.error(error);
     const l = document.getElementById('loading');
     l.hidden = false;
-    l.querySelector('b').textContent = 'Die Arena konnte nicht laden. Bitte starte das Spiel über den lokalen Server und prüfe, ob WebGL aktiviert ist.';
+    l.querySelector('b').textContent = 'The arena couldn’t load. Please start the game through the local server and check that WebGL is enabled.';
   });
 </script>
 </body>
