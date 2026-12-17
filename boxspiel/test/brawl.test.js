@@ -167,3 +167,11 @@ test('Bots beenden Kämpfe in allen Modi mit gültigen Werten', () => {
     }
   }
 });
+
+test('Zwei Kills füllen das Ultimate nur gut zur Hälfte', () => {
+  for (const w of WEAPONS.keys()) {
+    const m = duel(w, 1.8), a = m.fighters[0]; a.ult = 0; m.fighters[1].weapon = 0;
+    for (let i = 0; i < 2; i++) { const f = m.fighters[1]; Object.assign(f, { alive: true, hp: 100, safe: 0 }); hurt(m, f, 101 / WEAPONS[w].power, 0, { weapon: w }, none); assert.ok(!f.alive); }
+    assert.ok(a.ult > 50 && a.ult < 60, WEAPONS[w].id + ' ' + a.ult);
+  }
+});

@@ -156,7 +156,7 @@ function stepFighter(m, f, input, dt, emit) {
   const ev = active(m), fight = m.phase === 'fight';
   for (const k of ['safe', 'cd', 'stun', 'slide', 'giant', 'rage', 'slow', 'hitT', 'multiT', 'tauntCd', 'jumped']) f[k] = Math.max(0, f[k] - dt);
   if (!f.multiT) f.multi = 0;
-  if (fight) f.ult = Math.min(100, f.ult + dt * (ev === 'frenzy' ? 14 : 2.2));
+  if (fight) charge(f, dt * (ev === 'frenzy' ? 7 : 1.1));
   if (f.bleed > 0) { f.bleed -= dt; wound(m, f, 4 * dt, f.hitT ? f.hitBy : -1, 'bleed', emit); }
   if (f.alive && f.burn > 0) { f.burn -= dt; wound(m, f, 13 * dt, f.burnBy, 'flame', emit); }
   if (!f.alive) return;
@@ -194,7 +194,7 @@ function stepFighter(m, f, input, dt, emit) {
   }
   if (free && input.taunt && !f.act && !f.tauntCd) {
     f.act = { kind: 'taunt', t: 0, time: 1.3 }; f.tauntCd = 7;
-    if (fight) f.ult = Math.min(100, f.ult + 10);
+    if (fight) charge(f, 5);
     emit('taunt', { who: f.id, skin: f.skin });
   }
   move(m, f, free || entering ? input : IDLE, dt, ev, emit);
@@ -266,6 +266,8 @@ export const untouchable = f => f.safe > 0 || (f.act?.kind === 'dodge' && f.act.
 const covered = (f, p) => WEAPONS[f.weapon].id === 'shield' && (f.lost & ARMS) !== ARMS && !f.stun && f.ch?.kind !== 'bounce' && Math.abs(turn(Math.atan2(p.x - f.x, p.z - f.z) - f.yaw)) < 1.15;
 export const guarding = (f, p) => f.ch?.kind === 'guard' && covered(f, p);
 
+const charge = (f, n) => { f.ult = Math.min(100, f.ult + n); };
+
 export function hurt(m, f, dmg, by, o, emit) {
   if (!f.alive || m.phase !== 'fight') return false;
   const a = m.fighters[by];
@@ -278,7 +280,7 @@ export function hurt(m, f, dmg, by, o, emit) {
   if (a?.giant) dmg *= 1.7;
   if (f.giant) dmg *= .45;
   if (o.far && WEAPONS[f.weapon].atk.kind === 'melee') dmg *= .65; // Nahkämpfer halten Beschuss besser aus
-  if (a && a !== f) { f.hitBy = by; f.hitT = 3; a.ult = Math.min(100, a.ult + dmg * .3); if (a.rage && a.alive) a.hp = Math.min(100, a.hp + dmg * .3); }
+  if (a && a !== f) { f.hitBy = by; f.hitT = 3; charge(a, dmg * .15); if (a.rage && a.alive) a.hp = Math.min(100, a.hp + dmg * .3); }
   const weight = f.giant ? .3 : 1;
   if (o.kx || o.kz || o.ky) {
     f.vx += (o.kx ?? 0) * weight; f.vz += (o.kz ?? 0) * weight;
@@ -319,7 +321,7 @@ function die(m, f, by, weapon, emit) {
   if (m.crown?.by === f.id) Object.assign(m.crown, { by: -1, x: f.x, z: f.z });
   if (a) {
     a.kills++; a.streak++; a.multi = a.multiT > 0 ? a.multi + 1 : 1; a.multiT = 4.5;
-    if (a.alive) { a.hp = Math.min(100, a.hp + 35); a.ult = Math.min(100, a.ult + 25); a.bleed = 0; }
+    if (a.alive) { a.hp = Math.min(100, a.hp + 35); charge(a, 12.5); a.bleed = 0; }
     if (m.mode === 'ffa') a.score++;
     // Der letzte Kill zählt nur mit der besten Waffe, nicht mit Resten der vorigen
     if (m.mode === 'ladder' && (a.score < m.goal - 1 || typeof weapon !== 'number' || weapon === m.ladder[m.goal - 1])) { a.score++; e.up = true; }

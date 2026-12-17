@@ -107,8 +107,8 @@ export function makeHud(view, onPick, owned) {
     const dead = !f.alive && m.phase !== 'end'; put($('dead'), 'hidden', !dead);
     if (dead) {
       const a = m.fighters[killer?.by]; put($('deadBy'), 'text', a ? `Butchered by ${a.name}` : `Killed by: ${HAZARD[killer?.weapon] ?? 'bad luck'}`);
-      put($('deadIn'), 'text', f.out ? 'You’re out. Watch the others die.' : `New body in ${Math.max(0, f.wait).toFixed(1)}`); put($('picks'), 'hidden', f.out || m.mode === 'ladder');
-      const chosen = f.pick ?? f.home ?? f.weapon; picks.forEach((b, i) => { put(b, '.on', i === chosen); if (!b.hidden && !b.firstElementChild.src) { const g = new Image(); g.src = view.weapon(i); g.alt = WEAPONS[i].name; b.prepend(g); } });
+      put($('deadIn'), 'text', f.out ? 'You’re out. Watch the others die.' : `New body in ${Math.max(0, f.wait).toFixed(1)}`); const choose = !f.out && m.mode !== 'ladder'; put($('picks'), 'hidden', !choose); put($('pickName'), 'hidden', !choose); put($('pickHint'), 'hidden', !choose || o.touch || owned().length < 2);
+      const chosen = o.pick; put($('pickName'), 'text', 'Next weapon: ' + WEAPONS[chosen].name); picks.forEach((b, i) => { put(b, '.on', i === chosen); if (!b.hidden && !b.firstElementChild.src) { const g = new Image(); g.src = view.weapon(i); g.alt = WEAPONS[i].name; b.prepend(g); } });
     }
     pain *= Math.exp(-3 * dt); splat *= Math.exp(-(f.alive ? .9 : .25) * dt);
     put($('pain'), 'opacity', Math.max(pain, f.alive && f.hp < 35 ? .35 + .15 * Math.sin(o.time * 6) : 0).toFixed(2)); put($('splat'), 'opacity', (splat > .04 ? splat * .6 : 0).toFixed(2));

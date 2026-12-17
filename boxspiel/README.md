@@ -22,7 +22,8 @@ Fights are in first person. Everyone walks in through their gate while the count
 | F, R or L | Ultimate when the meter is full |
 | Tab | Lock on to an enemy |
 | G | Taunt |
-| 1 to 0 | Own weapon for the next life |
+| A and D, left and right arrows or mouse wheel while dead | Browse all own weapons for the next life |
+| 1 to 0 | One of the first ten own weapons for the next life |
 | P or Esc | Pause |
 
 - You start with Wood Axe, Pistol and Shield. The other 17 weapons only come from the slot machine in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.

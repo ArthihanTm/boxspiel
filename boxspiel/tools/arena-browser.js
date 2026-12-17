@@ -88,6 +88,19 @@ try {
   assert.equal(await me(g, 'weapon'), index('pan')); await shot(g, 'gungame');
   await g.evaluate(() => { const f = arena.match.fighters; f[1].score = 20; f[2].score = 5; }); await g.waitForSelector('#end[open]'); await g.waitForTimeout(400); await shot(g, 'gungame-end');
   assert.equal(await g.evaluate(() => JSON.parse(localStorage['box-arena-wallet']).money), 10 + await me(g, 'kills')); await g.context().close();
+  // Tot durch alle 20 Waffen blättern
+  const w = await page(); await w.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await w.reload();
+  await click(w, 'solo'); await click(w, 'start'); await fight(w); await calm(w);
+  const on = () => w.evaluate(() => [...document.querySelectorAll('#picks button:not([hidden])')].findIndex(b => b.classList.contains('on')));
+  await w.keyboard.down('d'); await w.evaluate(() => Object.assign(arena.match.fighters[0], { alive: false, hp: 0, wait: 9 })); await w.waitForTimeout(200);
+  assert.equal(await w.locator('#picks button:not([hidden])').count(), WEAPONS.length); const from0 = await on(), at = n => (from0 + n + WEAPONS.length) % WEAPONS.length;
+  await w.keyboard.down('d'); await w.waitForTimeout(150); assert.equal(await on(), from0, 'Laufen blättert nicht'); await w.keyboard.up('d');
+  for (let i = 1; i <= 12; i++) { await w.keyboard.press(i % 2 ? 'd' : 'ArrowRight'); await w.waitForTimeout(110); assert.equal(await on(), at(i)); }
+  await shot(w, 'picks'); await w.mouse.wheel(0, 100); await w.waitForTimeout(200); assert.equal(await on(), at(13)); await w.mouse.wheel(0, -100); await w.waitForTimeout(200);
+  for (let i = 11; i >= -1; i--) { await w.keyboard.press('a'); await w.waitForTimeout(110); assert.equal(await on(), at(i)); }
+  const chosen = await w.locator('#pickName').textContent(); await w.evaluate(() => { arena.match.fighters[0].wait = 0; }); await until(w, () => arena.match.fighters[0].alive);
+  assert.equal('Next weapon: ' + WEAPONS[await me(w, 'weapon')].name, chosen); await w.context().close();
+  console.log('Waffenwahl nach dem Tod bestanden');
   // Pfeiltasten drehen die Kamera
   const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
   const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();
@@ -121,9 +134,12 @@ try {
   console.log('Raum ohne Bots und schnelles Spiel bestanden'); await x.context().close(); await y.context().close();
 
   // Hochformat mit Touch
-  const c = await page({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  const c = await page({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }); await c.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await c.reload();
   await shot(c, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(c, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(c, 'touch');
   assert(await c.locator('#stick').isVisible(), 'Touch-Knöpfe sichtbar');
+  // Tot eine Waffe antippen, auch wenn darunter die Fläche zum Umsehen liegt
+  await c.evaluate(() => Object.assign(arena.match.fighters[0], { alive: false, hp: 0, wait: 9 })); const last = c.locator('#picks button:not([hidden])').last(), title = await last.getAttribute('title');
+  await last.click({ timeout: 5000 }); await c.waitForTimeout(200); assert.equal(await c.locator('#pickName').textContent(), 'Next weapon: ' + title); await shot(c, 'picks-touch');
   const overflow = await c.evaluate(() => document.documentElement.scrollWidth > innerWidth); assert(!overflow, 'Nichts ragt über den Rand');
   console.log('Touch bestanden');
   assert.deepEqual(errors, []);

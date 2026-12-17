@@ -128,12 +128,15 @@ body[data-mode=play].captured #c { cursor: none; }
 #ult.ready svg { animation: throb .7s infinite alternate; background: var(--yellow); }
 @keyframes throb { to { transform: scale(1.13); box-shadow: 0 0 22px 6px #ffd45e; } }
 #hintLine { bottom: 128px; max-width: 92%; text-align: center; left: 50%; transform: translateX(-50%); padding: 7px 16px; border: 0; background: #1b1438d9; font-size: 16px; }
-#dead { inset: auto 0 12%; text-align: center; }
+#dead { inset: auto 0 12%; text-align: center; z-index: 2; pointer-events: none; } #picks button { pointer-events: auto; }
+.touch #dead { bottom: 34%; }
 #dead h2 { font: 400 min(6vw,44px)/1.1 Titan,sans-serif; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; color: #ff8b7d; }
 #dead p { margin: 8px 0 14px; font-size: 21px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 #picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 10px; }
 #picks button { position: relative; width: 62px; height: 62px; background: #fff6e3; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: inset 0 -6px 0 var(--r); }
-#picks .on { background: var(--c); } #picks img { width: 100%; height: 100%; } #picks kbd { position: absolute; left: -5px; top: -7px; font-size: 12px; }
+#picks .on { background: var(--c); transform: scale(1.2); z-index: 1; outline: 4px solid #fff; }
+#pickName { display: block; margin-top: 14px; font-size: 20px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; } #pickHint { display: block; margin-top: 4px; font-size: 15px; } #pickName[hidden], #pickHint[hidden] { display: none; }
+#picks img { width: 100%; height: 100%; } #picks kbd { position: absolute; left: -5px; top: -7px; font-size: 12px; }
 /* Wiederholung: Kinobalken, sonst nichts */
 .replay #game > :not(#replay) { display: none !important; }
 #replay { inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 0 max(26px,env(safe-area-inset-left)) calc(max(9vh,44px) + 16px); }
