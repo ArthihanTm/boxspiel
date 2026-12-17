@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createBrawl, step } from '../js/brawl/sim.js';
 import { createBot } from '../js/brawl/bots.js';
-import { makeRng } from '../js/game.js';
+import { makeRng } from '../js/rng.js';
 import { WEAPONS, RARITY } from '../js/brawl/weapons.js';
 
 // Seltenere Waffen dürfen etwas stärker sein: angestrebte Kills im Vergleich zum Durchschnitt

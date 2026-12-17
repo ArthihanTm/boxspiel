@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { collection, draw, roll, reward, ownedList, COST } from '../js/brawl/collection.js';
 import { WEAPONS, RARITY, STARTERS } from '../js/brawl/weapons.js';
-import { makeRng } from '../js/game.js';
+import { makeRng } from '../js/rng.js';
 
 test('Jeder startet mit Axt, Pistole und Schild, alle gewöhnlich', () => {
   const s = collection(null);

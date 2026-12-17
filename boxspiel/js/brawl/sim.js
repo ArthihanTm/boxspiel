@@ -1,6 +1,6 @@
 // Arenaregeln ohne Grafik. Läuft gleich im Browser und auf dem Server.
 // Blickrichtung yaw: vorwärts ist (sin, cos). Eingabe move ist [rechts, vorwärts].
-import { makeRng } from '../game.js';
+import { makeRng } from '../rng.js';
 import { WEAPONS, MODES, LIMIT, gunList, weaponId } from './weapons.js';
 import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.js';
 import { useAbility, useUltimate, stepChannel, fire } from './skills.js';

@@ -1,5 +1,5 @@
 // Computergegner. Sie benutzen dieselben Eingaben wie Menschen.
-import { makeRng } from '../game.js';
+import { makeRng } from '../rng.js';
 import { WEAPONS } from './weapons.js';
 import { BLOCKS, R, attackOf, enemies } from './sim.js';
 

@@ -6,4 +6,3 @@ export const BOXERS = [
   { name: 'Gunny', color: '#b8ef62', glove: 0xc17aff, trim: 0xffbf34, suit: 0x346ff4, fur: 0x8cdb55 },
 ];
 export const skinId = i => Number.isInteger(i) && i >= 0 && i < BOXERS.length ? i : 0;
-export const otherSkin = (i, rand = Math.random) => (i + 1 + Math.floor(rand() * (BOXERS.length - 1))) % BOXERS.length;
