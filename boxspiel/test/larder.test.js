@@ -17,8 +17,8 @@ test('Es sind 40 Waffen, jede mit eigenem Namen, sechs der neuen wirken von selb
   assert.equal(WEAPONS.length, 40); assert.equal(new Set(WEAPONS.map(w => w.name)).size, 40);
   assert.deepEqual(WEAPONS.filter(w => w.abi.passive).map(w => w.id), ['blowgun', 'snow', 'magnet', 'icecream', 'zombie', 'mirror']);
 });
-test('Kein normaler Treffer und keine Fähigkeit der neuen Waffen tötet aus vollem Leben', () => {
-  for (const w of WEAPONS.slice(30)) for (const dist of [1.8, 4, 8, 15]) for (const ability of [false, true]) for (const foe of ['wood', 'pistol']) {
+test('Kein normaler Treffer und keine Fähigkeit tötet aus vollem Leben', () => {
+  for (const w of WEAPONS) for (const dist of [1.8, 4, 8, 15]) for (const ability of [false, true]) for (const foe of ['wood', 'pistol']) {
     const m = duel(w.id, dist, foe), f = m.fighters[1]; let last = 100;
     for (let k = 0; k < 110 && last === 100; k++) { step(m, [{ ...still, attack: !ability && k === 0, ability: ability && k === 0 }], DT); if (f.hp < last) last = f.hp; }
     assert.ok(f.alive && last > 0, `${w.name} auf ${dist}`);

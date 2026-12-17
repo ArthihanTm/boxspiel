@@ -49,7 +49,7 @@ These values never turn a hit that 100 health survives into a one-hit kill. In b
 | Legendary | 2.5% | Quantum Duck, Lightning Fork, Unicorn Lance, Portal Trident, Ice Cream Truck, Zombie Arm |
 | Mythic | 0.5% | Voodoo Doll, Grim Reaper’s Scythe, The Moon, Mirror of Doom |
 
-Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are only a few percent stronger on average.
+Rarity reflects how unusual a weapon is, not how strong it is. In bot fights with four players every weapon wins between about 20% and 32% of the time, and rarer weapons win slightly more often on average (`node tools/arena.js 5000`).
 
 Six weapons have a passive instead of an ability. It works on its own, so there is no button and no cooldown: Poison Dart Blower (poison that stacks), Snowball Cannon (snowballs grow in flight), Butcher’s Magnet (torn-off parts circle you), Ice Cream Truck (the fourth scoop freezes), Zombie Arm (kills fight for you) and Mirror of Doom (a reflection copies your hits).
 

@@ -89,7 +89,7 @@ export function useAbility(m, f, emit) {
   switch (weaponOf(f)) {
     case 'saw': channel(f, 'rush', .65, { speed: 14, every: .1, dmg: 16 }); break;
     case 'machete': channel(f, 'rush', .26, { speed: 24, every: 0, dmg: 48 }); f.safe = .22; break;
-    case 'axe': shoot(m, f, 'axe', aimAt(m, f, 16), { speed: 20, dmg: 62, life: 1.5, back: 22, pierce: true, r: .5, gore: 1.2 }); cast(f, .35); break;
+    case 'axe': shoot(m, f, 'axe', aimAt(m, f, 16), { speed: 20, dmg: 58, life: 1.5, back: 22, pierce: true, r: .5, gore: 1.2 }); cast(f, .35); break;
     case 'hook': shoot(m, f, 'hook', aimAt(m, f, 15), { speed: 30, dmg: 22, life: .5, pull: true, r: .4, gore: .7 }); cast(f, .4); break;
     case 'hammer': cast(f, .45); wave(m, f, 4, 28, 4, { lift: 9, stun: .4 }, emit); break;
     case 'laser': cast(f, .3); wave(m, f, 4.6, 18, 15, { lift: 4, stun: .9 }, emit); break;
@@ -107,7 +107,7 @@ export function useAbility(m, f, emit) {
     case 'gnome': for (const a of [-.6, 0, .6]) { const x = f.x + Math.sin(f.yaw + a) * 3, z = f.z + Math.cos(f.yaw + a) * 3; if (Math.hypot(x, z) < R - .5) put(m, 'zones', { kind: 'mine', by: f.id, weapon: f.weapon, x, z, r: 2.4, t: 0, time: 14, dps: 0, dmg: 60 }); } cast(f, .35); break;
     case 'lance': channel(f, 'rush', .7, { speed: 17, every: 0, dmg: 56 }); break;
     case 'bone':
-      bones(m, f, aimAt(m, f, 8), 11);
+      bones(m, f, aimAt(m, f, 8), 8);
       Object.assign(f, { vx: -Math.sin(f.yaw) * 13, vz: -Math.cos(f.yaw) * 13, vy: 6.5, air: true, slide: .5 });
       cast(f, .35);
   }
