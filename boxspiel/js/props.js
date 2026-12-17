@@ -1,4 +1,4 @@
-// Sammelstücke für die Arena und Vorschaubilder aus denselben Modellen.
+// Waffenmodelle und Vorschaubilder.
 import { T, C, add, oval, rbox, band, group, bake, starShape, res } from './art.js';
 
 function badge(g,xyz,size,color) {
@@ -97,7 +97,7 @@ export function prop(parent,id) {
   return bake(g);
 }
 
-// Vorschaubilder kommen ohne weiteren WebGL-Kontext aus.
+// Vorschaubild eines Modells, ohne weiteren WebGL-Kontext.
 const cache = new Map();
 export function photo(renderer,key,build) {
     if (cache.has(key)) return cache.get(key);

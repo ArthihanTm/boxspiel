@@ -157,33 +157,6 @@ export function makeHead(parent,id,spec) {
   return { pivot, head, tuft, eyes: eyes(head,id), ...mouth(head,id) };
 }
 
-// Der Handschuh zeigt in lokaler +Z-Richtung, der Daumen liegt innen.
-export function glove(parent, spec, side) {
-  const g = group(parent);
-  const { glove: color, trim } = spec;
-  const form = profile([[0,-.121],[.099,-.12],[.148,-.052],[.166,.044],[.165,.11],[.136,.17],[.068,.198],[0,.2]]);
-  add(g,form,color,[0,.01,0],[1,1,.91],3.65).rotation.x = Math.PI/2;
-  const thumb = oval(g,color,[-side*.125,-.057,.022],[.074,.079,.119],2.55);
-  thumb.rotation.y = side*.34;
-  capsule(g,0xfff3da,[-.057,.136,.114],[.047,.014,.024],[-.46,-.13,.34]);
-  capsule(g,0xfff3da,[-.111,.108,.095],[.014,.012,.014],[-.42,0,.34]);
-  capsule(g,0xfff2d2,[-.071,-.078,.147],[.04,.014,.02],[.46,-.18,-.34]);
-  capsule(g,0xfff2d2,[-.116,-.049,.14],[.012,.01,.015],[.33,0,-.32]);
-  line(g,[[-side*.132,-.087,.067],[-side*.077,-.112,.11],[0,-.128,.129],[side*.086,-.106,.116],[side*.135,-.066,.102]],.005);
-  const cuff = group(g,[0,0,-.147]);
-  cuff.rotation.x = Math.PI/2;
-  add(cuff,band(.121,.131,.016),C.cream,undefined,undefined,2.9);
-  add(cuff,band(.128,.026,.009),trim,[0,-.044,0],undefined,1.5);
-  add(cuff,band(.128,.024,.009),color,[0,.044,0],undefined,1.5);
-  for (const k of sides) {
-    const label = group(cuff,[k*.118,0,0]);
-    label.rotation.y = k*Math.PI/2;
-    add(label,rbox(.083,.066,.013,.006),C.ink,undefined,undefined,0);
-    add(label,starShape(5,.03),C.yellow,[0,0,.008],undefined,0);
-  }
-  return bake(g);
-}
-
 function limb(p, r1, r2, color) {
   const root = group(p);
   const cylinder = add(root, new T.CylinderGeometry(r2,r1,1,18,1,true), color,undefined,undefined,2.6);
@@ -223,15 +196,15 @@ export function shoe(parent, spec, k) {
   const g = group(parent);
   add(g,band(.108,.195,.025),spec.glove,[0,.165,-.035]);
   add(g,band(.113,.041),C.cream,[0,.244,-.035]);
-  add(g,rbox(.242,.165,.354,.079),spec.glove,[0,.106,.036]);
+  add(g,rbox(.241,.163,.271,.068),spec.glove,[0,.109,-.006]);
   add(g,rbox(.25,.063,.38,.03),C.cream,[0,.039,.033],undefined,2.5);
-  oval(g,C.cream,[0,.1,.13],[.123,.079,.099],2.05);
-  for (const j of [0,1]) add(g,rbox(.124,.022,.026,.011),C.cream,[0,.166+j*.039,.086-j*.019],undefined,1.5);
+  add(g,rbox(.244,.129,.16,.06),C.cream,[0,.101,.14],undefined,2.05);
+  for (const j of [0,1]) add(g,rbox(.126,.024,.03,.011),C.cream,[0,.177+j*.021,.099-j*.042],undefined,1.25);
   add(g,starShape(5,.047),spec.trim,[.11*k,.162,-.04],undefined,0).rotation.y = k*Math.PI/2;
   return bake(g);
 }
 
-export function makeBoxer(parent,id,hand = glove) {
+export function makeBoxer(parent,id,hand) {
   const spec = BOXERS[id], {fur} = spec;
   const root = group(parent);
   const body = group(root);

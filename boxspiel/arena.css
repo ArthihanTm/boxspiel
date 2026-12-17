@@ -1,26 +1,69 @@
 /* Ergänzt style.css um Waffenwahl, Räume und Kampfanzeigen der Arena. */
-#menu { --left: 20%; --right: 53%; }
-.playbill { top: 49%; width: min(27vw,47dvh,400px); }
-#stage { width: 30%; height: 66%; top: 12%; }
+body[data-mode="menu"] { background: #412776 url("assets/arena-night.svg") center / 100% 100% no-repeat; }
+#menu { --left: 18.5%; --right: 51.5%; --safe-top: max(12px,env(safe-area-inset-top)); }
+#menu::before, #menu::after { display: none; }
+.playbill { top: 50%; width: min(26vw,48dvh,430px); }
+h1 { margin: 0 -15% 9%; }
+#stage { width: 34%; height: 77%; top: 6.5%; }
 .picker { bottom: 5%; width: min(27vw,330px); }
-#armory { position: absolute; right: var(--edge); top: 52%; transform: translateY(-50%); width: min(27vw,390px); display: grid; gap: 14px; }
-#card { background: var(--paper); border: 4px solid var(--ink); border-radius: 24px; padding: 15px 18px 14px; box-shadow: inset 0 9px 0 var(--c), 0 6px 0 var(--ink); min-height: 215px; }
-#card h2 { font: 400 clamp(20px,1.95vw,29px)/1.1 Titan,sans-serif; margin-top: 7px; }
-#card .tier { display: inline-block; margin-top: 5px; padding: 2px 11px 3px; border: 2px solid var(--ink); border-radius: 9px; background: var(--r); font-weight: 700; font-size: .82rem; line-height: 1.2; }
-#card #cardLock { margin: 8px 0 0; font-weight: 650; }
-#card p { font-size: .94rem; font-weight: 500; margin: 4px 0 8px; }
-#card dl { margin: 0; }
-#card dl div { display: block; padding: 6px 0 5px; border: 0; border-top: 2px solid #1b1f3b1c; }
-#card dt { font-weight: 700; font-size: 1.02rem; }
-#card dd { text-align: left; font-weight: 500; font-size: .9rem; }
-#weapons { display: grid; grid-template-columns: repeat(7,1fr); gap: 7px; }
-#weapons button { position: relative; aspect-ratio: 1; background: #fff6e3; border: 3px solid var(--ink); border-radius: 12px; box-shadow: inset 0 -7px 0 var(--r), 0 4px 0 var(--ink); transition: transform 140ms var(--ease-out); overflow: hidden; }
-#weapons button:hover { transform: translateY(-3px); }
-#weapons button[aria-pressed=true] { background: var(--c); transform: translateY(2px); box-shadow: inset 0 -7px 0 var(--r), 0 1px 0 var(--ink), 0 0 0 3px #fff6e3; }
-#weapons .locked { background: #8d82a8; }
-#weapons .locked img { filter: brightness(0); opacity: .5; }
-#weapons .seen { outline: 3px solid #fff6e3; }
-#weapons img { display: block; width: 100%; height: 100%; }
+#choices i { transition: transform 180ms var(--ease-out); }
+#armory {
+  --padding: clamp(11px,1.3vw,21px);
+  position: absolute; right: max(3.3vw,env(safe-area-inset-right)); top: 54%; transform: translateY(-50%);
+  width: min(27.5vw,45dvh,400px); padding: 0 0 var(--padding); border-radius: 25px;
+  background: #30204f; border: 4px solid var(--ink); box-shadow: 0 6px var(--ink), 0 13px #21123b44;
+}
+#card {
+  padding: 14px var(--padding) 12px; border-radius: 21px 21px 0 0;
+  background: var(--paper); box-shadow: inset 0 7px var(--c); border-bottom: 4px solid var(--ink);
+}
+.weaponState { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .83rem; font-weight: 700; }
+.weaponState span { display: flex; align-items: center; gap: 4px; }
+.weaponState svg, #card dt svg { width: 1.16em; height: 1.16em; flex: none; }
+#equipped { color: #066657; }
+#cardLock { color: #913156; }
+#card .tier { padding: 2px 10px; border: 2px solid var(--ink); border-radius: 10px; background: var(--r); line-height: 1.2; }
+#card h2 { font: 400 clamp(20px,1.94vw,29px)/1.12 Titan,sans-serif; margin-top: 8px; text-wrap: balance; }
+#card p { font-size: clamp(13px,1.05vw,16px); font-weight: 500; color: #53476a; margin: 4px 0 10px; }
+#card dl { display: grid; margin: 0; gap: 6px; }
+#card dl div { display: block; padding: 6px 0 0; border: 0; border-top: 2px solid #24134120; }
+#card dt { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: clamp(14px,1.17vw,18px); }
+#card dt svg { color: #7747ca; }
+#card dd { margin-left: calc(1.35em + 6px); text-align: left; font-weight: 500; font-size: clamp(13px,1.05vw,16px); line-height: 1.25; }
+.armoryTitle { display: flex; justify-content: space-between; align-items: center; margin: 11px var(--padding) 8px; font-size: clamp(15px,1.2vw,19px); font-weight: 700; color: var(--paper); }
+#weaponCount { color: var(--yellow); font-variant-numeric: tabular-nums; }
+#weapons { margin: 0 var(--padding); display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(5px,.58vw,9px); }
+#weapons button {
+  position: relative; aspect-ratio: 1; min-width: 0; border: 2px solid #171430; border-radius: 12px;
+  background: #fff6e3; box-shadow: inset 0 -5px var(--r), 0 2px #161123;
+  transition: transform 140ms var(--ease-out);
+}
+#weapons img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 1px 2px 4px; pointer-events: none; }
+#weapons button svg { display: none; }
+#weapons .locked { background: #867bb1; }
+#weapons .locked img { filter: saturate(.38) brightness(.7); }
+#weapons .locked svg {
+  display: block; position: absolute; right: -1px; bottom: 1px; width: 37%; height: 37%;
+  padding: 3%; background: #322754; color: #f5edff; border-radius: 5px 0 7px 0;
+}
+#weapons button[aria-pressed=true] { background: var(--yellow); box-shadow: inset 0 -5px #ef9439; outline: 2px solid var(--yellow); }
+#weapons .seen { background: #e7dcff; outline: 2px solid var(--paper); }
+#weapons .seen img { filter: none; }
+#weapons button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+@media (hover:hover) and (pointer:fine) {
+  #weapons button:hover { transform: translateY(-3px); }
+  #weapons .locked:hover img { filter: none; }
+}
+#weapons button:active { transform: translateY(2px) scale(.96); }
+@media (min-aspect-ratio: 2/1) {
+  #menu { --left: 24%; --right: 51%; }
+  #armory { right: 10vw; }
+}
+@media (max-aspect-ratio: 4/3) {
+  #armory { width: 29.5vw; right: max(2vw,env(safe-area-inset-right)); }
+  #stage { width: 35%; }
+  #menu { --right: 51%; }
+}
 
 dialog.roomy { width: min(600px,calc(100vw - 28px)); }
 .options.by-mode { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
@@ -48,24 +91,139 @@ dialog.roomy { width: min(600px,calc(100vw - 28px)); }
 /* Waffenautomat */
 #openSlots { min-height: 51px; padding-inline: .8em; } #openSlots svg { width: 1.5em; height: 1.5em; } #openSlots b { font: 400 1.2rem/1 Titan,sans-serif; }
 #openSlots.ready { --fill: var(--yellow); --shade: #ee982c; }
-#slots { padding-top: 22px; padding-bottom: 24px; } #slots h2 { margin-bottom: 14px; }
-#machine { width: min(100%,52dvh); margin-inline: auto; padding: clamp(7px,1.6dvh,14px); background: #c4132f; border: 4px solid var(--ink); border-radius: 24px; box-shadow: inset 0 7px 0 #ff6a78, 0 6px 0 var(--ink); }
-#reels { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
-#reels > div { aspect-ratio: 1; overflow: hidden; background: #fff6e3; border: 4px solid var(--ink); border-radius: 15px; }
-#reels > div > div { display: grid; }
-#reels > div > div > div { aspect-ratio: 1; display: grid; place-items: center; background: linear-gradient(#fff6e3 62%,var(--r)); }
-#reels img { display: block; width: 88%; height: 88%; }
-.won #reels > div { animation: prize .4s 3 alternate; } @keyframes prize { to { transform: scale(1.05); } } .calm .won #reels > div { animation: none; }
-#slotResult { margin-top: clamp(10px,2dvh,18px); padding: 4px 14px 6px; border-left: 10px solid var(--r); border-radius: 6px; }
-#slotName { display: block; font: 400 1.5rem/1.15 Titan,sans-serif; }
-#slotButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
-#slotButtons .btn { min-height: 52px; font-size: 1.2rem; } #slotButtons .btn:disabled { opacity: .5; cursor: default; }
+#slots {
+  --r: var(--yellow); color: var(--paper); max-width: none; max-height: none; width: 100vw; height: 100dvh;
+  margin: 0; padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  overflow-x: hidden; border: 0; border-radius: 0; box-shadow: none; isolation: isolate;
+  background: radial-gradient(ellipse at 50% 48%,#ac47ecbc,#3a1268de 62%,#1a103bf5);
+}
+#slots[open] { display: grid; place-items: safe center; }
+#slots::backdrop { background: #1c123da6; }
+#slotFX, #slotRays { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#slotFX { z-index: 2; }
+#slotRays { overflow: hidden; opacity: .45; mask-image: radial-gradient(ellipse,black 24%,transparent 81%); }
+#slotRays::before {
+  content: ''; position: absolute; top: 50%; left: 50%; width: 170vmax; height: 170vmax;
+  transform: translate(-50%,-50%); background: repeating-conic-gradient(#db7cff 0deg 7deg,transparent 7.2deg 19.8deg);
+}
+#slots:is([data-phase=spin],[data-phase=reward]) #slotRays { opacity: .77; }
+#slots:not(.quiet)[data-phase=spin] #slotRays::before { animation: slotsOrbit 13s linear infinite; }
+#slots[data-phase=reward] #slotRays::before { background: repeating-conic-gradient(var(--r) 0deg 7deg,transparent 7.3deg 20deg); }
+#slots:not(.quiet)[data-phase=reward] #slotRays::before { animation: slotsOrbit 24s linear infinite; }
+@keyframes slotsOrbit { to { transform: translate(-50%,-50%) rotate(1turn); } }
+#cabinet {
+  --rim: clamp(12px,2.7vw,26px); --round: clamp(24px,5vw,40px);
+  position: relative; width: min(100%,640px,95dvh); margin: auto; padding: clamp(12px,2.8dvh,26px) var(--rim) 10px;
+  border-radius: var(--round); border: clamp(3px,.6vw,6px) solid #21133e;
+  background: radial-gradient(circle,#ede1ff1f 1.5px,transparent 2px) center / 11px 11px,
+    linear-gradient(158deg,#8048d9 2%,#5a33bb 39%,#321d79 73%,#281856);
+  box-shadow: inset 0 6px #c190fd, inset 0 -9px #1a1348, inset 0 0 0 4px #9254dd, 0 9px #23113f, 0 18px 0 #130c353d, 0 28px 58px #1e0d4166;
+}
+.slotHeader {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin: 0 0 clamp(14px,2.8dvh,26px);
+}
+.slotHeader .btn.round { width: clamp(36px,7vw,46px); font-size: clamp(16px,3vw,20px); }
+#slotInfo { font: 400 25px/1 Titan,sans-serif; }
+#slotsTitle {
+  flex: 1; transform: rotate(-3deg); padding: 0; margin: 0; font-size: clamp(23px,min(6.5vw,7.2dvh),48px);
+  line-height: 1; text-align: center; text-transform: uppercase; color: var(--yellow); font-weight: 400;
+  letter-spacing: -.035em; text-shadow: 0 .105em #e98128,0 .15em var(--ink);
+  -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; filter: drop-shadow(0 4px #1b1238);
+}
+#slotsTitle span { color: #fff9df; text-shadow: 0 .105em #e5488f; }
+#machine {
+  --edge-size: clamp(10px,2.1vw,19px); isolation: isolate; position: relative; align-self: center;
+  padding: 0 var(--edge-size); border: 4px solid var(--ink); border-radius: clamp(17px,4vw,29px);
+  background: linear-gradient(#ff5877 10%,#e42a5e 42%,#bd1952 66%,#f73362);
+  box-shadow: inset 0 5px #ff99a0, inset 0 -4px #99144a, 0 6px var(--ink);
+}
+.bulbs { display: flex; justify-content: space-between; align-items: center; height: clamp(20px,4.4vw,31px); padding: 0 2%; }
+.bulbs i { position: relative; width: 3%; aspect-ratio: 1; background: #ffb32a; border-radius: 50%; box-shadow: 0 2px #892042,0 0 0 2px #94224b; }
+.bulbs i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fffbd0; box-shadow: 0 0 9px 3px #ffe955, inset 0 -2px 1px #ffd152; opacity: .84; }
+.bulbs i:nth-child(even)::before { opacity: .25; }
+#slots:not(.quiet)[data-phase=spin] .bulbs i::before { animation: lampChase .78s var(--delay) ease-in-out infinite; }
+#slots[data-phase=reward] .bulbs i::before { opacity: 1; box-shadow: 0 0 10px 4px var(--r); }
+@keyframes lampChase { 0%,100% { opacity: 1; transform: scale(1.23); } 50% { opacity: .09; transform: scale(.95); } }
+#reels {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(4px,.95vw,9px);
+  padding: clamp(4px,.95vw,9px); background: var(--ink); border-radius: clamp(11px,2vw,18px);
+  box-shadow: 0 3px #ff8195, 0 -3px #981549;
+}
+#reels::before, #reels::after {
+  content: ''; position: absolute; width: clamp(15px,3vw,25px); aspect-ratio: .9; top: 50%; left: 2px; transform: translateY(-50%);
+  background: #ffdd45; clip-path: polygon(0 0,100% 50%,0 100%); z-index: 1;
+}
+#reels::after { left: auto; right: 2px; transform: translateY(-50%) scaleX(-1); }
+#reels > div { isolation: isolate; position: relative; aspect-ratio: 1; overflow: hidden; background: #fff6e3; border-radius: clamp(7px,1.6vw,12px); }
+#reels > div::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(#2c174644,transparent 16%,transparent 80%,#36134b40),linear-gradient(130deg,transparent 15%,#fff6 16% 22%,transparent 23% 29%,#fff4 30% 32%,transparent 33%);
+}
+#reels > div > div { position: absolute; inset: 0; }
+#reels > div > div > div { width: 100%; height: 100%; display: grid; place-items: center; background: linear-gradient(155deg,#fff9e8 27%,var(--r) 158%); }
+#reels img { display: block; width: 83%; height: 83%; object-fit: contain; filter: drop-shadow(0 5px 0 #2b154a24); }
+#slots[data-phase=spin] #reels > div:not(.landed) img { filter: none; }
+#slots:not(.quiet)[data-phase=spin] #reels > div:not(.landed)::after {
+  background: linear-gradient(transparent 30%,#fff5 45%,#fff1 58%,transparent 78%),linear-gradient(#30194477,transparent 30%,transparent 72%,#30194477);
+}
+#slots:not(.quiet)[data-phase=spin] .landed { animation: reelBounce .28s var(--ease-out); }
+@keyframes reelBounce { 0% { transform: scaleY(.83); } 47% { transform: scale(1.04); } }
+#slotPop { display: none; position: absolute; inset: 0; place-items: center; pointer-events: none; }
+#slotPop::before {
+  content: ''; position: absolute; width: 46%; aspect-ratio: 1; background: radial-gradient(circle,#fff8cb 11%,var(--r) 60%,#ffa249);
+  clip-path: polygon(50% 0,56% 22%,72% 4%,69% 26%,91% 18%,78% 36%,100% 36%,81% 50%,99% 66%,76% 63%,88% 86%,66% 75%,68% 98%,51% 78%,41% 100%,34% 75%,13% 90%,23% 67%,0 70%,19% 52%,0 40%,23% 36%,10% 17%,32% 26%,31% 3%,45% 23%);
+}
+#slotPop img { position: absolute; width: 34%; max-height: 112%; object-fit: contain; filter: drop-shadow(0 6px 0 #26123e66); }
+#slots[data-phase=reward] #slotPop { display: grid; }
+#slots[data-phase=reward] #reels > div:nth-child(2) img { visibility: hidden; }
+#slots:not(.quiet)[data-phase=reward] #slotPop { animation: lootReveal .64s var(--ease-out) both; }
+#slots:not(.quiet)[data-phase=reward] #slotPop::before { animation: lootSpin 9s linear infinite; }
+#slots:not(.quiet)[data-phase=reward] #slotPop img { animation: lootFloat 1.8s .65s ease-in-out infinite alternate; }
+@keyframes lootReveal { from { transform: scale(.48) rotate(-28deg); } 40% { transform: scale(1.24) rotate(5deg); } 70% { transform: scale(.94) rotate(-3deg); } to { transform: none; } }
+@keyframes lootSpin { to { transform: rotate(1turn); } }
+@keyframes lootFloat { from { transform: translateY(-2%) rotate(-3deg); } to { transform: translateY(2%) rotate(3deg); } }
+#slotResult { position: relative; margin: clamp(19px,4.3dvh,38px) 0 12px; display: grid; justify-items: center; align-content: center; gap: 7px; min-height: 72px; text-align: center; }
+#slotName { font: 400 clamp(21px,4.9vw,33px)/1.12 Titan,sans-serif; -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; text-shadow: 0 .1em var(--ink); }
+#slotTier { min-height: 24px; font-size: clamp(13px,2.7vw,17px); font-weight: 500; }
+#slots[data-phase=reward] #slotTier { padding: 4px 14px; border-radius: 12px; background: var(--r); color: var(--ink); font-weight: 700; box-shadow: 0 3px var(--ink); }
+#slots:not(.quiet)[data-phase=reward] #slotResult { animation: prizeLabel .35s var(--ease-out); }
+@keyframes prizeLabel { from { opacity: 0; transform: translateY(16px) scale(.84); } }
+#slots[data-phase=spin] #slotTier { display: none; }
+#slotButtons { display: flex; align-items: center; justify-content: center; gap: clamp(7px,2vw,14px); }
+#slotButtons .btn { min-height: clamp(43px,8dvh,59px); flex: 1 0 0; padding: .42em .6em .56em; font-size: clamp(15px,3.6vw,22px); gap: .3em; }
+#slotButtons .btn:disabled { opacity: .71; }
 #slotButtons svg, #prize svg { width: 1.4em; height: 1.4em; flex: none; }
-#purse { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 1.15rem; } #purse b { font: 400 1.4rem/1 Titan,sans-serif; }
-#slotNote { min-height: 1.31em; margin: 8px 0; }
+#purse { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; border-radius: 15px; background: #1d133f; color: var(--yellow); box-shadow: inset 0 -2px #8f66ed8c; }
+#purse b { font: 400 clamp(14px,3.1vw,21px)/1 Titan,sans-serif; }
+#slotNote { margin: 14px 0 7px; min-height: 1.3em; text-align: center; font-size: clamp(13px,2.8vw,16px); color: #f0ddff; }
 #odds { list-style: none; margin: 0; padding: 0; }
-#odds li { display: grid; grid-template-columns: minmax(0,1fr) 4em 4.6em; padding: clamp(1px,.5dvh,5px) 4px clamp(1px,.5dvh,5px) 12px; border-left: 10px solid var(--r); border-radius: 4px; margin-top: 4px; } #odds span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-#prize { display: flex; align-items: center; gap: 9px; } #prize b { font: 400 1.5rem/1 Titan,sans-serif; }
+#odds li, .oddsHead { display: grid; grid-template-columns: 1fr 4.5em 4.6em; padding: .45em 4px .45em 10px; border-left: 9px solid var(--r,transparent); border-radius: 5px; margin-top: 5px; font-size: clamp(13px,3.6vw,17px); }
+#odds li { background: white; }
+.oddsHead { color: #665b76; font-size: .85em; }
+:is(#odds, .oddsHead) span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+#prize { display: flex; align-items: center; gap: 9px; }
+#prize b { font: 400 1.5rem/1 Titan,sans-serif; }
+@media (max-width: 450px) {
+  #cabinet { --rim: 10px; }
+  #slotButtons .btn { padding-inline: .33em; border-radius: 13px; }
+  #purse { gap: 3px; padding: 7px; font-size: 14px; }
+  #slotName { font-size: 23px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  #cabinet { width: min(100%,820px); display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px 16px; padding: 13px; }
+  .slotHeader { grid-column: span 2; margin: 0; }
+  #machine { grid-row: span 3; }
+  .bulbs { height: 20px; }
+  #slotResult { margin: 0; min-height: 64px; }
+  #slotName { font-size: clamp(17px,3vw,24px); }
+  #slotTier, #slotNote { margin: 0; font-size: 13px; }
+  #slotButtons { gap: 6px; }
+  #slotButtons .btn { font-size: clamp(13px,2vw,16px); min-height: 40px; border-radius: 14px; padding-inline: 5px; }
+  #purse { padding: 6px; gap: 3px; font-size: 12px; }
+  #purse b { font-size: 13px; }
+  .slotHeader .btn.round { width: 36px; }
+}
 
 /* Kampf */
 #game { position: fixed; color: var(--paper); }
@@ -174,34 +332,133 @@ body[data-mode=play].captured #c { cursor: none; }
 .touch #pauseKey { display: grid; place-items: center; top: 92px; left: 16px; right: auto; bottom: auto; }
 .touch #scores { top: 12px; left: 12px; }
 
+@media (max-height: 710px) {
+  #armory { --padding: 10px; top: 55%; }
+  #card { padding-top: 10px; padding-bottom: 8px; border-width: 3px; }
+  #card .tier { font-size: .74rem; }
+  #card h2 { margin-top: 4px; font-size: 20px; }
+  #card p { font-size: .8rem; margin: 2px 0 5px; }
+  #card dt { font-size: .86rem; }
+  #card dl { gap: 3px; }
+  #card dl div { padding: 3px 0 0; }
+  #weapons { gap: 5px; }
+  #weapons button { border-radius: 9px; }
+  .armoryTitle { margin-block: 6px; font-size: 14px; }
+}
 @media (max-height: 655px) and (orientation: landscape) {
-  #card { min-height: 0; padding: 8px 12px; border-width: 3px; } #card .tier { font-size: .7rem; } #openSlots { min-height: 0; padding-block: .3em .4em; } #card dd { display: none; } #card p { font-size: .8rem; margin: 2px 0 4px; } #card dt { font-size: .86rem; } #card dl div { padding: 2px 0; }
-  #weapons { gap: 5px; } #weapons button { border-width: 2px; border-radius: 11px; } #armory { gap: 8px; width: min(29vw,300px); top: 55%; }
+  #openSlots { min-height: 0; padding-block: .3em .4em; }
+  #armory { width: min(29vw,45dvh,300px); top: 55%; }
   .row { font-size: 13px; } .row img { width: 24px; height: 24px; } .row b { font-size: 15px; } #scores { gap: 3px; } #timer { padding: 3px 14px 5px; } #timer small { font-size: 11px; } #event { top: 82px; padding: 4px 14px 9px; } #event b { font-size: 16px; } #event span { font-size: 12px; }
   #body { width: 45px; height: 62px; } .gauge { height: 26px; } .gauge b { font-size: 15px; line-height: 20px; } .touch #stick { bottom: 92px; } #touch #pads { grid-template-columns: repeat(3,64px); } #pads .main { min-height: 50px !important; } .touch #arms { bottom: 190px; }
   .touch #pauseKey { top: 12px; left: calc(50% + 100px); }
 }
-/* Übungsplatz */
-#extras { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px; } #extras .btn { font-size: 1rem; padding: .35em .9em .45em; min-height: 0; gap: .4em; white-space: nowrap; } #extras .btn svg { width: 1.2em; height: 1.2em; } #extras
-#trials { display: grid; grid-template-columns: repeat(auto-fill,minmax(46px,1fr)); gap: 7px; margin: 12px 0 16px; } #trials[hidden] { display: none; }
-#trials button { aspect-ratio: 1; background: #fff6e3; border: 3px solid var(--ink); border-radius: 12px; box-shadow: inset 0 -6px 0 var(--r); overflow: hidden; } #trials button:hover { transform: scale(1.1); } #trials [aria-pressed=true] { background: var(--c); } #trials img { display: block; width: 100%; height: 100%; }
-/* Handy quer: fünf Reihen Waffen brauchen Platz, die Karte wird flach */
-@media (max-height: 480px) and (orientation: landscape) {
-  #extras { margin-top: 9px; gap: 10px; } #extras .btn { font-size: .8rem; }
-  #armory { top: auto; bottom: 10px; transform: none; gap: 7px; } #card { padding: 5px 12px 6px; } #card .tier { margin-top: 3px; padding-block: 0 1px; } #card h2 { font-size: 17px; margin-top: 3px; } #card p { display: none; }
-  #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #card dt { font-size: .76rem; white-space: nowrap; }
+@media (max-height: 559px) and (orientation: landscape) {
+  #armory { width: min(31vw,69dvh,300px); right: max(var(--edge),env(safe-area-inset-right)); --padding: 8px; top: 57%; border-width: 3px; border-radius: 18px; }
+  #card { padding-block: 8px 5px; border-radius: 15px 15px 0 0; box-shadow: inset 0 4px var(--c); }
+  #card h2 { font-size: clamp(15px,2.4vw,19px); }
+  #card dd, #card p { display: none; }
+  #card dt { font-size: 13px; }
+  .weaponState, #card .tier { font-size: 11px; }
+  #card .tier { border-width: 1.5px; padding: 1px 6px; }
+  #weapons { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+  #weapons button { border-radius: 7px; border-width: 1.5px; box-shadow: inset 0 -3px var(--r); }
+  .armoryTitle { margin-block: 4px; font-size: 12px; }
+  #menu { --left: 18.5%; --right: 50%; }
+  #stage { top: 4%; height: 77%; }
+  #openSlots { font-size: 14px; }
 }
 @media (max-aspect-ratio: 11/10) and (min-height: 500px) {
-  #extras { position: absolute; bottom: .7%; left: 50%; transform: translateX(-50%); margin: 0; } #extras .btn { font-size: .85rem; }
-  #openSlots { position: absolute; left: 0; top: 92px; min-height: 40px; font-size: .86rem; }
-  #menu { --left: 50%; --right: 50%; } .playbill { width: auto; } h1 { width: min(56vw,27dvh); } #stage { top: 13%; height: 33%; width: 80%; } .picker { top: 47%; bottom: auto; width: min(70vw,300px); }
-  #armory { left: 4vw; right: 4vw; width: auto; top: 54.4%; transform: none; gap: 9px; } #card { min-height: 0; padding: 9px 14px; } #card h2 { font-size: 19px; margin-top: 5px; } #card p { display: none; } #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #card dd { font-size: .8rem; } #card dt { font-size: .9rem; }
-  #weapons { grid-template-columns: repeat(10,1fr); gap: 4px; } #weapons button { border-width: 2px; border-radius: 10px; } nav { top: auto; bottom: 5.5%; grid-template-columns: 1fr 1fr; width: 92vw; gap: 10px; } .btn.big { font-size: min(4.6vw,25px); padding-inline: .5em; }
+  body[data-mode="menu"] { background-size: auto 60%; background-position: top center; }
+  #menu { --left: 50%; --right: 50%; --bottom: max(7px,env(safe-area-inset-bottom)); }
+  #menu::before { display: block; top: 53%; background: linear-gradient(transparent,#392069 15%,#221343); }
+  #openSlots { position: absolute; left: 0; top: clamp(54px,7.4dvh,68px); min-height: 39px; font-size: .86rem; padding: 4px 7px 7px; gap: 4px; border-radius: 15px; }
+  #openSlots span { display: none; }
+  #openSlots { flex-direction: column; width: clamp(38px,6.2dvh,52px); gap: 1px; }
+  #openSlots b { font-size: clamp(10px,3vw,15px); }
+  .playbill { width: auto; }
+  h1 { width: min(58vw,27dvh); margin: 0; }
+  #stage { top: calc(13.5dvh + var(--safe-top)); height: calc(34dvh - var(--safe-top)); width: 79%; }
+  .picker { top: 47%; bottom: auto; width: min(70vw,300px); height: 7.5%; }
+  #armory { left: 50%; right: auto; width: min(94vw,60dvh,615px); top: 55.5%; transform: translateX(-50%); --padding: clamp(6px,1dvh,12px); border: 3px solid var(--ink); border-radius: 18px; padding-bottom: var(--padding); box-shadow: 0 4px var(--ink); }
+  #card { padding: 10px 12px 8px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 8px; border-radius: 15px 15px 0 0; box-shadow: inset 0 5px var(--c); border-width: 2px; }
+  #card h2 { font-size: clamp(15px,4.4vw,24px); margin-top: 0; grid-area: 1/1; }
+  .weaponState { grid-area: 1/2; font-size: clamp(11px,2.65vw,14px); gap: 8px; }
+  #card .tier { padding: 2px 6px; border-width: 1.5px; }
+  #card p { display: none; }
+  #card dl { grid-column: 1/-1; grid-template-columns: 1fr 1fr; gap: 9px; }
+  #card dd { font-size: clamp(12px,1.55dvh,16px); margin: 2px 0 0; }
+  #card dt { font-size: clamp(13px,1.7dvh,18px); gap: 3px; }
+  #card dl div { padding-top: 4px; }
+  .armoryTitle { font-size: 13px; margin-block: 4px; }
+  #weapons { grid-template-columns: repeat(10,minmax(0,1fr)); gap: 4px; }
+  #weapons button { border-width: 1px; border-radius: 8px; box-shadow: inset 0 -3px var(--r); }
+  #weapons .locked svg { border-radius: 4px 0 6px; }
+  nav { top: auto; bottom: calc(4.5dvh + var(--bottom)); grid-template-columns: 1fr 1fr; width: min(94vw,60dvh,615px); gap: 10px; }
+  .btn.big { font-size: min(4.6vw,25px); padding-inline: .5em; height: min(7dvh,75px); }
   #scores { width: 34vw; } .row { font-size: 12px; } .row img { width: 22px; height: 22px; } .row b { font-size: 14px; } #feed { top: 96px; right: 8px; font-size: 12px; } #feed img { width: 24px; height: 24px; } #timer { left: auto; right: 10px; transform: none; padding: 4px 12px; } #event { top: 150px; width: 84%; } #arms { font-size: 12px; } #vitals { bottom: 14px; left: 12px; }
   .touch #vitals { bottom: auto; top: 148px; } .touch #event { top: 245px; } .touch #body { width: 40px; height: 56px; } .touch #pauseKey { top: 98px; left: auto; right: 12px; } .touch #stick { bottom: 60px; } #touch #pads { grid-template-columns: repeat(3,62px); }
 }
-@media (max-width: 520px) { .options.by-mode { grid-template-columns: 1fr; } .options.by-mode label:last-child { grid-column: auto; } #seats { grid-template-columns: 1fr; } #picks { max-width: 330px; margin: auto; } #picks button { width: 52px; height: 52px; } }
-@media (max-height: 480px) and (orientation: landscape) { /* Waffenwahl zwischen Stick und Knöpfen */
-  .touch #dead { bottom: 5%; right: 76px; } .touch #dead h2 { font-size: 24px; -webkit-text-stroke-width: 6px; } .touch #dead p { margin: 3px 0 7px; font-size: 16px; }
-  .touch #picks { max-width: 264px; margin: auto; gap: 6px; } .touch #picks button { width: 44px; height: 44px; } .touch #pages { margin-top: 8px; } .touch #pickName { margin-top: 5px; font-size: 16px; }
+@media (max-aspect-ratio: 11/10) and (max-height: 765px) {
+  #card dd { display: none; }
+  #card dl { gap: 3px 6px; }
+  #card .tier { display: none; }
+  #weapons { gap: 3px; }
+}
+@media (max-height: 365px) and (orientation: landscape), (max-aspect-ratio: 11/10) and (max-height: 625px) {
+  #card dl { display: none; }
+  #armory { --padding: 6px; }
+  .armoryTitle { margin-block: 3px; font-size: 12px; }
+}
+@media (max-width: 520px) { .options.by-mode { grid-template-columns: 1fr; } .options.by-mode label:last-child { grid-column: auto; } #seats { grid-template-columns: 1fr; } #picks button { width: 52px; height: 52px; } }
+#feed { max-width: 29vw; pointer-events: none; }
+#feed div { max-width: 100%; min-width: 0; }
+#feed b, .tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag span { display: block; max-width: 28vw; padding: 2px; }
+#picks { max-height: 40dvh; overflow-y: auto; padding-block: 10px; pointer-events: auto; }
+#end td:first-child { overflow-wrap: anywhere; }
+#game:has(#dead:not([hidden])) #hintLine { display: none; }
+@media (max-width: 520px) {
+  #touch #stick { left: 9px; width: clamp(86px,26vw,112px); height: auto; aspect-ratio: 1; bottom: 48px; }
+  #stick i { width: 42%; height: 42%; }
+  #touch #pads { right: 9px; grid-template-columns: repeat(3,min(18vw,68px)); gap: 5px; }
+  #touch #pads button { font-size: clamp(10px,3vw,12px); }
+  .touch #arms { right: 8px; bottom: calc(180px + env(safe-area-inset-bottom)); }
+  .touch #event { top: 218px; }
+  #feed { max-width: 48vw; top: 145px; }
+  #feed div:nth-last-child(n+3) { display: none; }
+  #hintLine { bottom: 118px; }
+  #card .tier { display: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #touch #pads { grid-template-columns: repeat(3,clamp(49px,7vw,62px)); gap: 5px; }
+  #touch #pads button { font-size: 11px; min-height: 37px; }
+  #touch #stick { bottom: 73px; width: 93px; height: 93px; }
+  #stick i { width: 39px; height: 39px; }
+  .touch #arms { bottom: 162px; transform: scale(.6); }
+  .touch #vitals { bottom: 9px; }
+  #feed { top: 58px; font-size: 12px; }
+  #feed div:nth-last-child(n+3) { display: none; }
+  #feed img { width: 24px; height: 24px; }
+  #event span { display: none; }
+  #say { top: 38%; }
+}
+@media (min-height: 560px) and (max-height: 619px) and (orientation: landscape) {
+  #card p { display: none; }
+  #card dd { font-size: 12px; }
+}
+@media (max-height: 670px) and (orientation: portrait) {
+  #stage { height: 29dvh; top: 16%; }
+  .picker { top: 45%; }
+  #armory { top: 54%; }
+}
+/* Übungsplatz und Waffenseiten */
+#extras { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px; } #extras .btn { font-size: 1rem; padding: .35em .9em .45em; min-height: 0; gap: .4em; white-space: nowrap; } #extras .btn svg { width: 1.2em; height: 1.2em; } #extras
+#trials { display: grid; grid-template-columns: repeat(auto-fill,minmax(46px,1fr)); gap: 7px; margin: 12px 0 16px; } #trials[hidden] { display: none; }
+#trials button { aspect-ratio: 1; background: #fff6e3; border: 3px solid var(--ink); border-radius: 12px; box-shadow: inset 0 -6px 0 var(--r); overflow: hidden; } #trials button:hover { transform: scale(1.1); } #trials [aria-pressed=true] { background: var(--c); } #trials img { display: block; width: 100%; height: 100%; }
+@media (max-height: 655px) and (orientation: landscape) { #extras { margin-top: 9px; } #extras .btn { font-size: .8rem; } }
+@media (max-aspect-ratio: 11/10) and (min-height: 500px) { #extras { position: absolute; bottom: max(.7%,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); margin: 0; } #extras .btn { font-size: .85rem; } }
+@media (max-width: 520px) { #picks { max-width: 330px; margin: auto; } }
+@media (max-height: 480px) and (orientation: landscape) { /* Stick und Knöpfe sind hier ausgeblendet */
+  .touch #dead { bottom: 7%; } .touch #dead h2 { font-size: 26px; } .touch #dead p { margin: 3px 0 2px; font-size: 16px; }
+  .touch #picks { gap: 6px; } .touch #picks button { width: 48px; height: 48px; } .touch #pages { margin-top: 4px; } .touch #pickName { margin-top: 6px; font-size: 16px; }
 }

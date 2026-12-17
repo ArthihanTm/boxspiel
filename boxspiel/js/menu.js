@@ -1,4 +1,4 @@
-// Kleine Helfer für Menü, Dialoge und Speicher
+// Kleine Helfer für Seite und Speicher.
 export const $ = id => document.getElementById(id);
 export const showDialog = id => { if (!$(id).open) $(id).showModal(); };
 export const closeAll = () => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); };

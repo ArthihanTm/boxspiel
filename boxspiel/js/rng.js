@@ -1,4 +1,4 @@
-// Zufall mit festem Startwert, damit Browser, Server und Tests gleich rechnen.
+// Wiederholbare Zufallszahlen für Simulation, Bots und Arena.
 export function makeRng(seed) {
   let a = seed >>> 0;
   return () => {

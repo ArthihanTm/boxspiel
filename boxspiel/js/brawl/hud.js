@@ -126,6 +126,7 @@ export function makeHud(view, onPick, owned) {
     const dead = !f.alive && m.phase !== 'end', now = o.pick + (dead ? ' tot' : '');
     if (now !== last) { last = now; const n = owned().indexOf(o.pick); if (n >= 0) page = Math.floor(n / PAGE); stock(); } // Seite folgt der Auswahl
  put($('dead'), 'hidden', !dead);
+    put($('touch'), 'hidden', !f.alive || m.phase === 'end');
     if (dead) {
       const a = m.fighters[killer?.by]; put($('deadBy'), 'text', a ? `Butchered by ${a.name}` : `Killed by: ${HAZARD[killer?.weapon] ?? 'bad luck'}`);
       put($('deadIn'), 'text', f.out ? 'You’re out. Watch the others die.' : `New body in ${Math.max(0, f.wait).toFixed(1)}`); const choose = !f.out && m.mode !== 'ladder' && !m.random; put($('picks'), 'hidden', !choose); put($('pickName'), 'hidden', !choose); put($('pagesBox'), 'hidden', !choose); put($('pickHint'), 'hidden', !choose || o.touch || owned().length < 2);

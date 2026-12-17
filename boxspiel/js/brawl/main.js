@@ -8,6 +8,7 @@ import { slotMachine } from './slots.js';
 import { active } from './events.js';
 import { createBot, botNames, LEVELS } from './bots.js';
 import { createView } from './view.js';
+import { GUNS, THRUST, braced } from './grip.js';
 import { controls } from './input.js';
 import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
@@ -41,7 +42,12 @@ $('name').onchange = () => storage.set('name', $('name').value.trim());
 function take(i) { pick.weapon = seen = i; storage.set('weapon', i); view.swing(i); show(); if (room) net.send({ type: 'pick', weapon: i }); }
 const weaponButtons = new Map(SORTED.map(i => {
   const w = WEAPONS[i], b = document.createElement('button'); b.style.setProperty('--c', w.color); b.style.setProperty('--r', RARITY[w.rarity].color); b.title = w.name;
-  b.innerHTML = `<img alt="" src="${view.weapon(i)}">`; b.onclick = () => { uiSound('select'); if (owns(stash, i)) take(i); else { seen = i; show(); } };
+  b.innerHTML = `<img alt="" src="${view.weapon(i)}"><svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg>`;
+  b.onclick = () => {
+    uiSound('select');
+    if (owns(stash, i)) take(i);
+    else { seen = seen === i ? pick.weapon : i; show(); }
+  };
   b.classList.toggle('mythic', w.rarity === 'mythic'); $('weapons').append(b); return [i, b];
 }));
 const dots = BOXERS.map(() => $('choices').appendChild(document.createElement('i')));
@@ -49,13 +55,22 @@ function show() {
   const w = WEAPONS[seen], tier = RARITY[w.rarity], has = owns(stash, seen); $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin));
   weaponButtons.forEach((b, i) => { const got = owns(stash, i), w = WEAPONS[i]; b.setAttribute('aria-pressed', i === pick.weapon); b.classList.toggle('locked', !got); b.classList.toggle('seen', i === seen && !got); b.setAttribute('aria-label', `${w.name}, ${RARITY[w.rarity].name}${got ? '' : ', not found yet'}`); });
   $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color); $('card').classList.toggle('mythic', w.rarity === 'mythic'); $('cardLock').hidden = has;
+  $('equipped').hidden = !has;
+  $('weaponCount').textContent = `${mine().length} / ${WEAPONS.length}`;
   $('money').textContent = stash.money; $('openSlots').classList.toggle('ready', stash.money >= COST);
-  $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = w.tag;
+  $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = has ? w.tag : 'Unlock in Slots · Using ' + WEAPONS[pick.weapon].name;
   $('cardAbi').textContent = w.abi.name; $('cardAbiText').textContent = w.abi.text; $('cardUlt').textContent = w.ult.name; $('cardUltText').textContent = w.ult.text;
 }
 const skin = d => { pick.skin = (pick.skin + d + BOXERS.length) % BOXERS.length; storage.set('skin', pick.skin); uiSound('select'); show(); };
 $('prev').onclick = () => skin(-1); $('next').onclick = () => skin(1);
-let turn = -.3, drag = null;
+function restingAngle() {
+  const id = WEAPONS[seen].id;
+  // Die Stützpfote liegt auf der anderen Seite des Laufs.
+  if (id === 'mower') return .34;
+  if (GUNS.has(id) && braced(id)) return id === 'saw' ? .58 : .76;
+  return THRUST.has(id) ? -.47 : -.68;
+}
+let turn = restingAngle(), drag = null;
 $('stage').onpointerdown = e => { drag = { x: e.clientX, turn, moved: 0 }; $('stage').setPointerCapture(e.pointerId); };
 $('stage').onpointermove = e => { if (drag) { turn = drag.turn + (e.clientX - drag.x) / 110; drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x)); } };
 $('stage').onpointerup = () => { if (drag?.moved < 6) { view.taunt(pick.skin); startAudio(); brawlSound({ type: 'taunt', skin: pick.skin }); } drag = null; };
@@ -102,6 +117,7 @@ $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () =
 
 // --- Ablauf ---
 function screen(next) {
+  if (next === 'menu' && seen !== pick.weapon) { seen = pick.weapon; show(); }
   stopReplay(); closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
   if (next === 'play') { document.activeElement?.blur(); input.capture(); } else input.release();
 }
@@ -252,14 +268,24 @@ function smooth(m, dt) { // Serverkorrekturen weich einblenden
   return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
 }
 let manual = false; // Tests treiben die Uhr selbst an
+let menuWidth = 0, menuHeight = 0;
 function frame(now) {
   requestAnimationFrame(frame); const real = Math.min(.1, (now - last) / 1000 || DT); last = now; if (!manual) advance(real, now);
 }
 function advance(real, now) {
   time += real;
   if (mode === 'menu' || !match) {
-    if (!drag) turn += (Math.sin(time * .5) * .35 - .25 - turn) * (1 - Math.exp(-1.5 * real));
-    const r = $('stage').getBoundingClientRect(); view.menu(real, pick, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, turn }); view.watchSpeed(real); return;
+    // Bei verdeckter Bühne nur nach einer Größenänderung neu zeichnen.
+    if (menuWidth === innerWidth && menuHeight === innerHeight && document.querySelector('dialog[open]')) return;
+    menuWidth = innerWidth; menuHeight = innerHeight;
+    const calm = document.body.classList.contains('calm');
+    if (!drag) {
+      const diff = restingAngle() + (calm ? 0 : Math.sin(time * .83) * .065) - turn;
+      turn += Math.atan2(Math.sin(diff), Math.cos(diff)) * (calm ? 1 : 1 - Math.exp(-7 * real));
+    }
+    const r = $('stage').getBoundingClientRect();
+    view.menu(real, { ...pick, weapon: seen }, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, w: r.width / innerWidth, turn });
+    return;
   }
   if (replay) { playReplay(real); view.watchSpeed(real); return; }
   if (mode === 'pause') { view.draw(match, 0, me, input.aim(match.fighters[me])); return; }

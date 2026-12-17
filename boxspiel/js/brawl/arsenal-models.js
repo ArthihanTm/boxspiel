@@ -1,14 +1,10 @@
-// Modelle der zweiten Waffenlieferung. Griff im Ursprung, Hiebwaffen zeigen nach +y, alles andere nach +z.
+// Modelle der zweiten Waffenlieferung. Hiebwaffen zeigen nach +y, alles andere nach +z. Handpunkte stehen in grip.js.
 import { T, C, add, oval, rbox, tube, band, line, group, bake, starShape } from '../art.js';
 
 const sides = [-1, 1];
 const turned = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const outline = points => new T.Shape(points.map(p => new T.Vector2(...p)));
 const WOOD = 0xa9683a, RUBBER = 0xc93a2b, SHARK = 0x6f9fd0, CLOTH = 0xc9a06a, STONE = 0xd9d6ec, CRATER = 0xb4afd0;
-
-export const NEW_GUNS = ['plunger', 'stapler', 'mower', 'bowling', 'shark', 'trident', 'voodoo'];
-export const THRUST = new Set(['lance', 'plunger', 'shark', 'trident']); // werden nach vorne gestoßen
-export const NEW_SIZE = { plunger: .72, stapler: .72, goose: .62, mower: .56, bowling: .8, shark: .62, trident: .74, voodoo: .68, scythe: .47, moon: .52 };
 
 function cup(g, z = 0) {
   turned(add(g, tube(.07, .2, .13, 20), RUBBER, [0, 0, z + .06]), -Math.PI / 2);

@@ -1,4 +1,4 @@
-// Ein Prozess pro Arena. Ohne externen Dienst, Konten oder Datenbank.
+// Ein Prozess für Seite und Räume. Ohne externen Dienst, Konten oder Datenbank.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';

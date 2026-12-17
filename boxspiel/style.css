@@ -177,9 +177,8 @@ th { font-weight: 700; }
 :is(#end,#pause,#break,#connection) h2 { padding: 0; }
 
 /* Zwei identische Anzeigen für beide Ego-Perspektiven */
-#game, #boards, .board, .splat, .hurt, .blind { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#game, #boards, .splat, .hurt, .blind { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 #boards { display: flex; }
-.board { position: relative; flex: 1; container: board / size; isolation: isolate; }
 #game button { pointer-events: auto; }
 #pauseKey { position: absolute; bottom: var(--edge); right: var(--edge); width: 43px; font-size: 1rem; }
 .hud { position: absolute; top: max(2.5cqh,env(safe-area-inset-top)); left: 2.4cqw; right: 2.4cqw; display: flex; justify-content: space-between; align-items: flex-start; gap: 1.7cqw; }
@@ -195,7 +194,6 @@ th { font-weight: 700; }
 .label i { width: .62em; height: .62em; background: #ded1cf; border-radius: 50%; border: 2px solid var(--ink); }
 .charge i, .event i { position: absolute; inset: 0; transform-origin: left; background: var(--health); }
 .low .st { background: var(--coral); }
-.enemy :is(.meter,.label) { flex-direction: row-reverse; }
 .time { background: var(--yellow); text-align: center; min-width: 100px; padding: 9px 16px 10px; align-self: flex-start; }
 .time small { display: block; text-transform: uppercase; font-size: .78rem; font-weight: 700; letter-spacing: .045em; white-space: nowrap; }
 .time b { display: block; font: 400 clamp(24px,4.38cqh,42px)/1.1 Titan, sans-serif; font-variant-numeric: tabular-nums; }
@@ -210,7 +208,7 @@ th { font-weight: 700; }
 .say.bad { color: #ff8871; }
 .say.count { top: 34%; font-size: min(28cqw,21cqh); color: var(--paper); }
 .streak { top: 26%; left: 12%; font-size: min(3.75cqw,4.7cqh); transform: translateX(-50%) rotate(-9deg); }
-.event, .charge, .hintLine {
+.event,.charge,.hintLine {
   position: absolute; display: flex; align-items: center; gap: .4em; width: max-content; max-width: 94%;
   bottom: 15%; left: 50%; transform: translateX(-50%);
   color: var(--paper); background: #1b1f3bf2; border: 2px solid var(--ink); border-radius: 16px; font-size: clamp(15px,2cqh,20px);
@@ -237,7 +235,6 @@ th { font-weight: 700; }
 .hurt { opacity: 0; box-shadow: inset 0 0 min(19cqw,19cqh) 4cqh var(--red); }
 .calm .hurt { box-shadow: inset 0 0 54px 12px var(--red); }
 .splat { background: url('assets/splat.svg') center / 100% 100%; opacity: 0; }
-body[data-mode=play]:not(.touch,.split) canvas { cursor: none; }
 #aim { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border: 3px solid var(--ink); border-radius: 50%; background: #fff6e330; box-shadow: inset 0 0 0 3px var(--paper); }
 #aim span { position: absolute; left: 32px; padding: 1px 7px 2px; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; font-size: 13px; }
 #aim.low { box-shadow: inset 0 0 0 3px var(--coral); }
@@ -255,6 +252,8 @@ body[data-mode=play]:not(.touch,.split) canvas { cursor: none; }
 #touch button.pressed, #touch [aria-pressed=true] { background: var(--yellow); transform: translateY(2px); box-shadow: none; }
 #stick { grid-column: span 3; justify-self: center; display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 4px; border: 2.5px solid var(--ink); border-radius: 50%; background: #fff6e37a; touch-action: none; }
 #stick i { width: 40px; height: 40px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--paper); pointer-events: none; }
+[data-action=back] { grid-column: span 3; }
+#touch [data-action=special] { background: var(--yellow); }
 .touch #pauseKey { bottom: auto; top: 21%; right: 9px; }
 .touch .charge { bottom: 143px; }
 .touch .say:not(.big,.count) { top: 53%; }
