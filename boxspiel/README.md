@@ -23,7 +23,8 @@ Fights are in first person. Everyone walks in through their gate while the count
 | Tab | Lock on to an enemy |
 | G | Taunt |
 | A and D, left and right arrows or mouse wheel while dead | Browse all own weapons for the next life |
-| 1 to 0 | One of the first ten own weapons for the next life |
+| 1 to 0 | Weapon on the current page for the next life |
+| Q / E while dead | Previous / next page of ten weapons |
 | P or Esc | Pause |
 
 - You start with Wood Axe, Pistol and Shield. The other 27 weapons only come from the slot machine in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
@@ -41,10 +42,11 @@ Fights are in first person. Everyone walks in through their gate while the count
 Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are only a few percent stronger on average.
 
 - Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon, and a kill with The Moon wins. You choose 10, 20 or all 30 weapons. Matches without a clock end after 20 minutes at the latest.
+- **Test weapons** in the menu opens a practice arena with all weapons, including locked ones. The dummy has 1000 health and never fights back. It heals after four seconds without a hit. Ultimates refill almost at once and abilities recharge four times as fast. Scroll or press V and B to switch weapons, P shows them all. The display at the top counts damage and damage per second. You earn no coins here.
 - **Play without a mouse** (when starting a match and in the settings) always aims at the nearest enemy. Tab switches targets. J, K and L are attack, ability and ultimate.
 - Events: Thunderstorm, Ice Age with drifting controls, Sawmill, Meteor Shower, Moon Gravity, Blood Frenzy, Blackout and Weapon Roulette.
 - After a match, a short highlight replay shows the winner's best moment, such as a multikill, a clutch at low health or the winning kill. A click or Space skips it. There is none after a draw or if the winner has no kills.
-- Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
+- Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people, or choose two to four fighters including bots. The host sets the mode, the time (1 to 20 minutes) or the goal (any number, such as 7 kills), bot strength, random events, own or random weapons, health, respawn time and how fast ultimates charge. Prizes shrink for matches shorter than two minutes or with a goal below the smallest preset. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
 - The settings can replace blood and organs with confetti and turn off camera shake.
 
 ## Running and testing

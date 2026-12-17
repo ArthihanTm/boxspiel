@@ -48,6 +48,7 @@
       <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#target"/></svg>Vs bots<svg><use href="assets/icons.svg#right"/></svg></button>
       <button class="btn teal big" id="multi"><svg><use href="assets/icons.svg#duel"/></svg>Online<svg><use href="assets/icons.svg#right"/></svg></button>
     </nav>
+    <div id="extras"><button class="btn" id="practice"><svg><use href="assets/icons.svg#target"/></svg>Test weapons</button></div>
   </section>
   <div id="stage" aria-hidden="true"></div>
   <section class="picker" aria-label="Your fighter">
@@ -94,7 +95,7 @@
     <div id="ult" class="skill"><b id="ultTime"></b><svg><use href="assets/icons.svg#bolt"/></svg><kbd>F</kbd><span id="ultName"></span></div>
   </section>
   <div id="hintLine" hidden></div>
-  <section id="dead" hidden><h2 id="deadBy"></h2><p id="deadIn"></p><div id="picks"></div><b id="pickName"></b><small id="pickHint"><kbd>A</kbd> <kbd>D</kbd> or scroll to choose</small></section>
+  <section id="dead" hidden><h2 id="deadBy"></h2><p id="deadIn"></p><div id="picks"></div><div id="pagesBox"><div id="pages"><button id="pagePrev" aria-label="Previous page"><svg><use href="assets/icons.svg#left"/></svg><kbd>Q</kbd></button><span id="pageText"></span><button id="pageNext" aria-label="Next page"><kbd>E</kbd><svg><use href="assets/icons.svg#right"/></svg></button></div></div><b id="pickName"></b><small id="pickHint"><kbd>1</kbd> to <kbd>0</kbd>, <kbd>A</kbd> <kbd>D</kbd> or scroll to choose</small></section>
   <div id="touch">
     <div id="look"></div>
     <div id="stick"><i></i></div>
@@ -199,7 +200,8 @@
     <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>L</kbd></dd></div>
     <div><dt>Lock on to enemy</dt><dd><kbd>Tab</kbd></dd></div>
     <div><dt>Hype the crowd</dt><dd><kbd>G</kbd></dd></div>
-    <div><dt>Weapon for your next life</dt><dd><kbd>A</kbd> <kbd>D</kbd> or scroll while dead, <kbd>1</kbd> to <kbd>0</kbd></dd></div>
+    <div><dt>Weapon for your next life</dt><dd>While dead: <kbd>1</kbd> to <kbd>0</kbd>, <kbd>A</kbd> <kbd>D</kbd> or scroll</dd></div>
+    <div><dt>Next weapon page</dt><dd>While dead: <kbd>Q</kbd> <kbd>E</kbd></dd></div>
   </dl>
   <p>No room for a mouse? Turn on <b>Play without a mouse</b> in the settings. It always aims at the nearest enemy, and Tab switches targets.</p>
   <p>Each kill earns one coin, a win earns a lot, and second and third place earn a few. Spend them at the slot machine in the menu to win new weapons. You can’t buy weapons directly.</p>
@@ -210,6 +212,7 @@
 <dialog id="pause" aria-labelledby="pauseTitle">
   <h2 id="pauseTitle">Paused</h2>
   <p id="pauseNote" hidden>The online match keeps going.</p>
+  <div id="trials" hidden></div>
   <button id="resume" class="btn yellow wide">Continue</button>
   <button id="pauseControls" class="btn wide">Controls</button>
   <button id="pauseSettings" class="btn wide">Settings</button>

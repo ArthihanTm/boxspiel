@@ -2,7 +2,7 @@
 // entscheidet der Server. Freie Plätze übernehmen Bots, in privaten Räumen nur auf Wunsch.
 import { randomBytes, randomInt } from 'node:crypto';
 import { createBrawl, step, snapshot, cleanInput, retire, SEATS } from '../js/brawl/sim.js';
-import { WEAPONS, MODES, TIMES, ENDS, weaponId } from '../js/brawl/weapons.js';
+import { WEAPONS, MODES, ENDS, RULES, DEFAULTS, cleanGoal, isTime, weaponId } from '../js/brawl/weapons.js';
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
 
@@ -27,7 +27,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
   // Schnelle Spiele bekommen einen zufälligen Modus, nie zweimal denselben hintereinander
   function shuffle(room) {
     const list = Object.keys(MODES).filter(k => k !== room.options.mode);
-    room.options.mode = list[randomInt(list.length)];
+    room.options.mode = list[randomInt(list.length)]; room.options.goal = MODES[room.options.mode].goals[0];
   }
   function vacate(p) {
     const { room } = p, f = room.match?.fighters[p.seat];
@@ -41,13 +41,14 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
   function begin(room) {
     const { options } = room, seed = randomInt(2 ** 32), names = botNames(SEATS, seed);
     room.strict = !options.fill;
-    if (room.strict) { // ohne Bots rücken die Anwesenden auf die vorderen Plätze
+    const count = options.mode === 'team' ? SEATS : Math.max(options.size, humans(room).length);
+    if (room.strict || count < SEATS) { // die Anwesenden rücken auf die vorderen Plätze
       const here = online(room);
-      if (here.length < 2) return;
+      if (room.strict && here.length < 2) return;
       [...here, ...humans(room).filter(p => !p.ws), null, null, null, null].slice(0, SEATS).forEach((p, i) => { room.seats[i] = p; if (p) p.seat = i; });
       for (const p of here) send(p.ws, { type: 'seat', seat: p.seat, token: p.token });
     }
-    const players = (room.strict ? online(room) : room.seats).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, bot: !p.ws }
+    const players = (room.strict ? online(room) : room.seats.slice(0, count)).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, bot: !p.ws }
       : { name: names[i], skin: i, weapon: randomInt(WEAPONS.length), bot: true });
     room.match = createBrawl({ ...options, players, seed });
     room.match.key = randomBytes(6).toString('hex'); // damit ein Sieg nur einmal ausgezahlt wird
@@ -111,13 +112,14 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
         info(room);
       }
       if (msg.type === 'options' && host && !room.open && !room.match) {
-        const { mode, end, goal, time, level, fill } = msg;
+        const { mode, end, goal, time, level, fill, size } = msg;
         if (typeof fill === 'boolean') room.options.fill = fill;
         if (ENDS.includes(end)) room.options.end = end;
         if (Object.hasOwn(MODES, mode)) room.options.mode = mode;
-        const { goals } = MODES[room.options.mode];
-        room.options.goal = goals.includes(goal) ? goal : goals[0];
-        if (TIMES.includes(time)) room.options.time = time;
+        room.options.goal = cleanGoal(room.options.mode, goal);
+        if (isTime(time)) room.options.time = time;
+        if ([2, 3, 4].includes(size)) room.options.size = size;
+        for (const [k, r] of Object.entries(RULES)) if (r.list.some(o => o[0] === msg[k])) room.options[k] = msg[k];
         if (Object.hasOwn(LEVELS, level)) room.options.level = level;
         info(room);
       }
@@ -151,7 +153,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
     if (rooms.size >= 128) return error('full');
     let code;
     do { code = makeCode(); } while (rooms.has(code));
-    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', end: 'time', goal: 15, time: 180, level: 'mittel', fill: true }, match: null, begin: Date.now() + wait, events: [] };
+    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', end: 'time', goal: 15, time: 180, level: 'mittel', fill: true, size: SEATS, ...DEFAULTS }, match: null, begin: Date.now() + wait, events: [] };
     if (open) shuffle(room);
     rooms.set(code, room);
     assign(ws, room, msg);

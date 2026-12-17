@@ -38,7 +38,6 @@ export function uiSound(kind) {
   if (!on || document.body.dataset.mode==='pause') return;
   startAudio(false);
   if (!ctx) return;
-  if (kind==='buy') [523,659,784,1047].forEach((n,i)=>tone(n,n*1.01,.28,.16,'triangle',i*.06));
-  else if (kind==='select') tone(340,640,.12,.11,'triangle');
+  if (kind==='select') tone(340,640,.12,.11,'triangle');
   else tone(kind==='toggle'?730:470,250,.082,.07);
 }

@@ -1,8 +1,9 @@
+import { DUMMY_HP, dummyBot, practicePlayers, swap } from '../js/brawl/practice.js';
 import { pathAssist } from '../js/brawl/input.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { placement, createBrawl, step, snapshot, cleanInput, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
-import { WEAPONS, MODES, RARITY, indexOf } from '../js/brawl/weapons.js';
+import { WEAPONS, MODES, RARITY, indexOf, worth } from '../js/brawl/weapons.js';
 import { EVENTS, WARN } from '../js/brawl/events.js';
 import { createBot, LEVELS } from '../js/brawl/bots.js';
 
@@ -90,6 +91,24 @@ test('Türen, Seelenschritt, falscher Ausgang und Deckung vor dem Mond', () => {
     Object.assign(b, hide ? { x: pillar.x * 1.17, z: pillar.z * 1.17 } : { x: 4, z: -4 }, { safe: 0 }); run(m, .2); return b.deaths;
   };
   assert.equal(fall(false), 1); assert.equal(fall(true), 0);
+});
+test('Übungspuppe: hält still, steckt viel ein und heilt, jede Waffe trifft', () => {
+  const make = w => { const m = createBrawl({ players: practicePlayers('A', 0, w), practice: true, seed: 5 }); return m; };
+  const go = (m, secs, input = () => ({})) => { for (let k = 0; k < secs * 60; k++) step(m, [{ move: [0, 0], yaw: Math.PI, ...input(k) }, dummyBot(m, 1)], 1 / 60); };
+  WEAPONS.forEach((w, i) => {
+    for (const key of ['attack', 'ability', 'ult']) { const m = make(i), [a, d] = m.fighters; a.z = d.z + Math.min(w.near, 2); let low = d.hp, died = 0; go(m, 3, k => { low = Math.min(low, d.hp); died += d.deaths; return { [key]: key === 'attack' || k < 2 }; });
+      if (key === 'attack') assert.ok(low < 980 || died, w.id); assert.ok(a.deaths === 0 || key !== 'attack', w.id); }
+  });
+  const m = make(indexOf('hammer')), [a, d] = m.fighters; a.z = d.z + 1.8; go(m, 3, () => ({ attack: true })); assert.ok(d.hp < 950 && d.alive);
+  swap(m, indexOf('moon')); assert.equal(WEAPONS[a.weapon].id, 'moon'); go(m, 8); assert.equal(d.hp, DUMMY_HP); assert.ok(Math.hypot(d.x, d.z - 8.6) < .7); assert.equal(a.hp, 100);
+  go(m, 1500); assert.equal(m.phase, 'fight');
+});
+test('Eigene Regeln: Leben, Wiederkehr, Ultimates und Zufallswaffen', () => {
+  const m = createBrawl({ players: players(), events: false, goal: 7, health: 300, respawn: 1, ults: 0, random: true, seed: 3 }), seen = new Set(); run(m, INTRO + .1); const [a, b] = m.fighters;
+  assert.equal(m.goal, 7); assert.equal(a.hp, 300); run(m, 3); assert.equal(a.ult, 0);
+  for (let i = 0; i < 6; i++) { b.safe = 0; hurt(m, b, 999, 0, { weapon: 0 }, none); assert.ok(!b.alive); assert.ok(a.hp <= 300); run(m, 1.1); assert.ok(b.alive && b.hp === 300); seen.add(b.weapon); }
+  assert.ok(seen.size > 2); b.safe = 0; hurt(m, b, 999, 0, { weapon: 0 }, none); run(m, .1); assert.equal(m.phase, 'end');
+  assert.equal(worth({ mode: 'ffa', end: 'goal', goal: 1 }), .1); assert.equal(worth({ mode: 'ffa', end: 'time', time: 60, goal: 10 }), .5); assert.equal(worth({ mode: 'ffa', end: 'goal', goal: 40 }), 1);
 });
 test('Papierkram näht alles wieder an', () => {
   const m = duel(indexOf('stapler'), 5), f = m.fighters[0]; Object.assign(f, { lost: 63, hp: 12, ult: 100 }); run(m, .1, () => [{ ...look, ult: true }]); assert.equal(f.lost, 0); assert.ok(f.hp > 99);

@@ -1,6 +1,6 @@
 // Angriffe, Fähigkeiten und Ultimates der zweiten Waffenlieferung, dazu Flüche wie Blindheit oder Furcht.
 import { WEAPONS } from './weapons.js';
-import { aimAt, blast, enemies, groundAt, hurt, melee, put, sever, untouchable, SPIN, R, BLOCKS } from './sim.js';
+import { aimAt, blast, enemies, groundAt, hurt, melee, put, sever, untouchable, SPIN, R, BLOCKS, full } from './sim.js';
 import { ahead, cast, channel, onTarget, rotate, shoot, shot, wave } from './skills.js';
 
 const idOf = f => WEAPONS[f.weapon].id, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -112,7 +112,7 @@ export function ultimateNew(m, f, emit) {
   switch (idOf(f)) {
     case 'plunger': channel(f, 'clog', 1.3); break;
     case 'stapler':
-      f.hp = 100; f.lost = 0; f.bleed = f.burn = 0; emit('mend', { who: f.id });
+      f.hp = full(f); f.lost = 0; f.bleed = f.burn = 0; emit('mend', { who: f.id });
       channel(f, 'staples', 1.8); break;
     case 'goose': shoot(m, f, 'goose', aimAt(m, f, 16), { speed: 8, dmg: 24, life: 6, r: .6, roll: .45, gore: 1.3, home: 10, pierce: true, again: .55, knock: 2 }); cast(f, .4); break;
     case 'mower': channel(f, 'mulch', 3); break;
@@ -156,7 +156,7 @@ export function channelNew(m, f, c, pulse, dt, emit) {
     case 'ritual': if (pulse(.4)) for (const e of enemies(m, f)) { emit('stab', { who: f.id, to: e.id }); hurt(m, e, 14, f.id, { weapon: f.weapon, gore: 1, far: true }, emit); } break;
     case 'harvest': if (pulse(.9)) {
       emit('reap', { who: f.id, r: 7.5 });
-      for (const e of enemies(m, f)) if (gap(e, f) < 7.5) { const low = e.hp < 50; hurt(m, e, low ? 999 : 54, f.id, { weapon: f.weapon, gore: 1.2, how: low ? 'head' : undefined }, emit); }
+      for (const e of enemies(m, f)) if (gap(e, f) < 7.5) { const low = e.hp < full(e) / 2; hurt(m, e, low ? 999 : 54, f.id, { weapon: f.weapon, gore: 1.2, how: low ? 'head' : undefined }, emit); }
     } break;
   }
 }
