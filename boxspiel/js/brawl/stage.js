@@ -155,7 +155,7 @@ export function makeStage() {
     }
     if (item) {
       item.t += dt;
-      const direct = kind !== 'shot', k = clamp(item.t / FLIGHT), act = strike(), lead = act.wind * (w.id === 'scythe' ? .78 : 1) + (direct ? 0 : TRAVEL);
+      const direct = kind !== 'shot', k = clamp(item.t / FLIGHT), act = strike(), lead = act.wind * (w.id === 'scythe' ? .88 : 1) + (direct ? 0 : TRAVEL);
       if (item.miss) spot.set(0, 2.02, .12); else reach(w.id, spot);
       const o = item.o; o.position.copy(item.from).lerp(spot, k); o.position.y += Math.sin(k * Math.PI) * (1.15 - .25 * spot.y);
       o.scale.setScalar(item.size * lerp(.45, 1, k)); o.rotation.x += item.spin.x * dt; o.rotation.y += item.spin.y * dt; o.rotation.z += item.spin.z * dt;
