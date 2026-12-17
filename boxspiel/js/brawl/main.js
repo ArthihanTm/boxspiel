@@ -14,6 +14,7 @@ import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
+import { FIGHTERS, bars } from './fighters.js';
 import { dummyBot, practicePlayers, swap } from './practice.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
@@ -63,8 +64,13 @@ const weaponButtons = new Map(SORTED.map(i => {
 // Die Waffenkarte springt beim Wechsel kurz an
 const flip = () => { if (!document.body.classList.contains('calm')) $('card').animate([{ transform: 'translateY(7px) rotate(-.8deg)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.23,1.6,.32,1)' }); };
 const dots = BOXERS.map(() => $('choices').appendChild(document.createElement('i')));
+const gauges = bars(0).map(([name]) => { const d = document.createElement('div'), s = document.createElement('span'), t = document.createElement('div'), i = document.createElement('i'); s.textContent = name; t.className = 'gaugeBar'; t.append(i); d.append(s, t); $('statBars').append(d); return { d, i }; });
+function showStats() {
+  const me = FIGHTERS[pick.skin]; $('statKind').textContent = me.kind; $('statTrait').textContent = me.trait;
+  bars(pick.skin).forEach(([name, k, v], n) => { const g = gauges[n]; g.i.style.transform = `scaleX(${k})`; g.d.className = v > 1.001 ? 'up' : v < .999 ? 'down' : ''; const off = Math.round((v - 1) * 100); g.d.title = `${name}: ${off ? `${off > 0 ? '+' : ''}${off}%` : 'normal'}`; });
+}
 function show() {
-  const w = WEAPONS[seen], tier = RARITY[w.rarity], has = owns(stash, seen); $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin));
+  const w = WEAPONS[seen], tier = RARITY[w.rarity], has = owns(stash, seen); $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin)); showStats();
   weaponButtons.forEach((b, i) => { const got = owns(stash, i), w = WEAPONS[i]; const n = kit.indexOf(i), k = b.querySelector('kbd'); k.hidden = n < 0; k.textContent = n + 1; b.setAttribute('aria-pressed', n >= 0); b.classList.toggle('locked', !got); b.classList.toggle('seen', i === seen); b.setAttribute('aria-label', `${w.name}, ${RARITY[w.rarity].name}${got ? '' : ', not found yet'}`); });
   $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color); $('card').classList.toggle('mythic', w.rarity === 'mythic'); $('cardLock').hidden = has;
   $('equipped').hidden = !has; $('equippedText').textContent = kit[0] === seen ? 'Start weapon' : `Weapon ${kit.indexOf(seen) + 1}`;

@@ -1,11 +1,13 @@
 // Kills je Waffe in simulierten Bot-Kämpfen mit zufälligen Paarungen.
 // node tools/arena.js [Kämpfe]         -> nur messen
 // node tools/arena.js [Kämpfe] --tune  -> power in weapons.js schrittweise angleichen
+// node tools/arena.js [Kämpfe] --fighters -> Siege und Kills je Figur, jede mit zufälligen Waffen
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createBrawl, step } from '../js/brawl/sim.js';
 import { createBot } from '../js/brawl/bots.js';
 import { makeRng } from '../js/rng.js';
 import { WEAPONS, RARITY } from '../js/brawl/weapons.js';
+import { BOXERS } from '../js/roster.js';
 
 // Seltenere Waffen dürfen etwas stärker sein: angestrebte Kills im Vergleich zum Durchschnitt
 const AIM = { common: .95, uncommon: .97, rare: 1, epic: 1.03, legendary: 1.07, mythic: 1.1 };
@@ -15,7 +17,7 @@ function measure(offset) {
   for (let s = 0; s < N; s++) {
     const weapons = []; // jede Waffe gleich oft, nie zweimal im selben Kampf
     while (weapons.length < 4) { if (!bag.length) bag = [...WEAPONS.keys()].sort(() => rng() - .5); const i = bag.findIndex(w => !weapons.includes(w)); if (i < 0) bag = []; else weapons.push(bag.splice(i, 1)[0]); }
-    const m = createBrawl({ players: weapons.map(weapon => ({ name: '', weapon })), end: 'time', time: 180, seed: offset + s });
+    const m = createBrawl({ players: weapons.map((weapon, i) => ({ name: '', weapon, skin: i })), end: 'time', time: 180, seed: offset + s });
     const bots = weapons.map((_, i) => createBot(s % 2 ? 'schwer' : 'mittel', offset + s * 7 + i));
     while (m.phase !== 'end') {
       for (const e of step(m, bots.map((b, i) => b(m, i, DT)), DT)) if (e.type === 'kill') { kills++; if (['bolt', 'meteor', 'saws'].includes(e.weapon)) env++; }
@@ -25,6 +27,21 @@ function measure(offset) {
   }
   return { mean: kills / N / 4, stat, line: `${(kills / time * 60).toFixed(1)} Tode/min, ${(env / kills * 100).toFixed(0)}% durch Umgebung, ${(parts / kills).toFixed(2)} Teile je Tod` };
 }
+// Alle vier Figuren gegeneinander. Jede Waffengruppe wird viermal gespielt, reihum verteilt, damit nur die Figur zählt.
+function fighters(offset) {
+  const stat = BOXERS.map(() => ({ k: 0, d: 0, win: 0 })), rng = makeRng(offset); let n = 0;
+  for (let s = 0; s < N; s++) {
+    const guns = [...WEAPONS.keys()].sort(() => rng() - .5).slice(0, 4);
+    for (let turn = 0; turn < 4; turn++) {
+      const m = createBrawl({ players: guns.map((weapon, i) => ({ name: '', weapon, skin: (i + turn) % 4 })), end: 'time', time: 120, seed: offset + s }), bots = guns.map((_, i) => createBot(s % 2 ? 'schwer' : 'mittel', offset + s * 7 + i)); n++;
+      while (m.phase !== 'end') step(m, bots.map((b, i) => b(m, i, DT)), DT);
+      for (const f of m.fighters) { const t = stat[f.skin]; t.k += f.kills; t.d += f.deaths; if (m.result.winners.includes(f.id)) t.win += 1 / m.result.winners.length; }
+    }
+  }
+  const mean = stat.reduce((a, t) => a + t.k, 0) / 4;
+  stat.forEach((t, i) => console.log(BOXERS[i].name.padEnd(6), `Siege ${(t.win / n * 100).toFixed(1)}%  Kills ${(t.k / mean * 100).toFixed(0)}%  Kills je Tod ${(t.k / t.d).toFixed(2)}`));
+}
+if (process.argv.includes('--fighters')) { fighters(7e5); process.exit(); }
 if (tune) for (let r = 0; r < 7; r++) {
   const { mean, stat } = measure(r * 5000 + 1e5);
   WEAPONS.forEach((w, i) => { w.power = Math.min(1.8, Math.max(.5, w.power * (AIM[w.rarity] * mean / (stat[i].k / stat[i].n)) ** .45)); });

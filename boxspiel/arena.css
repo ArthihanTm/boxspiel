@@ -515,3 +515,22 @@ body[data-mode=play].captured #c { cursor: none; }
 @media (max-aspect-ratio: 11/10) and (max-height: 700px) { #armory { top: 52.5%; } .btn.big { height: 6.4dvh; } #kit { --tile: 29px; } .armoryTitle { margin-block: 6px 4px; } #stage { height: 27dvh; } .picker { top: 44%; } }
 @media (min-aspect-ratio: 7/10) and (max-aspect-ratio: 11/10) and (min-height: 766px) { #weapons { grid-template-columns: repeat(12,minmax(0,1fr)); } #armory { top: 55%; } }
 @media (max-width: 520px) { #picks { max-width: 330px; margin: auto; } }
+
+/* Werte der Figur unter dem Namen, auf hohen Handys links neben der Bühne */
+.picker { bottom: 13%; }
+#stats { position: absolute; left: var(--right); bottom: 2.6%; transform: translateX(-50%); width: min(33vw,520px); padding: 7px 12px 8px; background: #231644d9; border: 3px solid var(--ink); border-radius: 15px; color: var(--paper); text-align: center; }
+#statBars { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+#statBars span { display: block; font-size: clamp(11px,.95vw,17px); font-weight: 650; line-height: 1.2; }
+.gaugeBar { height: 12px; margin-top: 3px; background: #120b2b; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.gaugeBar i { display: block; height: 100%; background: #b9a7f0; transform-origin: left; transition: transform 260ms var(--ease-out); }
+#statBars .up i { background: var(--teal); } #statBars .down i { background: var(--coral); }
+#stats p { margin: 6px 0 0; font-size: clamp(11px,.95vw,17px); line-height: 1.2; font-weight: 550; } #statKind { color: var(--yellow); }
+@media (max-height: 559px) and (orientation: landscape) {
+  .picker { bottom: 15%; } #stats { width: 32vw; padding: 3px 8px 4px; border-width: 2px; border-radius: 10px; bottom: 1.5%; } #statBars { gap: 6px; } #statBars span { font-size: 10px; } .gaugeBar { height: 7px; margin-top: 1px; border-width: 1px; } #stats p { margin-top: 2px; font-size: 10px; }
+}
+@media (max-aspect-ratio: 11/10) and (min-height: 500px) {
+  #stats { left: 8px; bottom: auto; top: 27%; transform: none; width: clamp(86px,23vw,150px); padding: 6px 8px 8px; border-width: 2px; border-radius: 12px; text-align: left; }
+  #statBars { grid-template-columns: 1fr; gap: 4px; } #statBars span, #stats p { font-size: clamp(10px,1.4dvh,14px); } .gaugeBar { height: 9px; margin-top: 1px; border-width: 1px; } #statKind { display: block; }
+}
+@media (max-aspect-ratio: 11/10) and (min-height: 500px) and (max-height: 720px) { #stats { top: 24%; } #statTrait { display: none; } }
+@media (max-aspect-ratio: 11/10) and (min-height: 500px) and (max-height: 850px) { #card dd { display: none; } } /* sonst verdeckt die Waffenkiste die Knöpfe */

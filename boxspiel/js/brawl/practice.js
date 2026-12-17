@@ -17,7 +17,7 @@ export function stepPractice(m, dt, emit) {
   const [f, d] = m.fighters;
   if (f.alive) { // Abklingzeiten laufen viermal so schnell, das Ultimate ist gleich wieder voll
     f.cd = Math.max(0, f.cd - 3 * dt); if (!f.ch) f.ult = Math.min(100, f.ult + 60 * dt);
-    f.hp = Math.min(100, f.hp + 15 * dt); if (f.hp >= 100 && f.lost) f.lost = 0;
+    f.hp = Math.min(f.max, f.hp + 15 * dt); if (f.hp >= f.max && f.lost) f.lost = 0;
   }
   if (!d.alive) { d.wait = Math.min(d.wait, 1.4); return; }
   d.calm = d.hp < d.seenHp ? 0 : d.calm + dt; d.seenHp = d.hp;

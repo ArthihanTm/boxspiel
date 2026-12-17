@@ -154,7 +154,7 @@ try {
   const number = title => h.locator('#roomOptions fieldset', { has: h.locator('legend', { hasText: title }) }).locator('.own input');
   await number('Time').fill('7'); await number('Time').press('Enter'); await until(v, () => document.querySelector('#roomOptions .own.on input')?.value === '7'); assert(await v.locator('#roomOptions .own input').isDisabled());
   await choose('Match ends', 'By kills'); await number('Goal').fill('3'); await v.locator('#leaveRoom').click(); await until(h, () => document.querySelectorAll('#seats > div:not(.empty)').length === 1); assert.equal(await number('Goal').inputValue(), '3', 'Tippen bleibt erhalten'); await number('Goal').press('Enter'); await h.waitForTimeout(150);
-  await choose('Fighters', '2'); await choose('Random events', 'Off'); await choose('Weapons', 'Random'); await choose('Health', '300'); await choose('Respawn', 'Fast'); await choose('Ultimates', 'Fast'); await shot(h, 'room-rules');
+  await choose('Fighters', '2'); await choose('Random events', 'Off'); await choose('Weapons', 'Random'); await choose('Health', '3x'); await choose('Respawn', 'Fast'); await choose('Ultimates', 'Fast'); await shot(h, 'room-rules');
   await click(h, 'beginRoom'); await fight(h); assert.deepEqual(await h.evaluate(() => { const m = arena.match; return [m.goal, m.events, m.random, m.fighters.length, m.fighters[0].max, m.back, m.fighters[0].rate]; }), [3, false, true, 2, 300, 1, 3]);
   assert.match(await h.locator('#goalText').textContent(), /Goal: 3 kills/); await shot(h, 'room-rules-fight'); await h.context().close(); await v.context().close();
   console.log('Eigene Regeln im Raum bestanden');

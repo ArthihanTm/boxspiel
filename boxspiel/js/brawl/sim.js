@@ -5,6 +5,7 @@ import { WEAPONS, MODES, LIMIT, cleanGoal, gunList, weaponId } from './weapons.j
 import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.js';
 import { useAbility, useUltimate, stepChannel, fire } from './skills.js';
 import { bewitched, crash, curse, sheltered, share, stepCurses, stepDoor } from './arsenal-skills.js';
+import { stats, LOW } from './fighters.js';
 import { reviveAt, setupPractice, stepPractice } from './practice.js';
 
 export const SPIN = Math.PI * 2, R = 17, GATE = 15.2, SEATS = 4;
@@ -40,7 +41,7 @@ export function cleanInput(d) {
     ability: !!(b & 8), ult: !!(b & 16), taunt: !!(b & 32), dodge: b & 64 ? -1 : b & 128 ? 1 : 0 };
 }
 
-export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', time = 180, events = true, seed = 1, practice = false, random = false, health = 100, respawn = RESPAWN, ults = 1 } = {}) {
+export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', time = 180, events = true, seed = 1, practice = false, random = false, health = 1, respawn = RESPAWN, ults = 1 } = {}) {
   mode = Object.hasOwn(MODES, mode) ? mode : 'ffa';
   const rng = makeRng(seed), { timed } = MODES[mode];
   if (!timed) end = 'goal';
@@ -57,7 +58,7 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
     kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, gone: false, swing: 0, ...fresh(),
   }));
   for (const f of m.fighters) {
-    if (health !== 100) f.hp = f.max = health;
+    f.hp = f.max = Math.round(100 * stats(f).hp * health);
     if (ults !== 1) f.rate = ults;
     if (m.random) f.weapon = Math.floor(rng() * WEAPONS.length);
     toGate(f, f.id, R + 5);
@@ -66,6 +67,11 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
   return m;
 }
 export const full = f => f.max ?? 100;
+// Ein anderer Spieler übernimmt den Platz mit seiner Figur, der Anteil am Leben bleibt
+export function reskin(f, skin) {
+  const share = f.hp / full(f), unit = full(f) / stats(f).hp;
+  f.skin = skin; f.max = Math.round(unit * stats(f).hp); f.hp = f.max * share;
+}
 const fresh = () => ({
   alive: true, wait: 0, safe: 0, hp: 100, st: 100, ult: 0, cd: 0, lost: 0, bleed: 0, burn: 0, burnBy: -1, stun: 0, slide: 0, giant: 0, rage: 0, slow: 0,
   act: null, ch: null, air: false, jumped: 0, sprint: false, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0, streak: 0, multi: 0, multiT: 0, hitBy: -1, hitT: 0, tauntCd: 0,
@@ -187,8 +193,8 @@ function stepFighter(m, f, input, dt, emit) {
   if (f.ch) stepChannel(m, f, dt, emit);
 
   const free = !f.stun && !entering;
-  if (free && input.dodge && f.act?.kind !== 'dodge' && f.st >= DODGE.cost && !f.ch && (f.lost & LEGS) !== LEGS) {
-    f.st -= DODGE.cost;
+  if (free && input.dodge && f.act?.kind !== 'dodge' && f.st >= DODGE.cost * stats(f).dodge && !f.ch && (f.lost & LEGS) !== LEGS) {
+    f.st -= DODGE.cost * stats(f).dodge;
     f.act = { kind: 'dodge', dir: input.dodge, t: 0, time: DODGE.time };
     emit('dodge', { who: f.id });
   }
@@ -225,7 +231,7 @@ function move(m, f, input, dt, ev, emit) {
   f.st = sprint ? Math.max(0, f.st - 16 * dt) : Math.min(100, f.st + (f.act ? 14 : 26) * dt);
   f.sprint = sprint;
   const busy = f.act?.kind === 'atk' ? (attackOf(f).loop ? .95 : .8) : f.act?.kind === 'taunt' ? 0 : 1;
-  const speed = (sprint ? MOVE.sprint : MOVE.walk) * [1, .66, .34][legs] * busy * (PACE[f.ch?.kind] ?? 1) * (f.slow ? .42 : 1) * (f.rage ? 1.2 : 1) * (ev === 'frenzy' ? 1.15 : 1) * (WEAPONS[f.weapon].atk.kind === 'melee' ? 1.14 : 1) / n;
+  const speed = (sprint ? MOVE.sprint : MOVE.walk) * (m.phase === 'intro' ? 1 : stats(f).speed) * [1, .66, .34][legs] * busy * (PACE[f.ch?.kind] ?? 1) * (f.slow ? .42 : 1) * (f.rage ? 1.2 : 1) * (ev === 'frenzy' ? 1.15 : 1) * (WEAPONS[f.weapon].atk.kind === 'melee' ? 1.14 : 1) / n;
   const s = Math.sin(f.yaw), c = Math.cos(f.yaw);
   let tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, grip = f.air ? 3.5 : f.slide ? 3 : ev === 'frost' ? 1.6 : 13;
   if (f.act?.kind === 'dodge') {
@@ -243,7 +249,7 @@ function move(m, f, input, dt, ev, emit) {
     f.vx += Math.sin(m.event.dir) * gust; f.vz += Math.cos(m.event.dir) * gust;
   }
   if (input.jump && !f.air && legs < 2 && !f.jumped) {
-    f.vy = MOVE.jump * (legs ? .8 : 1); f.air = true; f.jumped = .2; emit('jump', { who: f.id });
+    f.vy = MOVE.jump * Math.sqrt(stats(f).jump) * (legs ? .8 : 1); f.air = true; f.jumped = .2; emit('jump', { who: f.id });
   }
   f.vy -= MOVE.gravity * (f.float ? .07 : ev === 'moon' ? .32 : 1) * dt;
   f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
@@ -283,7 +289,7 @@ export const untouchable = f => f.safe > 0 || (f.act?.kind === 'dodge' && f.act.
 const covered = (f, p) => WEAPONS[f.weapon].id === 'shield' && (f.lost & ARMS) !== ARMS && !f.stun && f.ch?.kind !== 'bounce' && Math.abs(turn(Math.atan2(p.x - f.x, p.z - f.z) - f.yaw)) < 1.15;
 export const guarding = (f, p) => f.ch?.kind === 'guard' && covered(f, p);
 
-const charge = (f, n) => { f.ult = Math.min(100, f.ult + n * (f.rate ?? 1)); };
+const charge = (f, n) => { f.ult = Math.min(100, f.ult + n * (f.rate ?? 1) * stats(f).ult); };
 
 export function hurt(m, f, dmg, by, o, emit) {
   if (!f.alive || m.phase !== 'fight') return false;
@@ -297,8 +303,12 @@ export function hurt(m, f, dmg, by, o, emit) {
   if (a?.giant) dmg *= 1.7;
   if (f.giant) dmg *= .45;
   if (o.far && WEAPONS[f.weapon].atk.kind === 'melee') dmg *= .65; // Nahkämpfer halten Beschuss besser aus
+  // Werte der Figur. Sie machen aus einem Treffer, den 100 Leben aushalten, nie einen sofortigen Tod.
+  const base = dmg, max = full(f);
+  if (a && a !== f && !o.even) { const s = stats(a); dmg *= s.dmg * (f.hp < LOW * max ? s.finish : 1); }
+  if (f.hp >= max && base < max / stats(f).hp) dmg = Math.min(dmg, max - 1);
   if (a && a !== f) { f.hitBy = by; f.hitT = 3; charge(a, dmg * .15); if (a.rage && a.alive) a.hp = Math.min(full(a), a.hp + dmg * .3); }
-  const weight = f.giant ? .3 : 1;
+  const weight = (f.giant ? .3 : 1) * stats(f).push;
   if (o.kx || o.kz || o.ky) {
     f.vx += (o.kx ?? 0) * weight; f.vz += (o.kz ?? 0) * weight;
     if (o.ky) { f.vy = Math.max(f.vy, o.ky * weight); f.air = true; }

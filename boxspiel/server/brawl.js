@@ -1,7 +1,7 @@
 // Arenaräume für bis zu vier Spieler. Clients senden nur Eingaben, alles andere
 // entscheidet der Server. Freie Plätze übernehmen Bots, in privaten Räumen nur auf Wunsch.
 import { randomBytes, randomInt } from 'node:crypto';
-import { createBrawl, step, snapshot, cleanInput, retire, SEATS } from '../js/brawl/sim.js';
+import { createBrawl, step, snapshot, cleanInput, reskin, retire, SEATS } from '../js/brawl/sim.js';
 import { WEAPONS, MODES, ENDS, RULES, DEFAULTS, cleanGoal, isTime, weaponId } from '../js/brawl/weapons.js';
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
@@ -83,7 +83,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
     send(ws, { type: 'seat', seat, token: p.token });
     const f = room.match?.fighters[seat];
     if (f && !room.strict) { // Nachzügler übernehmen einen Bot, ohne Bots warten sie auf den nächsten Kampf
-      Object.assign(f, { bot: false, name: p.name, skin: p.skin, pick: p.weapon, before: f.kills });
+      reskin(f, p.skin); Object.assign(f, { bot: false, name: p.name, pick: p.weapon, before: f.kills });
       send(ws, { type: 'start', state: snapshot(room.match), late: true });
     }
     info(room);

@@ -167,7 +167,7 @@ export const isTime = t => whole(t / 60, MINUTES);
 export const RULES = {
   events: { name: 'Random events', def: true, list: [[true, 'On'], [false, 'Off']] },
   random: { name: 'Weapons', def: false, list: [[false, 'Your pick'], [true, 'Random', 'A new one every life.']] },
-  health: { name: 'Health', def: 100, list: [[50, '50'], [100, '100'], [200, '200'], [300, '300']] },
+  health: { name: 'Health', def: 1, list: [[1, 'Normal'], [2, '2x'], [3, '3x']] },
   respawn: { name: 'Respawn', def: 2.6, list: [[1, 'Fast'], [2.6, 'Normal'], [5, 'Slow']] },
   ults: { name: 'Ultimates', def: 1, list: [[0, 'Off'], [1, 'Normal'], [3, 'Fast']] },
 };

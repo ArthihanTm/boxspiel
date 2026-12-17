@@ -153,7 +153,7 @@ export function channelNew(m, f, c, pulse, dt, emit) {
       }
       if (pulse(.1)) { melee(m, f, { range: 2.1, arc: 1, dmg: 9, knock: 0, gore: 1.6 }, emit); shoot(m, f, 'meat', rotate(aimAt(m, f, 16, .1), (m.rng() - .5) * .28, (m.rng() - .5) * .12), { speed: 24, dmg: 11, life: .6, r: .22, gore: .9 }); }
       break;
-    case 'ritual': if (pulse(.4)) for (const e of enemies(m, f)) { emit('stab', { who: f.id, to: e.id }); hurt(m, e, 10 / WEAPONS[f.weapon].power, f.id, { weapon: f.weapon, gore: 0, far: true }, emit); } break; // genau 10 je Stich, ohne Abtrennen, sonst kämen Blutungen dazu
+    case 'ritual': if (pulse(.4)) for (const e of enemies(m, f)) { emit('stab', { who: f.id, to: e.id }); hurt(m, e, 10 / WEAPONS[f.weapon].power, f.id, { weapon: f.weapon, gore: 0, far: true, even: true }, emit); } break; // genau 10 je Stich, ohne Abtrennen, sonst kämen Blutungen dazu
     case 'harvest': if (pulse(.9)) {
       emit('reap', { who: f.id, r: 7.5 });
       for (const e of enemies(m, f)) if (gap(e, f) < 7.5) { const low = e.hp < full(e) / 2; hurt(m, e, low ? 999 : 54, f.id, { weapon: f.weapon, gore: 1.2, how: low ? 'head' : undefined }, emit); }
