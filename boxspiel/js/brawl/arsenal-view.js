@@ -18,6 +18,9 @@ export function arsenalView({ scene, gore, world, actors, pooled, effect, ringWa
     g.add(ring, hole, ...swirl); for (const o of g.children) o.position.y = 1.02;
     return Object.assign(g, { ring, hole, swirl });
   };
+  const board = () => { // Zielscheibe auf der Übungspuppe
+    const g = group(scene); [[.27, 0xfff6e3], [.2, 0xe2203f], [.13, 0xfff6e3], [.06, 0xe2203f]].forEach(([r, color], i) => { const o = new T.Mesh(new T.CylinderGeometry(r, r, .03, 28), new T.MeshBasicMaterial({ color })); o.rotation.x = Math.PI / 2; o.position.z = i * .012; g.add(o); }); return g;
+  };
   // Faden zwischen Puppe und Opfer
   function thread(a, b) {
     const p = a.clone(), q = b.clone();
@@ -62,6 +65,7 @@ export function arsenalView({ scene, gore, world, actors, pooled, effect, ringWa
       const puff = (n, at, o) => { if (rate(n)) gore.puff(at, 1, { grow: false, ...o }); };
       if (f.blind && !mine) { const o = get('suction'); over(1.62); o.position.set(tmp.x + s * .12, tmp.y, tmp.z + c * .12); o.rotation.set(Math.sin(time * 9) * .12, f.yaw + Math.sin(time * 12) * .12, 0); }
       if (!mine && m.fighters.some(p => p.alive && p.mark?.id === i)) { const o = get('pin'); o.position.copy(over(1.95)); o.rotation.set(.35, time * 2, .25); }
+      if (f.dummy) { const o = pooled('target', board); over(1.02); o.position.set(tmp.x + s * .36 * k, tmp.y, tmp.z + c * .36 * k); o.rotation.y = f.yaw; }
       if (f.dizzy) puff(16, over(2).add(tmp2.set(Math.sin(time * 7) * .45, 0, Math.cos(time * 7) * .45)), { ramp: [C.yellow, 0xffffff], speed: .2, size: .1, life: .4 });
       if (f.fear) puff(18, over(1.9).add(tmp2.set(rand(.3), 0, rand(.3))), { ramp: [0xffffff, 0x9fdcff], speed: 1.6, y: 2, size: .07, life: .45, rise: -7 });
       if (f.root) puff(9, over(.1), { ramp: [0xffffff, C.steel], speed: 1.2, size: .07, life: .3 });

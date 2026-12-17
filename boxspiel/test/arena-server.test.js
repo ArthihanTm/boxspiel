@@ -66,6 +66,18 @@ test('Privater Raum: Bots füllen auf, Nachzügler ersetzen Bots, Rückkehr nach
   assert.ok(before.state.fighters[0].z - f.z > 2.5, 'Sprint nach vorne');
 });
 
+test('Privater Raum: eigene Werte und Regeln, Unsinn wird verworfen', async t => {
+  const connect = await arena(t), a = await connect(); a.send({ type: 'create', name: 'A' }); await a.next('room');
+  const set = async o => { a.send({ type: 'options', ...o }); return (await a.next('room')).options; };
+  let o = await set({ mode: 'ffa', end: 'goal', goal: 7, time: 420, size: 2, events: false, random: true, health: 200, respawn: 1, ults: 0 });
+  assert.deepEqual([o.goal, o.time, o.size, o.events, o.random, o.health, o.respawn, o.ults], [7, 420, 2, false, true, 200, 1, 0]);
+  o = await set({ goal: 1e9, time: 61, size: 9, events: 'x', health: -5, respawn: 0, ults: 99, practice: true });
+  assert.deepEqual([o.goal, o.time, o.size, o.events, o.health, o.respawn, o.ults, o.practice], [10, 420, 2, false, 200, 1, 0, undefined]);
+  assert.equal((await set({ mode: 'lives', goal: 12 })).goal, 12); assert.equal((await set({ mode: 'crown' })).goal, 30);
+  await set({ mode: 'ffa', goal: 7 }); a.send({ type: 'begin' }); const { state } = await a.next('start');
+  assert.deepEqual([state.goal, state.events, state.fighters.length, state.fighters[0].hp, state.fighters[0].max], [7, false, 2, 200, 200]);
+});
+
 test('Öffentliche Suche startet mit Bots und legt Spieler zusammen', async t => {
   const connect = await arena(t, { wait: 300 }), a = await connect(), b = await connect();
   a.send({ type: 'search', name: 'A' });
@@ -106,4 +118,12 @@ test('Privater Raum ohne Bots: nur Anwesende kämpfen, Nachzügler warten, Gehen
   assert.deepEqual(end.state.result, { how: 'left', winners: [1] });
   await d.next('room', m => !m.playing); c.send({ type: 'begin' }); // C ist jetzt Gastgeber
   assert.deepEqual((await d.next('start')).state.fighters.map(f => f.name), ['C', 'D']);
+});
+
+test('Der Server liefert den Client, aber keine internen Dateien und kein Boxspiel', async t => {
+  const server = arenaServer(); t.after(() => new Promise(r => server.close(r)));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const get = async path => (await fetch('http://127.0.0.1:' + server.address().port + path)).status;
+  for (const path of ['/', '/js/rng.js', '/js/brawl/sim.js', '/vendor/fredoka.woff2']) assert.equal(await get(path), 200, path);
+  for (const path of ['/server.js', '/node_modules/ws/index.js', '/.git/config', '/server/brawl.js', '/boxen.html']) assert.equal(await get(path), 404, path);
 });

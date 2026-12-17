@@ -14,6 +14,13 @@ export function collection(data) {
 }
 export const owns = (state, i) => state.owned.includes(WEAPONS[i].id);
 export const ownedList = state => SORTED.filter(i => owns(state, i));
+// Drei verschiedene eigene Waffen kommen mit in den Kampf, die erste ist die Startwaffe.
+// saved sind gespeicherte Kennungen, first die Waffe aus der Zeit vor der Auswahl.
+export const KIT = 3;
+export function loadout(state, saved, first = -1) {
+  const old = Array.isArray(saved) ? saved.map(indexOf) : [first];
+  return [...new Set([...old.filter(i => i >= 0 && i < WEAPONS.length && owns(state, i)), ...ownedList(state)])].slice(0, KIT);
+}
 
 // Erst die Stufe nach ihren Prozenten, dann jede Waffe der Stufe gleich wahrscheinlich
 export function draw(rng = Math.random) {
@@ -31,9 +38,9 @@ export function roll(state, rng = Math.random) {
 }
 // result: { won, place, of, kills }. Zurück kommt die Aufteilung für die Anzeige.
 // key kennzeichnet einen Online-Kampf, damit Neuladen den Sieg nicht zweimal auszahlt
-export function reward(state, kind, { won, place, of, kills }, key = null) {
+export function reward(state, kind, { won, place, of, kills }, key = null, share = 1) {
   if (key && state.paid === key) return null;
-  const forKills = kills * PER_KILL, forPlace = won ? PRIZE[kind] ?? PRIZE.mittel : place < of ? PLACES[Math.max(2, place)] ?? 0 : 0;
+  const forKills = kills * PER_KILL, forPlace = Math.round(share * (won ? PRIZE[kind] ?? PRIZE.mittel : place < of ? PLACES[Math.max(2, place)] ?? 0 : 0));
   state.money += forKills + forPlace;
   if (key) state.paid = key;
   return { kills: forKills, place: forPlace, total: forKills + forPlace };

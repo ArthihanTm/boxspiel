@@ -15,6 +15,7 @@
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body data-mode="menu">
+<div id="backdrop" aria-hidden="true"><img src="assets/lamp.svg" alt=""><img src="assets/lamp.svg" alt=""></div>
 <canvas id="c" aria-label="3D arena"></canvas>
 <main id="menu" hidden>
   <header class="topbar">
@@ -30,15 +31,17 @@
 <svg class="logo" viewBox="0 0 560 270" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ff9a8a"/><stop offset=".3" stop-color="#ff4d5e"/><stop offset="1" stop-color="#c4132f"/></linearGradient>
-    <g id="first-word" transform="translate(32 196) skewX(-8)"><text textLength="496" lengthAdjust="spacingAndGlyphs" font-size="126">RAMPAWS</text></g>
+    <g id="first-word" transform="translate(32 196) skewX(-8)"><text id="rampaws" textLength="496" lengthAdjust="spacingAndGlyphs" font-size="126">RAMPAWS</text></g>
+    <clipPath id="letters"><use href="#rampaws" transform="translate(32 196) skewX(-8)" font-family="Titan, sans-serif"/></clipPath>
   </defs>
   <g stroke="#1b1f3b" stroke-linejoin="round" stroke-width="7" fill="#e2203f">
-    <path d="M190 84 92 40l36 38-38-1 92 36-22-29 30 2Z"/><path d="m370 84 98-44-36 38 38-1-92 36 22-29-30 2Z"/><circle cx="66" cy="70" r="8"/><circle cx="494" cy="70" r="8"/>
+    <path class="bolt" d="M190 84 92 40l36 38-38-1 92 36-22-29 30 2Z"/><path class="bolt" d="m370 84 98-44-36 38 38-1-92 36 22-29-30 2Z"/><circle cx="66" cy="70" r="8"/><circle cx="494" cy="70" r="8"/>
   </g>
-  <image href="assets/skull.svg" x="213" y="0" width="134" height="134"/>
+  <image class="skull" href="assets/skull.svg" x="213" y="0" width="134" height="134"/>
   <g stroke-linejoin="round" font-family="Titan, sans-serif" fill="#1b1f3b">
     <use href="#first-word" stroke="#1b1f3b" stroke-width="24" y="12"/><use href="#first-word" stroke="#1b1f3b" stroke-width="20"/>
     <use href="#first-word" stroke="#7d0c24" stroke-width="4" y="8" fill="#7d0c24"/><use href="#first-word" fill="url(#gold)" stroke="#ff7480" stroke-width="2"/>
+    <g clip-path="url(#letters)"><path class="glint" d="M-90 60h46l-60 150h-46Z" fill="#fff" opacity=".62"/></g>
     <path d="M92 212h392l-10 48H82Z" fill="#fff6e3" stroke="#1b1f3b" stroke-width="7"/>
     <text x="283" y="248" text-anchor="middle" font-size="33" textLength="350" lengthAdjust="spacingAndGlyphs" transform="skewX(-8) translate(35 0)">RAGING RAMPAGE</text>
   </g>
@@ -48,6 +51,7 @@
       <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#target"/></svg>Vs bots<svg><use href="assets/icons.svg#right"/></svg></button>
       <button class="btn teal big" id="multi"><svg><use href="assets/icons.svg#duel"/></svg>Online<svg><use href="assets/icons.svg#right"/></svg></button>
     </nav>
+    <div id="extras"><button class="btn" id="practice"><svg><use href="assets/icons.svg#target"/></svg>Test weapons</button></div>
   </section>
   <div id="stage" aria-hidden="true"></div>
   <section class="picker" aria-label="Your fighter">
@@ -58,7 +62,7 @@
   <section id="armory" aria-label="Your weapon">
     <div id="card" aria-live="polite">
       <div class="weaponState"><span id="cardTier" class="tier"></span>
-        <span id="equipped"><svg><use href="assets/icons.svg#check"/></svg>Equipped</span>
+        <span id="equipped"><svg><use href="assets/icons.svg#check"/></svg><b id="equippedText"></b></span>
         <span id="cardLock" hidden><svg><use href="assets/icons.svg#lock"/></svg>Preview</span>
       </div>
       <h2 id="cardName"></h2><p id="cardTag"></p>
@@ -67,7 +71,7 @@
         <div><dt><svg><use href="assets/icons.svg#bolt"/></svg><span id="cardUlt"></span></dt><dd id="cardUltText"></dd></div>
       </dl>
     </div>
-    <div class="armoryTitle"><span>Weapons</span><span id="weaponCount"></span></div>
+    <div class="armoryTitle"><span>Pick 3<small id="weaponCount"></small></span><div id="kit" role="group" aria-label="Your three weapons"></div></div>
     <div id="weapons"></div>
   </section>
 </main>
@@ -94,7 +98,7 @@
     <div id="ult" class="skill"><b id="ultTime"></b><svg><use href="assets/icons.svg#bolt"/></svg><kbd>F</kbd><span id="ultName"></span></div>
   </section>
   <div id="hintLine" hidden></div>
-  <section id="dead" hidden><h2 id="deadBy"></h2><p id="deadIn"></p><div id="picks"></div><b id="pickName"></b><small id="pickHint"><kbd>A</kbd> <kbd>D</kbd> or scroll to choose</small></section>
+  <section id="dead" hidden><h2 id="deadBy"></h2><p id="deadIn"></p><div id="picks"></div><div id="pagesBox"><div id="pages"><button id="pagePrev" aria-label="Previous page"><svg><use href="assets/icons.svg#left"/></svg><kbd>Q</kbd></button><span id="pageText"></span><button id="pageNext" aria-label="Next page"><kbd>E</kbd><svg><use href="assets/icons.svg#right"/></svg></button></div></div><b id="pickName"></b><small id="pickHint"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, <kbd>A</kbd> <kbd>D</kbd> or scroll to choose</small></section>
   <div id="touch">
     <div id="look"></div>
     <div id="stick"><i></i></div>
@@ -199,7 +203,8 @@
     <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>L</kbd></dd></div>
     <div><dt>Lock on to enemy</dt><dd><kbd>Tab</kbd></dd></div>
     <div><dt>Hype the crowd</dt><dd><kbd>G</kbd></dd></div>
-    <div><dt>Weapon for your next life</dt><dd><kbd>A</kbd> <kbd>D</kbd> or scroll while dead, <kbd>1</kbd> to <kbd>0</kbd></dd></div>
+    <div><dt>Weapon for your next life</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, while dead also <kbd>A</kbd> <kbd>D</kbd> or scroll</dd></div>
+    <div><dt>Switch weapon in the practice arena</dt><dd><kbd>V</kbd> <kbd>B</kbd> or scroll</dd></div>
   </dl>
   <p>No room for a mouse? Turn on <b>Play without a mouse</b> in the settings. It always aims at the nearest enemy, and Tab switches targets.</p>
   <p>Each kill earns one coin, a win earns a lot, and second and third place earn a few. Spend them at the slot machine in the menu to win new weapons. You can’t buy weapons directly.</p>
@@ -210,6 +215,7 @@
 <dialog id="pause" aria-labelledby="pauseTitle">
   <h2 id="pauseTitle">Paused</h2>
   <p id="pauseNote" hidden>The online match keeps going.</p>
+  <div id="trials" hidden></div>
   <button id="resume" class="btn yellow wide">Continue</button>
   <button id="pauseControls" class="btn wide">Controls</button>
   <button id="pauseSettings" class="btn wide">Settings</button>

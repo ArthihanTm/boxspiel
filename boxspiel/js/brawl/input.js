@@ -21,7 +21,7 @@ export function pathAssist(f, yaw, move, foe) {
   return { move: [Math.sin(a) * n, Math.cos(a) * n], jump };
 }
 
-export function controls({ playing, pause, pick, browsing, browse, lockOn }) {
+export function controls({ playing, pause, practice, pick, leaf: page, browsing, browse, lockOn }) {
   const canvas = $('c'), held = new Set(), taps = new Map();
   let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0;
 
@@ -32,18 +32,20 @@ export function controls({ playing, pause, pick, browsing, browse, lockOn }) {
 
   // Wer tot ist, blättert mit A und D, den Pfeilen oder dem Rad durch seine Waffen
   const leaf = dir => { if (performance.now() - leafAt < 90) return; leafAt = performance.now(); browse(dir); };
-  addEventListener('wheel', e => { if (playing() && browsing() && !e.ctrlKey && Math.abs(e.deltaY) > 3) leaf(Math.sign(e.deltaY)); }, { passive: true });
+  addEventListener('wheel', e => { if (playing() && (browsing() || practice()) && !e.ctrlKey && Math.abs(e.deltaY) > 3) leaf(Math.sign(e.deltaY)); }, { passive: true });
 
   addEventListener('keydown', e => {
     if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); pause(); return; }
     if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) lockOn(); return; }
+    if (practice() && (e.code === 'KeyV' || e.code === 'KeyB')) { e.preventDefault(); browse(e.code === 'KeyV' ? -1 : 1); return; }
     const dir = { left: -1, lookL: -1, right: 1, lookR: 1 }[KEYS[e.code]];
     if (dir && browsing()) { // eine Taste, die vom Laufen noch gedrückt ist, zählt nicht
       e.preventDefault(); if (!e.repeat) { leafKey = e.code; leafAt = 0; }
       if (leafKey === e.code) leaf(dir);
       return;
     }
+    if (browsing() && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if (!e.repeat) page(e.code === 'KeyQ' ? -1 : 1); return; }
     if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); return; }
     if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) tap(TAPS[e.code]); return; }
     if (/^Digit\d$/.test(e.code) && !e.repeat) pick((Number(e.code[5]) + 9) % 10);
