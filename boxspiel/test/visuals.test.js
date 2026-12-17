@@ -126,3 +126,30 @@ test('The scythe leads with its blade, level with the ground, whichever paw hold
     assert.ok(b.at.clone().sub(a.at).normalize().dot(b.blade) > .8, 'edge leads');
   }
 });
+
+test('Both paws swing the scythe in front of the body without crossing arms', () => {
+  const actor = gladiator(new T.Scene()), f = fighter('scythe'), poses = [];
+  for (let i = 0; i <= 60; i++) { const a = { ...attack(f, 0), time: .72 }; a.t = a.time * i / 60; poses.push({ act: a }, { ch: { kind: 'harvest', t: i / 40 } }); }
+  for (const pose of poses) {
+    actor.update({ ...f, ...pose }, 1 / 60, 0, { exact: true });
+    const body = visible(actor.holder, 'pawL').parent, [l, r] = ['pawL', 'pawR'].map(n => body.worldToLocal(position(actor.holder, n)));
+    const at = JSON.stringify(pose);
+    assert.ok(l.x - r.x > .02, 'arms cross ' + at);
+    for (const p of [l, r]) assert.ok(Math.hypot(p.x / .42, p.z / .35) > 1, 'paw inside the body ' + at);
+  }
+  const hands = makeHands();
+  for (const pose of poses.filter(p => p.act)) {
+    hands.update({ ...f, ...pose }, 1, 0, 16 / 9);
+    assert.ok(position(hands.scene, 'pawR').distanceTo(position(hands.scene, 'pawL')) > .19, 'paws overlap in first person');
+  }
+});
+
+test('A weapon in the mouth is held by the own snout, without loose teeth', () => {
+  for (const skin of BOXERS.keys()) {
+    const hands = makeHands(), f = { ...fighter('pistol'), skin, lost: 3 };
+    for (let i = 0; i < 60; i++) hands.update(f, 1 / 60, i / 60, 1.5);
+    const snout = visible(hands.scene, 'snout'), grip = visible(hands.scene, 'pistol').localToWorld(V(0, -.1, -.01));
+    assert.ok(new T.Box3().setFromObject(snout).containsPoint(grip), 'snout holds the grip');
+    hands.update({ ...f, lost: 1 }, 1 / 60, 1, 1.5); assert.throws(() => visible(hands.scene, 'snout'));
+  }
+});

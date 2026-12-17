@@ -2,7 +2,7 @@
 import { V, group, clamp, lerp } from '../art.js';
 import { makeBoxer } from '../boxers.js';
 import { weapon, paw, stump } from './models.js';
-import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, swinging } from './grip.js';
+import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, swinging } from './grip.js';
 import { size } from './sim.js';
 import { WEAPONS } from './weapons.js';
 
@@ -114,19 +114,22 @@ export function gladiator(scene) {
     }
     const scythe = id === 'scythe', both = scythe, edge = scythe ? mow(k, 0, 0, V()) : null;
     const hand = scythe ? V(k * .34, 1.2, .46) : V(k * .48, 1.11, .34), dir = scythe ? V(k * .06, 1, .05) : V(k * .13, 1, .13);
-    if (ch === 'harvest') return { hand: V(k * .3, 1.12, .48), dir: V(k * .75, .06, 1), both, edge: mow(k, k * .64, 1, edge) };
+    if (ch === 'harvest') return { hand, dir, both, edge: mow(k, reap(k, .72, hand, dir, 1).angle, 1, edge) };
     if (ch === 'blades') return { hand: V(k * .5, 1.2, .35), dir: V(k * 1.1, .05, .9) };
     if (a?.kind === 'atk' || a?.kind === 'cast') {
       const wind = a.kind === 'atk' ? a.wind : .12, q = a.t / wind;
       // ausholen, durchziehen, zurück
       const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
       const back = q < 1 ? 0 : ease(clamp((a.t - wind) / (a.time - wind) * 1.5 - .5));
-      const on = scythe ? swinging(a) : 1 - back;
-      const s = scythe ? k * -t * 1.15 : k * (a.n ? -1 : 1) * -t * 1.5, far = scythe ? .48 : .55;
-      hand.lerp(V(Math.sin(s) * (scythe ? .36 : far), 1.2, Math.cos(s) * far), on);
+      if (scythe) {
+        const on = swinging(a), { angle, twist } = reap(k, (t + 1) / 2, hand, dir, on);
+        mow(k, angle, on, edge);
+        return { hand, dir, both, edge, twist };
+      }
+      const on = 1 - back, s = k * (a.n ? -1 : 1) * -t * 1.5;
+      hand.lerp(V(Math.sin(s) * .55, 1.2, Math.cos(s) * .55), on);
       dir.normalize().lerp(V(Math.sin(s * 1.2), .12, Math.cos(s * 1.2)), on);
-      if (scythe) mow(k, s * 1.2, on, edge);
-      return { hand, dir, both, edge };
+      return { hand, dir };
     }
     if (ch === 'rush') return { hand: V(k * .3, 1.15, .5), dir: V(0, .1, 1) };
     return { hand, dir, both, edge };
@@ -179,6 +182,7 @@ export function gladiator(scene) {
 
     // Arme und Waffe
     const teeth = (f.lost & 3) === 3, k = k0, g = grip(f, k, time), id = WEAPONS[f.weapon].id;
+    if (g.twist && !teeth) { body.rotation.y += g.twist; pivot.rotation.y -= g.twist * .85; } // der Blick bleibt vorne
     if (teeth) { // ohne Arme im Maul, geschlagen wird mit dem ganzen Körper
       held.scale.setScalar(1); held.position.set(0, 1.52, .42); held.rotation.set(0, 0, Math.PI / 2 * .96);
       if (GUNS.has(id)) held.rotation.set(id === 'mower' ? rolling(1.52) : -(f.pitch ?? 0), 0, 0);

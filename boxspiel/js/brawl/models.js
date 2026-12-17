@@ -21,7 +21,6 @@ export function paw(parent, spec, side) {
   return bake(g);
 }
 
-export const TOOTH = BONE;
 const outline = points => new T.Shape(points.map(p => new T.Vector2(...p)));
 const builders = {
   ...newBuilders,

@@ -78,6 +78,15 @@ export const swinging = a => a?.kind !== 'atk' && a?.kind !== 'cast' ? 0
 // nach vorne, im Schwung liegt es flach und eilt dem Stiel voraus.
 export const mow = (k, angle, on, out, rest = -.35) => out.set(-k * (lerp(rest, Math.cos(angle), on) + 2.4 * on * (1 - on)), 0, lerp(.8, k * Math.sin(angle), on));
 
+// Sensenschwung des ganzen Kämpfers. u läuft vom Ausholen (0) bis zum Ende des Hiebs (1).
+// Beide Pfoten bleiben auf ihrer Seite vor dem Bauch, den Rest des Bogens macht der Oberkörper.
+export function reap(k, u, hand, dir, on) {
+  const angle = lerp(1.5, .45, u), z = lerp(.47, .63, u), x = k * Math.sin(angle), f = Math.cos(angle);
+  hand.lerp(offset.set(x * .25, 1.1, z + f * .25), on); hand.z += .4 * on * (1 - on); // im Bogen um den Bauch herum
+  dir.normalize().lerp(offset.set(x, .1, f), on);
+  return { angle: k * angle, twist: k * lerp(.45, -.95, u) * on };
+}
+
 // Die Fläche am Hammer und beide Axtschneiden sind entlang +X modelliert.
 // Erst um den Stiel drehen, dann mit dem Stiel durch den Schlagbogen führen.
 export function hold(model, id, hand, dir, scale, tilt = 0, turn = 0, edge = null) {
