@@ -47,6 +47,16 @@ export function brawlSound(e, near = 1, own = false) {
     case 'blink': o(900, 120, .25, .2, 'triangle'); b(2600, .2, .14, 'highpass'); break;
     case 'reap': b(1100, .4, .5, 'bandpass', .7); o(500, 90, .4, .25, 'sawtooth'); break;
     case 'bite': b(500, .25, .6, 'bandpass', 1.5); o(220, 60, .2, .4); break;
+    case 'perk':
+      if (['candy', 'parts', 'meat'].includes(e.id)) { o(520, 780, .1, .16, 'triangle'); o(780, 1180, .14, .14, 'triangle', .08); }
+      else if (e.id === 'nine' || e.id === 'final') [392, 523, 784].forEach((f, i) => o(f, f * 1.04, .3, .2, 'sawtooth', i * .08));
+      else if (e.id === 'headless') { b(700, .3, .5, 'bandpass', 2); o(700, 180, .5, .22, 'sawtooth'); cheer(.3); }
+      else if (e.id === 'potato') for (const t of [0, .12]) o(1250, 1250, .06, .16, 'square', t);
+      else if (e.id === 'chicken') for (let i = 0; i < 4; i++) o(620 + i * 60, 420, .07, .16, 'square', i * .09);
+      else if (e.id === 'rope') { o(600, 140, .25, .2, 'triangle'); b(400, .15, .3); }
+      else if (e.id === 'sauce') b(2200, .25, .25, 'bandpass', .8);
+      else if (e.id === 'crowd') cheer(.5);
+      break;
     case 'mend': b(3000, .12, .26, 'bandpass', 2); o(400, 900, .4, .14, 'triangle'); break;
     case 'curse': if (own) o({ blind: 160, root: 300, fear: 700, dizzy: 420, float: 260 }[e.kind] ?? 500, e.kind === 'float' ? 900 : 120, .3, .16, 'triangle'); break;
     case 'arc': b(4600, .1, .3, 'highpass'); break;

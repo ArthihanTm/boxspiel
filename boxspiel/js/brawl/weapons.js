@@ -169,6 +169,7 @@ export const RULES = {
   random: { name: 'Weapons', def: false, list: [[false, 'Your pick'], [true, 'Random', 'A new one every life.']] },
   health: { name: 'Health', def: 1, list: [[1, 'Normal'], [2, '2x'], [3, '3x']] },
   respawn: { name: 'Respawn', def: 2.6, list: [[1, 'Fast'], [2.6, 'Normal'], [5, 'Slow']] },
+  perks: { name: 'Perks', def: true, list: [[true, 'On'], [false, 'Off']] },
   ults: { name: 'Ultimates', def: 1, list: [[0, 'Off'], [1, 'Normal'], [3, 'Fast']] },
 };
 export const DEFAULTS = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.def]));

@@ -139,7 +139,7 @@ export function channelNew(m, f, c, pulse, dt, emit) {
       for (const e of enemies(m, f)) {
         const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz) || 1;
         if (d > 6.5 || !hurt(m, e, 34, f.id, { weapon: f.weapon, gore: 0, kx: dx / d * 7, kz: dz / d * 7, ky: 2.5 }, emit)) continue;
-        if (e.alive) sever(m, e, emit);
+        if (e.alive) sever(m, e, emit, f.id);
       }
     } break;
     case 'staples': if (pulse(.16)) for (let i = 0; i < 9; i++) {

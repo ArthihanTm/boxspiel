@@ -5,6 +5,7 @@ import { createBrawl, step, snapshot, cleanInput, reskin, retire, SEATS } from '
 import { WEAPONS, MODES, ENDS, RULES, DEFAULTS, cleanGoal, isTime, weaponId } from '../js/brawl/weapons.js';
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
+import { armBots, cleanFits, tidyFits } from '../js/brawl/perks.js';
 
 const DT = 1 / 60, HELD = 3; // Bits für Angriff und Sprint gelten, solange sie gehalten werden
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -48,8 +49,8 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
       [...here, ...humans(room).filter(p => !p.ws), null, null, null, null].slice(0, SEATS).forEach((p, i) => { room.seats[i] = p; if (p) p.seat = i; });
       for (const p of here) send(p.ws, { type: 'seat', seat: p.seat, token: p.token });
     }
-    const players = (room.strict ? online(room) : room.seats.slice(0, count)).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, bot: !p.ws }
-      : { name: names[i], skin: i, weapon: randomInt(WEAPONS.length), bot: true });
+    const players = armBots((room.strict ? online(room) : room.seats.slice(0, count)).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, perks: p.perks, bot: !p.ws }
+      : { name: names[i], skin: i, weapon: randomInt(WEAPONS.length), bot: true }));
     room.match = createBrawl({ ...options, players, seed });
     room.match.key = randomBytes(6).toString('hex'); // damit ein Sieg nur einmal ausgezahlt wird
     room.bots = players.map((_, i) => createBot(options.level, seed + i + 1));
@@ -78,12 +79,12 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
 
   function assign(ws, room, msg) {
     const seat = room.seats.findIndex(p => !p);
-    const p = { token: randomBytes(24).toString('hex'), seat, room, ws, name: cleanName(msg.name), skin: skinId(msg.skin), weapon: weaponId(msg.weapon), input: { b: 0 } };
+    const p = { token: randomBytes(24).toString('hex'), seat, room, ws, name: cleanName(msg.name), skin: skinId(msg.skin), weapon: weaponId(msg.weapon), perks: tidyFits(msg.perks), input: { b: 0 } };
     room.seats[seat] = p; ws.player = p; tokens.set(p.token, p);
     send(ws, { type: 'seat', seat, token: p.token });
     const f = room.match?.fighters[seat];
     if (f && !room.strict) { // Nachzügler übernehmen einen Bot, ohne Bots warten sie auf den nächsten Kampf
-      reskin(f, p.skin); Object.assign(f, { bot: false, name: p.name, pick: p.weapon, before: f.kills });
+      reskin(f, p.skin); room.match.fits[seat] = cleanFits(p.perks); Object.assign(f, { bot: false, name: p.name, pick: p.weapon, before: f.kills });
       send(ws, { type: 'start', state: snapshot(room.match), late: true });
     }
     info(room);

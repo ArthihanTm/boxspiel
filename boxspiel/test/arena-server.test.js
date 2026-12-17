@@ -1,3 +1,4 @@
+import { PERKS } from '../js/brawl/perks.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -76,6 +77,16 @@ test('Privater Raum: eigene Werte und Regeln, Unsinn wird verworfen', async t =>
   assert.equal((await set({ mode: 'lives', goal: 12 })).goal, 12); assert.equal((await set({ mode: 'crown' })).goal, 30);
   await set({ mode: 'ffa', goal: 7 }); a.send({ type: 'begin' }); const { state } = await a.next('start');
   assert.deepEqual([state.goal, state.events, state.fighters.length, state.fighters[0].hp, state.fighters[0].max], [7, false, 2, 200, 200]);
+});
+
+test('Perks: online dabei, Unsinn verworfen, vom Gastgeber abschaltbar', async t => {
+  const connect = await arena(t);
+  for (const on of [true, false]) {
+    const a = await connect(); a.send({ type: 'create', name: 'A', weapon: 0, perks: [[0, 3, 2], [0, 999, 1], 'x', [1, 2, 99]] }); await a.next('room');
+    a.send({ type: 'options', perks: on }); assert.equal((await a.next('room')).options.perks, on); a.send({ type: 'begin' }); await a.next('start');
+    const { state } = await a.next('state', m => m.state.t > .2); assert.equal(state.fits, undefined);
+    assert.deepEqual([state.fighters[0].perk, state.fighters[0].lv], on ? [PERKS[3].id, 2] : [undefined, undefined]); assert.equal(state.fighters.slice(1).every(f => f.perk), on); a.send({ type: 'leave' });
+  }
 });
 
 test('Öffentliche Suche startet mit Bots und legt Spieler zusammen', async t => {

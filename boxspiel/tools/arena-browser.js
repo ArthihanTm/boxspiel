@@ -117,6 +117,23 @@ try {
   await t.keyboard.press('p'); await click(t, 'quit'); await t.waitForSelector('#menu:not([hidden])'); assert.deepEqual(await t.evaluate(() => JSON.parse(localStorage['box-arena-wallet'] ?? '{"owned":[]}').owned.length <= 3), true);
   await t.locator('#weapons button[aria-label^="The Moon"]').click(); await click(t, 'practice'); await t.waitForTimeout(300); assert.equal(await me(t, 'weapon'), index('moon')); await t.context().close();
   console.log('Übungsplatz bestanden');
+  // Perks: drehen, auf eine Waffe stecken, im Kampf dabeihaben
+  const s = await page(), wallet = () => s.evaluate(() => JSON.parse(localStorage['box-arena-wallet']));
+  await s.evaluate(() => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 160, owned: [], perks: { corpse: 1, sharp: 2 } }))); await s.reload(); await s.waitForSelector('#menu:not([hidden])');
+  await click(s, 'openSlots'); await s.locator('#slotTabs [data-kind=perk]').click(); assert.equal(await s.locator('#price').textContent(), '75'); await shot(s, 'perk-slots');
+  await click(s, 'spin'); await s.waitForSelector('#useWeapon:not([hidden])'); assert((await wallet()).money >= 85); assert(await s.evaluate(() => { const d = document.getElementById('slots'); return d.scrollHeight <= d.clientHeight + 1; }), 'Perk-Automat passt ins Bild'); await shot(s, 'perk-won');
+  await click(s, 'slotInfo'); await s.waitForTimeout(250); await shot(s, 'perk-odds'); await s.locator('#slotOdds .close').click(); await click(s, 'useWeapon'); await s.waitForSelector('#perkBox[open]'); await s.waitForTimeout(300);
+  await s.locator('#perkGrid [aria-label^="Final Form"]').click(); const got = await s.locator('#perkGrid button:not(.locked)').count(); assert([2, 3].includes(got)); await s.locator('#perkGrid [aria-label^="Corpse Bomb"]').click(); await shot(s, 'perk-box'); await click(s, 'perkPut'); await s.waitForSelector('#perkBox:not([open])', { state: 'attached' });
+  assert.deepEqual((await wallet()).worn, { wood: 'corpse' }); await shot(s, 'perk-menu'); await s.reload(); await s.waitForSelector('#menu:not([hidden])'); assert.equal(await s.locator('#kit .badge:visible').count(), 1);
+  await click(s, 'solo'); await s.locator('#chaos').evaluate(e => { if (e.getAttribute('aria-pressed') === 'true') e.click(); }); await click(s, 'start'); await fight(s); await calm(s); await s.waitForTimeout(200);
+  assert.equal(await me(s, 'perk'), 'corpse'); assert(await s.evaluate(() => arena.match.fighters.slice(1).every(f => f.perk && f.lv === 1)), 'Bots haben auch Perks'); assert(await s.locator('#perkImg').isVisible()); await shot(s, 'perk-fight');
+  await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'practice'); await s.waitForTimeout(400); await s.keyboard.press('p'); await s.waitForSelector('#perkTrials:not([hidden])'); await s.locator('#perkTrials button[aria-label="Sharpened"]').click(); await s.locator('#perkTrials').scrollIntoViewIfNeeded(); await shot(s, 'perk-trials');
+  await click(s, 'resume'); await s.waitForTimeout(200); assert.equal(await me(s, 'perk'), 'sharp'); await s.keyboard.press('b'); await s.waitForTimeout(200); assert.equal(await me(s, 'perk'), 'sharp');
+  // Online nimmt man sie mit, der Gastgeber kann sie abschalten
+  await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), 'corpse');
+  await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await s.locator('#roomOptions fieldset', { has: s.locator('legend', { hasText: 'Perks' }) }).locator('label', { hasText: 'Off' }).click(); await s.waitForTimeout(200);
+  await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), undefined); await s.context().close();
+  console.log('Perks bestanden');
   // Pfeiltasten drehen die Kamera
   const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
   const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();

@@ -66,6 +66,7 @@
         <span id="equipped"><svg><use href="assets/icons.svg#check"/></svg><b id="equippedText"></b></span>
         <span id="cardLock" hidden><svg><use href="assets/icons.svg#lock"/></svg>Preview</span>
       </div>
+      <button id="perkSlot" type="button"><img alt=""><span></span></button>
       <h2 id="cardName"></h2><p id="cardTag"></p>
       <dl>
         <div><dt><svg><use href="assets/icons.svg#star"/></svg><span id="cardAbi"></span></dt><dd id="cardAbiText"></dd></div>
@@ -94,7 +95,7 @@
     <div><div class="gauge"><i id="hp"></i><b id="hpText"></b></div><div class="gauge thin"><i id="st"></i></div></div>
   </section>
   <section id="arms">
-    <div id="weaponBox"><img id="weaponImg" alt=""><span id="weaponName"></span></div>
+    <div id="weaponBox"><img id="weaponImg" alt=""><img id="perkImg" alt="" hidden><span id="weaponName"></span></div>
     <div id="abi" class="skill"><b id="abiTime"></b><svg><use href="assets/icons.svg#star"/></svg><kbd>C</kbd><span id="abiName"></span></div>
     <div id="ult" class="skill"><b id="ultTime"></b><svg><use href="assets/icons.svg#bolt"/></svg><kbd>F</kbd><span id="ultName"></span></div>
   </section>
@@ -128,9 +129,10 @@
   <section id="cabinet">
     <header class="slotHeader">
       <button class="btn round" id="slotInfo" aria-label="Drop chances and collection" aria-haspopup="dialog" title="Drop chances and collection">i</button>
-      <h2 id="slotsTitle"><span>Weapon</span> Slots</h2>
+      <h2 id="slotsTitle"><span id="slotsWord">Weapon</span> Slots</h2>
       <button class="btn round" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
     </header>
+    <div id="slotTabs" role="group" aria-label="Slot machine"><button data-kind="weapon"><svg><use href="assets/icons.svg#target"/></svg>Weapons</button><button data-kind="perk"><svg><use href="assets/icons.svg#star"/></svg>Perks</button></div>
     <div id="machine" aria-hidden="true">
       <div class="bulbs"></div>
       <div id="reels"></div>
@@ -141,9 +143,9 @@
       <strong id="slotName"></strong><span id="slotTier"></span>
     </div>
     <div id="slotButtons">
-      <button class="btn yellow" id="spin" aria-label="Spin for 50 coins">Spin<svg><use href="assets/icons.svg#coin"/></svg>50</button>
+      <button class="btn yellow" id="spin" aria-label="Spin for 50 coins">Spin<svg><use href="assets/icons.svg#coin"/></svg><span id="price">50</span></button>
       <button class="btn" id="skipSpin" hidden>Skip</button>
-      <button class="btn teal" id="useWeapon" hidden>Equip<svg><use href="assets/icons.svg#check"/></svg></button>
+      <button class="btn teal" id="useWeapon" hidden><span id="useText">Equip</span><svg><use href="assets/icons.svg#check"/></svg></button>
       <span id="purse"><svg><use href="assets/icons.svg#coin"/></svg><b id="slotMoney">0</b></span>
     </div>
     <p id="slotNote"></p>
@@ -152,10 +154,20 @@
 <dialog id="slotOdds" aria-labelledby="oddsTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <h2 id="oddsTitle">Drop chances</h2>
-  <p>Each spin gives you one weapon. Every weapon in the same tier has an equal chance to drop. You can get duplicates.</p>
+  <p id="oddsText"></p>
   <div class="oddsHead"><span>Rarity</span><span>Chance</span><span>Owned</span></div>
-  <ul id="odds" aria-label="Odds per spin and weapons found"></ul>
+  <ul id="odds" aria-label="Odds per spin and what you have found"></ul>
   <button class="btn yellow wide" data-close>Got it</button>
+</dialog>
+
+<dialog id="perkBox" class="roomy" aria-labelledby="perkTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="perkTitle"></h2>
+  <p id="perkHelp"></p>
+  <div id="perkGrid"></div>
+  <div id="perkInfo" aria-live="polite"><img alt=""><div><strong id="perkName"></strong><span id="perkTier"></span><p id="perkText"></p><small id="perkWhere"></small></div></div>
+  <button class="btn yellow wide" id="perkPut"></button>
+  <button class="btn wide" id="perkSlots"><svg><use href="assets/icons.svg#coin"/></svg>Perk Slots</button>
 </dialog>
 
 <dialog id="online" class="roomy" aria-labelledby="onlineTitle">
@@ -208,7 +220,7 @@
     <div><dt>Switch weapon in the practice arena</dt><dd><kbd>V</kbd> <kbd>B</kbd> or scroll</dd></div>
   </dl>
   <p>No room for a mouse? Turn on <b>Play without a mouse</b> in the settings. It always aims at the nearest enemy, and Tab switches targets.</p>
-  <p>Each kill earns one coin, a win earns a lot, and second and third place earn a few. Spend them at the slot machine in the menu to win new weapons. You can’t buy weapons directly.</p>
+  <p>Each kill earns one coin, a win earns a lot, and second and third place earn a few. Spend them at the slot machine in the menu to win new weapons. You can’t buy weapons directly. The second machine has perks: put one on each weapon in the menu, and win it again to make it stronger.</p>
   <p>Hits and time charge your ultimate. Kills heal you. Severed parts stay gone until you die: with one arm you swing slower, on one leg you limp, and with no arms you hold the weapon in your teeth.</p>
   <button class="btn yellow wide" data-close>Got it</button>
 </dialog>
@@ -217,6 +229,7 @@
   <h2 id="pauseTitle">Paused</h2>
   <p id="pauseNote" hidden>The online match keeps going.</p>
   <div id="trials" hidden></div>
+  <div id="perkTrials" hidden><h3>Try a perk</h3><div></div><p></p></div>
   <button id="resume" class="btn yellow wide">Continue</button>
   <button id="pauseControls" class="btn wide">Controls</button>
   <button id="pauseSettings" class="btn wide">Settings</button>

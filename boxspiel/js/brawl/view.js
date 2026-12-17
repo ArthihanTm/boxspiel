@@ -12,6 +12,7 @@ import { makeHands } from './hands.js';
 import { makeStage } from './stage.js';
 import { WEAPONS, indexOf } from './weapons.js';
 import { arsenalView } from './arsenal-view.js';
+import { perkView } from './perk-view.js';
 import { BLOCKS, R, SEATS, size } from './sim.js';
 
 const TAU = Math.PI * 2, Y = V(0, 1, 0), rand = (a = 1) => (Math.random() - .5) * 2 * a;
@@ -109,10 +110,10 @@ export function createView(canvas) {
   const near = p => clamp(1 - eye.distanceTo(p) / 26);
   const bump = (x, p) => { if (!calm) shake = Math.min(1.1, shake + x * (p ? near(p) : 1)); };
 
-  const extra = arsenalView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between });
+  const extra = arsenalView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }), perks = perkView({ scene, gore, world, actors, pooled, ringWave, bump });
 
   function onEvent(e, m, me) {
-    if (extra.event(e, m, me)) return;
+    if (extra.event(e, m, me) || perks.event(e, m, me)) return;
     const f = m.fighters[e.who], at = f ? chestOf(e.who) : tmp.set(e.x ?? 0, e.y ?? 0, e.z ?? 0);
     switch (e.type) {
       case 'entrance':
@@ -174,7 +175,7 @@ export function createView(canvas) {
     for (const s of m.shots) {
       if (s.by === own && s.t < .06) { if (['axe', 'hook', 'shield', 'ball', 'bigball', 'plunger'].includes(s.kind)) out.add(s.by); continue; } // nicht direkt vor der Nase auftauchen
       if (s.kind === 'plunger' || (s.kind === 'ball' || s.kind === 'bigball') && s.t < .55) out.add(s.by);
-      if (extra.shot(s, time, rate)) continue;
+      if (extra.shot(s, time, rate) || perks.shot(s, time, rate)) continue;
       const o = pooled(s.kind, models[s.kind]), spin = time * 17 + s.id; o.position.set(s.x, s.y, s.z); const yaw = Math.atan2(s.vx, s.vz);
       if (s.kind === 'pizza') { o.position.y -= .25; o.rotation.set(.35, spin, 0); if (rate(20)) gore.puff(o.position, 1, { ramp: [0xffe9a0, 0xffc139, 0xff8b4d], speed: .4, size: .09, life: .3 }); }
       else if (s.kind === 'axe') { o.rotation.set(0, yaw, 0); o.rotateX(spin * 1.2); o.rotateY(-Math.PI / 2); out.add(s.by); }
@@ -200,7 +201,7 @@ export function createView(canvas) {
     }
     for (const s of m.saws) { const o = pooled('saw', () => sawblade(scene)); o.position.set(s.x, .5, s.z); o.rotation.set(0, Math.atan2(-s.vz, s.vx), 0); o.rotateZ(-time * 14); if (rate(30)) gore.puff(tmp.set(s.x, .1, s.z), 1, { ramp: [0xfff3a0, 0xffd45e, 0xffffff], x: -s.vx * .3, z: -s.vz * .3, y: 2.5, speed: 1.5, size: .07, life: .35, rise: -8, grow: false }); }
     for (const z of m.zones) {
-      if (extra.zone(z, time, rate)) continue;
+      if (extra.zone(z, time, rate) || perks.zone(z, time, rate, m.fighters[own])) continue;
       if (z.kind === 'fire') {
         const o = pooled('fire', disc); o.position.set(z.x, .01, z.z); o.scale.set(z.r, 1, z.r); o.fill.material.color.set(0xff7a1f); o.grow.material.color.set(0xffc22e); o.grow.scale.setScalar(.7 + .08 * Math.sin(time * 14 + z.id)); o.ring.material.opacity = 0;
         const n = z.r * 22 * dt; for (let i = 0; i < n || Math.random() < n - i; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, .1, z.z + Math.cos(a) * d), 1, { ramp: FIRE, speed: .4, y: 2.2, size: .34, life: .5, rise: 2 }); if (i > 6) break; }
@@ -219,7 +220,7 @@ export function createView(canvas) {
     m.fighters.forEach((f, i) => {
       const a = actors[i], w = WEAPONS[f.weapon].id, s = Math.sin(f.yaw), c = Math.cos(f.yaw);
       if (!f.alive) return;
-      extra.fighter(f, i, own, time, rate, m);
+      extra.fighter(f, i, own, time, rate, m); perks.fighter(f, i, own, time, rate);
       const mine = i === own;
       if (w === 'flame' && f.act?.kind === 'atk') for (let k = 0; k < (dt > .012 ? 3 : 2); k++) gore.puff(a.muzzle, 1, { ramp: FIRE, x: s * 10 + rand(1.8), z: c * 10 + rand(1.8), y: Math.sin(f.pitch ?? 0) * 7 + .4, speed: .6, size: mine ? .3 : .5, life: .52, rise: 2.4, drag: 1 });
       if (w === 'saw' && (f.act?.kind === 'atk' || f.ch) && rate(22)) gore.puff(a.muzzle, 1, { ramp: [0xfff3a0, 0xffd45e, 0xffffff], speed: 3, size: .05, life: .25, rise: -9, grow: false });

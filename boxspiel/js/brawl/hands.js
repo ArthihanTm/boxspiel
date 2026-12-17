@@ -157,9 +157,13 @@ export function makeHands() {
     hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge);
     if (id === 'pizza') held.rotateY(Math.PI);
 
-    const { list, nose } = limbs(f.skin);
+    // Angenähte Arme kommen aus dem Satz der anderen Figur
+    const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose } = limbs(f.skin);
+    for (const s of sets) if (s) { s.root.visible = true; for (const q of s.list) q.arm.visible = q.gone.visible = false; }
     nose.visible = teeth; nose.position.copy(hand);
-    for (const { k: j, arm, tube, end, gone } of list) {
+    for (const own of list) {
+      const j = own.k, swap = sets[j === 1 ? 0 : 1]?.list.find(q => q.k === j); if (swap) own.arm.visible = own.gone.visible = false;
+      const { arm, tube, end, gone } = swap ?? own;
       const off = !!(f.lost & (j === 1 ? 1 : 2)), idle = j !== k && !both;
       gone.visible = off; arm.visible = !off && (!idle || !!f.ch || a?.kind === 'cast' || !!f.sprint);
       if (!arm.visible) continue;

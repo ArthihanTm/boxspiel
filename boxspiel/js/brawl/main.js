@@ -3,7 +3,7 @@ import { $, storage, showDialog, closeAll } from '../menu.js';
 import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.js';
 import { createBrawl, step, cleanInput, enemies, placement } from './sim.js';
 import { WEAPONS, MODES, TIMES, MINUTES, RULES, worth, RARITY, SORTED } from './weapons.js';
-import { collection, owns, ownedList, loadout, roll, reward, COST, KIT } from './collection.js';
+import { collection, owns, ownedList, loadout, roll, rollPerk, fitsOf, reward, COST, KIT } from './collection.js';
 import { slotMachine } from './slots.js';
 import { active } from './events.js';
 import { createBot, botNames, LEVELS } from './bots.js';
@@ -15,7 +15,9 @@ import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
 import { FIGHTERS, bars } from './fighters.js';
-import { dummyBot, practicePlayers, swap } from './practice.js';
+import { dummyBot, practicePlayers, swap, tryPerk } from './practice.js';
+import { armBots, PERKS } from './perks.js';
+import { perkMenu, perkTrials } from './perk-menu.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
 const DT = 1 / 60, view = createView($('c'));
@@ -25,7 +27,7 @@ let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0
 const playing = () => mode === 'play' && !document.querySelector('dialog[open]');
 
 const stash = collection(storage.get('arena-wallet'));
-const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, paid: stash.paid });
+const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
 const kit = loadout(stash, storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
 const mine = () => match?.practice ? SORTED : kit; // beim Üben gehören einem alle
 
@@ -61,6 +63,8 @@ const weaponButtons = new Map(SORTED.map(i => {
   };
   b.classList.toggle('mythic', w.rarity === 'mythic'); $('weapons').append(b); return [i, b];
 }));
+const perks = perkMenu({ state: stash, sound: uiSound, slots: () => openSlots('perk'), changed: () => { save(); show(); } });
+const tries = perkTrials(p => { if (match?.practice) { tryPerk(match, p); uiSound('select'); if (p >= 0) hud.say(PERKS[p].name, 'mid', 1.1); } });
 // Die Waffenkarte springt beim Wechsel kurz an
 const flip = () => { if (!document.body.classList.contains('calm')) $('card').animate([{ transform: 'translateY(7px) rotate(-.8deg)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.23,1.6,.32,1)' }); };
 const dots = BOXERS.map(() => $('choices').appendChild(document.createElement('i')));
@@ -77,7 +81,7 @@ function show() {
   places.forEach((b, n) => { const w = WEAPONS[kit[n]]; b.firstChild.src = view.weapon(kit[n]); b.style.setProperty('--r', RARITY[w.rarity].color); b.title = w.name; b.classList.toggle('next', n === place); b.setAttribute('aria-label', `Weapon ${n + 1}: ${w.name}${n === place ? ', replaced by your next pick' : ''}`); });
   $('weaponCount').textContent = `${ownedList(stash).length} / ${WEAPONS.length} found`;
   $('money').textContent = stash.money; $('openSlots').classList.toggle('ready', stash.money >= COST);
-  $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = has ? w.tag : 'Unlock in Slots';
+  perks.show(seen, has, places, kit); $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = has ? w.tag : 'Unlock in Slots';
   $('cardAbi').textContent = w.abi.name; $('cardAbiText').textContent = w.abi.text; $('cardUlt').textContent = w.ult.name; $('cardUltText').textContent = w.ult.text;
 }
 const skin = d => { pick.skin = (pick.skin + d + BOXERS.length) % BOXERS.length; storage.set('skin', pick.skin); uiSound('select'); show(); };
@@ -132,7 +136,7 @@ function options(root, value, change) {
   if ('fill' in value) list.unshift(radio('Empty spots', 'fill', [[true, 'Fill with bots', 'You choose how many fighters.'], [false, 'No bots', 'Only the people in the room.']]));
   if (value.fill !== false) list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
   if (value.fill && value.mode !== 'team') list.splice(1, 0, radio('Fighters including bots', 'size', [2, 3, 4].map(n => [n, n])));
-  if ('fill' in value) for (const [k, r] of Object.entries(RULES)) if (k !== 'random' || value.mode !== 'ladder') list.push(radio(r.name, k, r.list));
+  if ('fill' in value) for (const [k, r] of Object.entries(RULES)) if (k !== 'random' && k !== 'perks' || value.mode !== 'ladder') list.push(radio(r.name, k, r.list));
   const keep = root.contains(document.activeElement) ? [...root.querySelectorAll('input')].indexOf(document.activeElement) : -1;
   const typed = keep >= 0 && document.activeElement.type === 'number' ? document.activeElement.value : null; // Tippen übersteht, wenn jemand anderes etwas ändert
   root.replaceChildren(...list); const again = keep >= 0 ? root.querySelectorAll('input')[keep] : null; again?.focus({ preventScroll: true }); if (typed !== null && again?.type === 'number') again.value = typed;
@@ -155,16 +159,17 @@ function solo() {
   pick.weapon = kit[0];
   const seed = Math.floor(Math.random() * 2 ** 32), count = setup.mode === 'team' ? 4 : setup.players, names = botNames(count, seed);
   const skins = [0, 1, 2, 3].filter(i => i !== pick.skin), guns = WEAPONS.map((_, i) => i).filter(i => i !== pick.weapon).sort(() => Math.random() - .5);
-  const players = [{ name: myName(), ...pick }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i % 3], weapon: guns[i], bot: true }))];
+  const players = armBots([{ name: myName(), ...pick, perks: fitsOf(stash) }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i % 3], weapon: guns[i], bot: true }))]);
   bots = players.map((p, i) => p.bot ? createBot(setup.level, seed + i) : null);
   begin(createBrawl({ players, mode: setup.mode, end: setup.end, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
 }
 function practice() { // alle Waffen an der Puppe ausprobieren, auch die angesehene gesperrte
-  bots = [null, dummyBot]; begin(createBrawl({ players: practicePlayers(myName(), pick.skin, seen), practice: true, seed: Math.floor(Math.random() * 2 ** 32) }), 0);
+  const players = practicePlayers(myName(), pick.skin, seen); players[0].perks = fitsOf(stash); tries.reset();
+  bots = [null, dummyBot]; begin(createBrawl({ players, practice: true, seed: Math.floor(Math.random() * 2 ** 32) }), 0);
 }
 const trials = new Map();
 function showTrials() {
-  $('trials').hidden = !match.practice; $('pauseTitle').textContent = match.practice ? 'Pick a weapon' : 'Paused'; if (!match.practice) return;
+  $('trials').hidden = !match.practice; tries.show(!!match.practice); $('pauseTitle').textContent = match.practice ? 'Pick a weapon' : 'Paused'; if (!match.practice) return;
   if (!trials.size) for (const i of SORTED) { const w = WEAPONS[i], b = document.createElement('button'); b.style.setProperty('--c', w.color); b.style.setProperty('--r', RARITY[w.rarity].color); b.title = w.name; b.setAttribute('aria-label', w.name); b.innerHTML = `<img alt="" src="${view.weapon(i)}">`; b.onclick = () => { pickWeapon(i); resume(); }; $('trials').append(b); trials.set(i, b); }
   trials.forEach((b, i) => b.setAttribute('aria-pressed', i === match.fighters[0].weapon));
 }
@@ -251,7 +256,7 @@ const net = network({
   lost() { if (online) { input.release(); showDialog('connection'); } },
   fail(text) { const playing = online; room = null; if (playing) leave(); $('lobby').hidden = false; $('room').hidden = true; $('netError').textContent = text; $('netError').hidden = false; showDialog('online'); },
 });
-const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon }, code); };
+const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon, perks: fitsOf(stash) }, code); };
 $('quick').onclick = () => enter('search'); $('host').onclick = () => enter('create');
 $('join').onsubmit = e => { e.preventDefault(); enter('join', $('code').value.trim().toUpperCase()); };
 $('beginRoom').onclick = () => net.send({ type: 'begin' });
@@ -259,13 +264,14 @@ const exitRoom = () => { net.stop(); room = null; $('room').hidden = true; $('lo
 $('leaveRoom').onclick = exitRoom; $('online').addEventListener('close', () => { if (room && mode === 'menu' && !online) exitRoom(); });
 $('copy').onclick = async () => { const link = `${location.origin}${location.pathname}?room=${room.code}`; try { await navigator.clipboard.writeText(link); $('copy').lastElementChild.textContent = 'Copied!'; } catch { $('copyFallback').hidden = false; $('copyFallback').value = link; $('copyFallback').select(); } setTimeout(() => { $('copy').lastElementChild.textContent = 'Copy link'; }, 1600); };
 
-// --- Waffenautomat ---
+// --- Automaten für Waffen und Perks ---
 const slots = slotMachine({
   view, state: () => stash,
-  spin() { startAudio(false); const r = roll(stash); if (r) { save(); } return r; },
-  done(i) { $('slots').close(); take(i); },
+  spin(kind) { startAudio(false); const r = kind === 'perk' ? rollPerk(stash) : roll(stash); if (r) save(); return r && { ...r, index: r.perk ?? r.weapon }; },
+  done(kind, i) { $('slots').close(); if (kind === 'perk') perks.open(kit[place], i); else take(i); },
 });
-$('openSlots').onclick = () => { slots.open(); showDialog('slots'); };
+const openSlots = kind => { slots.open(kind); showDialog('slots'); };
+$('openSlots').onclick = () => openSlots();
 $('slots').addEventListener('close', show);
 
 // --- Knöpfe ---
@@ -333,11 +339,12 @@ function advance(real, now) {
   hud.update(match, me, real, { time, target: input.target, hint: hint(), pick: match.practice ? f.weapon : pick.weapon, touch: input.touch }); if (match.phase === 'end') settle(real); noise();
 }
 function hint() {
+  const p = match.fighters[me]; if (p.alive && p.potato && match.phase === 'fight') return `Bomb goes off in ${Math.max(1, Math.ceil(p.potato.t))}. Touch someone to pass it on!`;
   if (input.touch || match.phase === 'end') return '';
   if (match.phase === 'intro') return '';
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
-  if (match.practice) return 'Scroll or V / B: switch weapon, P: all weapons';
+  if (match.practice) return 'Scroll or V / B: switch weapon, P: all weapons and perks';
   return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
 function noise(m = match) { // Motoren und Wind nach Entfernung

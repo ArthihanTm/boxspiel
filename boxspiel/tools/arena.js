@@ -2,12 +2,14 @@
 // node tools/arena.js [Kämpfe]         -> nur messen
 // node tools/arena.js [Kämpfe] --tune  -> power in weapons.js schrittweise angleichen
 // node tools/arena.js [Kämpfe] --fighters -> Siege und Kills je Figur, jede mit zufälligen Waffen
+// node tools/arena.js [Kämpfe] --perks [Stufe] -> was ein Perk dem bringt, der ihn als Einziger trägt
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createBrawl, step } from '../js/brawl/sim.js';
 import { createBot } from '../js/brawl/bots.js';
 import { makeRng } from '../js/rng.js';
 import { WEAPONS, RARITY } from '../js/brawl/weapons.js';
 import { BOXERS } from '../js/roster.js';
+import { PERKS } from '../js/brawl/perks.js';
 
 // Seltenere Waffen dürfen etwas stärker sein: angestrebte Kills im Vergleich zum Durchschnitt
 const AIM = { common: .95, uncommon: .97, rare: 1, epic: 1.03, legendary: 1.07, mythic: 1.1 };
@@ -41,6 +43,23 @@ function fighters(offset) {
   const mean = stat.reduce((a, t) => a + t.k, 0) / 4;
   stat.forEach((t, i) => console.log(BOXERS[i].name.padEnd(6), `Siege ${(t.win / n * 100).toFixed(1)}%  Kills ${(t.k / mean * 100).toFixed(0)}%  Kills je Tod ${(t.k / t.d).toFixed(2)}`));
 }
+// Derselbe Kampf mit und ohne Perk. 25% Siege sind ausgeglichen.
+function perks(offset) {
+  const level = Number(process.argv[process.argv.indexOf('--perks') + 1]) || 1, only = process.env.ONLY?.split(',');
+  for (const [p, spec] of [[-1, { name: '(ohne)', rarity: '' }], ...PERKS.entries()]) {
+    if (only && !only.includes(spec.id)) continue;
+    const rng = makeRng(offset); let win = 0, k = 0, d = 0, all = 0;
+    for (let s = 0; s < N; s++) {
+      const guns = [...WEAPONS.keys()].sort(() => rng() - .5).slice(0, 4), skin = s % 4;
+      const m = createBrawl({ players: guns.map((weapon, i) => ({ name: '', weapon, skin: (skin + i) % 4, perks: i || p < 0 ? [] : [[weapon, p, level]] })), end: 'time', time: 120, seed: offset + s }), bots = guns.map((_, i) => createBot(s % 2 ? 'schwer' : 'mittel', offset + s * 7 + i));
+      while (m.phase !== 'end') step(m, bots.map((b, i) => b(m, i, DT)), DT);
+      if (m.result.winners.includes(0)) win += 1 / m.result.winners.length;
+      k += m.fighters[0].kills; d += m.fighters[0].deaths; all += m.fighters.reduce((n, f) => n + f.kills, 0) / 4;
+    }
+    console.log(spec.rarity.padEnd(10), spec.name.padEnd(18), `Siege ${(win / N * 100).toFixed(1)}%  Kills ${(k / all * 100).toFixed(0)}%  Kills je Tod ${(k / d).toFixed(2)}`);
+  }
+}
+if (process.argv.includes('--perks')) { perks(9e5); process.exit(); }
 if (process.argv.includes('--fighters')) { fighters(7e5); process.exit(); }
 if (tune) for (let r = 0; r < 7; r++) {
   const { mean, stat } = measure(r * 5000 + 1e5);

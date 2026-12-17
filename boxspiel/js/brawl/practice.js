@@ -1,5 +1,5 @@
 // Übungsplatz: eine Puppe mit viel Leben, die stillhält, und alle Waffen ohne langes Warten.
-import { indexOf } from './weapons.js';
+import { WEAPONS, indexOf } from './weapons.js';
 
 export const DUMMY_HP = 1000;
 const HOME = { x: 0, z: 8.6 }, START = { x: 0, z: 12.6, yaw: Math.PI }, CALM = 4;
@@ -33,5 +33,10 @@ export function swap(m, weapon) {
   const f = m.fighters[0];
   Object.assign(f, { weapon, cd: 0, ult: 100, act: null, ch: null, giant: 0, rage: 0, pain: undefined, mark: undefined });
   for (const k of ['shots', 'zones', 'strikes']) m[k] = m[k].filter(s => s.by !== f.id);
+}
+// Beim Üben gilt der ausprobierte Perk für jede Waffe, -1 nimmt ihn weg
+export function tryPerk(m, p) {
+  m.fits[0] = Object.fromEntries(p < 0 ? [] : WEAPONS.map((_, i) => [i, [p, 1]]));
+  Object.assign(m.fighters[0], { saved: undefined, grown: undefined, fled: undefined, fuse: undefined, spice: undefined }); m.fighters[1].potato = undefined;
 }
 export const practicePlayers = (name, skin, weapon) => [{ name, skin, weapon }, { name: 'Dummy', skin: skin === 1 ? 2 : 1, weapon: indexOf('pistol'), bot: true }];
