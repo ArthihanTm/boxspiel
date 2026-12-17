@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collection, draw, roll, reward, ownedList, COST } from '../js/brawl/collection.js';
-import { WEAPONS, RARITY, STARTERS } from '../js/brawl/weapons.js';
+import { collection, draw, loadout, owns, roll, reward, ownedList, COST, KIT } from '../js/brawl/collection.js';
+import { WEAPONS, RARITY, STARTERS, indexOf } from '../js/brawl/weapons.js';
 import { makeRng } from '../js/rng.js';
 
 test('Jeder startet mit Axt, Pistole und Schild, alle gewöhnlich', () => {
@@ -38,4 +38,15 @@ test('Ein Online-Sieg zahlt nur einmal', () => {
 test('Kills und Plätze bringen Geld, der letzte Platz nur das für Kills', () => {
   const pay = (place, of, kills, won = false) => reward(collection(null), 'mittel', { won, place, of, kills }).total;
   assert.deepEqual([pay(1, 4, 12, true), pay(2, 4, 7), pay(3, 4, 5), pay(4, 4, 3), pay(2, 2, 6), pay(1, 4, 4)], [112, 27, 15, 3, 6, 24]);
+});
+
+test('Drei Waffen kommen mit, immer eigene und nie doppelt', () => {
+  const ids = kit => kit.map(i => WEAPONS[i].id), fresh = collection(null), rich = collection({ owned: ['saw', 'moon', 'axe'] });
+  assert.equal(loadout(fresh, undefined).length, KIT); assert.deepEqual([...ids(loadout(fresh, undefined))].sort(), [...STARTERS].sort());
+  assert.deepEqual(ids(loadout(rich, ['moon', 'saw', 'pistol'])), ['moon', 'saw', 'pistol']);
+  assert.equal(ids(loadout(rich, null, indexOf('axe')))[0], 'axe', 'Die frühere Einzelwahl wird zur Startwaffe');
+  for (const broken of [['duck', 'saw', 'saw'], ['quatsch', 4, null], 'moon', [], [-1, 99]]) {
+    const kit = loadout(rich, broken, 99); assert.equal(new Set(kit).size, KIT); assert(kit.every(i => owns(rich, i)));
+  }
+  assert.equal(ids(loadout(rich, ['duck', 'saw', 'saw']))[0], 'saw', 'Fremde Waffen fallen heraus');
 });

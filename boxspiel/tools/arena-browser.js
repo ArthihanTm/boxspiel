@@ -90,23 +90,21 @@ try {
   assert.equal(await me(g, 'weapon'), index('pan')); await shot(g, 'gungame');
   await g.evaluate(() => { const f = arena.match.fighters; f[1].score = 20; f[2].score = 5; }); await g.waitForSelector('#end[open]'); await g.waitForTimeout(400); await shot(g, 'gungame-end');
   assert.equal(await g.evaluate(() => JSON.parse(localStorage['box-arena-wallet']).money), 10 + await me(g, 'kills')); await g.context().close();
-  // Tot durch alle Waffen blättern
-  const w = await page(); await w.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await w.reload();
-  await click(w, 'solo'); await click(w, 'start'); await fight(w); await calm(w);
-  const on = () => w.evaluate(() => [...document.querySelectorAll('#picks button')].findIndex(b => b.classList.contains('on')));
+  // Vor dem Kampf drei Waffen aussuchen, danach gibt es nur diese drei
+  const w = await page(), tap = name => w.locator(`#weapons button[title="${name}"]`).click(), kit = () => w.evaluate(() => [...document.querySelectorAll('#kit button')].map(b => b.title));
+  await w.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await w.reload();
+  for (const n of ['The Moon', 'Laser Salmon', 'Disco Axe']) await tap(n); assert.deepEqual(await kit(), ['The Moon', 'Laser Salmon', 'Disco Axe']);
+  await tap('Laser Salmon'); assert.deepEqual(await kit(), ['The Moon', 'Laser Salmon', 'Disco Axe'], 'Nochmal antippen ändert nichts'); await tap('Voodoo Doll');
+  const three = ['The Moon', 'Voodoo Doll', 'Disco Axe']; assert.deepEqual(await kit(), three, 'Der markierte Platz wird ersetzt'); await shot(w, 'kit'); await w.reload(); await w.waitForSelector('#menu:not([hidden])'); assert.deepEqual(await kit(), three, 'Auswahl bleibt gespeichert');
+  await click(w, 'solo'); await click(w, 'start'); await fight(w); await calm(w); const named = async () => WEAPONS[await me(w, 'weapon')].name; assert.equal(await named(), three[0]);
+  const next = () => w.locator('#pickName').textContent(), expect = async n => { await w.waitForTimeout(120); assert.equal(await next(), 'Next weapon: ' + three[(n + 9) % 3]); };
   await w.keyboard.down('d'); await w.evaluate(() => Object.assign(arena.match.fighters[0], { alive: false, hp: 0, wait: 9 })); await w.waitForTimeout(200);
-  assert.equal(await w.locator('#picks button:visible').count(), 10); const from0 = await on(), at = n => (from0 + n + WEAPONS.length) % WEAPONS.length;
-  await w.keyboard.down('d'); await w.waitForTimeout(150); assert.equal(await on(), from0, 'Laufen blättert nicht'); await w.keyboard.up('d');
-  for (let i = 1; i <= 12; i++) { await w.keyboard.press(i % 2 ? 'd' : 'ArrowRight'); await w.waitForTimeout(110); assert.equal(await on(), at(i)); }
-  await shot(w, 'picks'); await w.mouse.wheel(0, 100); await w.waitForTimeout(200); assert.equal(await on(), at(13)); await w.mouse.wheel(0, -100); await w.waitForTimeout(200);
-  for (let i = 11; i >= -1; i--) { await w.keyboard.press('a'); await w.waitForTimeout(110); assert.equal(await on(), at(i)); }
-  // Seiten: E blättert, die Ziffer wählt auf der sichtbaren Seite, die Auswahl zieht die Seite mit
-  const pageNo = () => w.locator('#pageText').textContent(), leaf0 = Math.floor(await on() / 10); assert.equal(await pageNo(), `Page ${leaf0 + 1} of 3`);
-  await w.keyboard.press('e'); await w.waitForTimeout(100); const leaf1 = (leaf0 + 1) % 3; assert.equal(await pageNo(), `Page ${leaf1 + 1} of 3`); await shot(w, 'picks-page');
-  await w.keyboard.press('3'); await w.waitForTimeout(100); assert.equal(await on(), leaf1 * 10 + 2); await w.keyboard.press('q'); await w.keyboard.press('q'); await w.waitForTimeout(100); assert.equal(await pageNo(), `Page ${(leaf1 + 1) % 3 + 1} of 3`);
-  await w.keyboard.press('0'); await w.waitForTimeout(100); assert.equal(await on(), (leaf1 + 1) % 3 * 10 + 9); await w.keyboard.press('d'); await w.waitForTimeout(120); assert.equal(await pageNo(), `Page ${(leaf1 + 2) % 3 + 1} of 3`);
-  const chosen = await w.locator('#pickName').textContent(); await w.evaluate(() => { arena.match.fighters[0].wait = 0; }); await until(w, () => arena.match.fighters[0].alive);
-  assert.equal('Next weapon: ' + WEAPONS[await me(w, 'weapon')].name, chosen); await w.context().close();
+  assert.deepEqual(await w.locator('#picks button:visible').evaluateAll(l => l.sort((a, b) => a.style.order - b.style.order).map(b => b.title)), three); assert(await w.locator('#pages').isHidden());
+  await w.keyboard.down('d'); await w.waitForTimeout(150); await expect(0); await w.keyboard.up('d'); // Laufen blättert nicht
+  for (let i = 1; i <= 4; i++) { await w.keyboard.press(i % 2 ? 'd' : 'ArrowRight'); await expect(i); }
+  await shot(w, 'picks'); await w.mouse.wheel(0, 100); await w.waitForTimeout(200); await expect(5); await w.keyboard.press('a'); await expect(4);
+  await w.keyboard.press('3'); await expect(2); await w.keyboard.press('4'); await expect(2); await w.keyboard.press('2'); await expect(1);
+  await w.evaluate(() => { arena.match.fighters[0].wait = 0; }); await until(w, () => arena.match.fighters[0].alive); assert.equal(await named(), three[1]); await w.context().close();
   console.log('Waffenwahl nach dem Tod bestanden');
   // Übungsplatz: alle Waffen trotz leerer Sammlung, Puppe nimmt Schaden und kämpft nicht
   const t = await page(); await click(t, 'practice'); await t.waitForTimeout(700); const dummy = key => t.evaluate(k => arena.match.fighters[1][k], key); await shot(t, 'practice');

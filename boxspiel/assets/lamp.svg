@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="660" height="860" viewBox="-330 -190 660 860" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="bloom"><stop stop-color="#fff8d5" stop-opacity=".72"/><stop offset="1" stop-color="#faf0ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ray" x2="0" y2="1"><stop stop-color="#fff0c8" stop-opacity=".52"/><stop offset=".85" stop-color="#d7a3ff" stop-opacity=".03"/></linearGradient>
+  </defs>
+  <ellipse cy="28" rx="170" ry="126" fill="url(#bloom)" opacity=".53"/>
+  <path d="M-86 16 57 18 294 588-314 590Z" fill="url(#ray)"/>
+  <path d="M-12 4 29 12 143 639-97 608Z" fill="url(#ray)" opacity=".48"/>
+  <g transform="rotate(4)" stroke="#2b1b58" stroke-width="6">
+    <path d="M-58-18V-180H-43V-18M41-18V-181H56V-18" fill="#5848ac"/>
+    <rect x="-91" y="-31" width="182" height="70" fill="#8677eb" rx="13"/>
+    <rect x="-91" y="-25" width="182" height="70" fill="#493783" rx="13"/>
+  </g>
+  <g transform="rotate(4)" fill="#fff9d4" stroke="#ffbf71" stroke-width="3">
+    <g id="row"><circle cx="-64" cy="-5" r="11"/><circle cx="-32" cy="-5" r="11"/><circle cx="0" cy="-5" r="11"/><circle cx="32" cy="-5" r="11"/><circle cx="64" cy="-5" r="11"/></g>
+    <use xlink:href="#row" y="29"/>
+  </g>
+  <ellipse cy="12" rx="138" ry="74" fill="url(#bloom)"/>
+</svg>

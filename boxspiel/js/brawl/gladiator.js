@@ -160,7 +160,12 @@ export function gladiator(scene) {
     const wild = hurt * .5 + (f.stun ? .5 : 0);
     pivot.position.set(0, 1.627, .013);
     pivot.rotation.set(-crouch * .95 - (f.pitch ?? 0) * .4 - hurt * .35, Math.sin(time * 1.7) * .04, Math.sin(time * 13) * wild * .3);
-    if (o.preview) { pivot.rotation.y -= Math.sin(yaw) * .57; pivot.rotation.x -= .08; }
+    if (o.preview) {
+      pivot.rotation.y -= Math.sin(yaw) * .57; pivot.rotation.x -= .08;
+      if (o.gaze) { pivot.rotation.y += o.gaze.x * .42; pivot.rotation.x += o.gaze.y * .24; }
+      // Atmen und Gewicht verlagern
+      body.position.y += Math.sin(time * 2.6) * .014; body.rotation.y += Math.sin(time * 1.1) * .045; body.rotation.z += Math.sin(time * 1.3 + 1) * .016;
+    }
     head.scale.set(1 + hurt * .12, 1 - hurt * .16, 1);
     const mad = !!(f.act?.kind === 'atk' || f.ch || f.cheer);
     smile.visible = !mad && wild < .3; surprised.visible = !smile.visible; surprised.scale.y = .9 + .25 * Math.sin(time * 20);
@@ -168,6 +173,7 @@ export function gladiator(scene) {
       const gone = !!(f.lost & EYE[k]);
       eye.visible = !gone; actor.stumps[k].eye.visible = gone;
       eyeball.visible = !f.stun; cross.visible = !!f.stun;
+      if (o.preview) eyeball.scale.y = 1 - .92 * (o.lids ?? 0);
       pupil.scale.setScalar(mad ? .72 : 1); brow.rotation.z = k * .33; brow.position.y = .08;
     }
 

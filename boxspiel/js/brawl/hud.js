@@ -30,7 +30,7 @@ export function makeHud(view, onPick, owned) {
   const PAGE = 10; let page = 0, last = null;
   function stock() {
     const mine = owned(), pages = Math.max(1, Math.ceil(mine.length / PAGE)); page = (page + pages) % pages;
-    for (const [i, b] of picks) { const n = mine.indexOf(i); b.hidden = n < 0 || Math.floor(n / PAGE) !== page; b.querySelector('kbd').textContent = (n + 1) % 10; }
+    for (const [i, b] of picks) { const n = mine.indexOf(i); b.hidden = n < 0 || Math.floor(n / PAGE) !== page; b.style.order = n; b.querySelector('kbd').textContent = (n + 1) % 10; }
     $('pages').hidden = pages < 2; $('pageText').textContent = `Page ${page + 1} of ${pages}`;
   }
   const leaf = dir => { page += dir; stock(); };
@@ -125,7 +125,7 @@ export function makeHud(view, onPick, owned) {
     put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end');
     const dead = !f.alive && m.phase !== 'end', now = o.pick + (dead ? ' tot' : '');
     if (now !== last) { last = now; const n = owned().indexOf(o.pick); if (n >= 0) page = Math.floor(n / PAGE); stock(); } // Seite folgt der Auswahl
- put($('dead'), 'hidden', !dead);
+    put($('dead'), 'hidden', !dead);
     put($('touch'), 'hidden', !f.alive || m.phase === 'end');
     if (dead) {
       const a = m.fighters[killer?.by]; put($('deadBy'), 'text', a ? `Butchered by ${a.name}` : `Killed by: ${HAZARD[killer?.weapon] ?? 'bad luck'}`);
