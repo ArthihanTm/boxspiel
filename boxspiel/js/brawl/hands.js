@@ -88,17 +88,18 @@ export function makeHands() {
       // Die Gans schaut in Ruhe zur Seite und beißt nach vorne zu
       return { both: braced(id) && !f.unarmed, turn: id === 'goose' ? -k * 1.25 * (1 - swinging(a)) : 0 };
     }
-    const both = scythe, edge = scythe ? mow(k, 0, 0, V()) : null;
+    const both = scythe, edge = scythe ? mow(k, 0, 0, V(), .6) : null;
     if (ch === 'harvest') { const s = Math.sin(time * 14); hand.set(s * .34, -.26, .66); dir.set(s * 1.1, .2, 1); return { both, edge: mow(k, s * .83, 1, edge) }; }
     if (a?.kind !== 'atk' && a?.kind !== 'cast') return { both, edge };
     // ausholen, durchziehen, zurück
     const wind = a.kind === 'atk' ? a.wind : .12, q = a.t / wind;
     const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
     const back = q < 1 ? 0 : ease(clamp((a.t - wind) / (a.time - wind) * 1.5 - .5));
+    const on = scythe ? swinging(a) : 1 - back;
     const s = k * (a.n && !scythe ? -1 : 1) * -t * 1.25;
-    hand.lerp(V(Math.sin(s) * .42, -.24, .38 + Math.cos(s) * .3), 1 - back);
-    dir.normalize().lerp(V(Math.sin(s * 1.15), .28, Math.cos(s * 1.15)), 1 - back);
-    if (scythe) mow(k, s * 1.15, swinging(a), edge);
+    hand.lerp(V(Math.sin(s) * .42, -.24, .38 + Math.cos(s) * .3), on);
+    dir.normalize().lerp(V(Math.sin(s * 1.15), .28, Math.cos(s * 1.15)), on);
+    if (scythe) mow(k, s * 1.15, on, edge, .6);
     return { both, edge };
   }
 

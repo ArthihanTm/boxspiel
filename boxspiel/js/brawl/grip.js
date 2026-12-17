@@ -76,7 +76,7 @@ export const swinging = a => a?.kind !== 'atk' && a?.kind !== 'cast' ? 0
 
 // Die Sense mäht immer in Schneidenrichtung. In Ruhe zeigt das Blatt schräg
 // nach vorne, im Schwung liegt es flach und eilt dem Stiel voraus.
-export const mow = (k, angle, on, out) => out.set(-k * lerp(.6, Math.cos(angle), on), 0, lerp(.8, k * Math.sin(angle), on));
+export const mow = (k, angle, on, out, rest = -.35) => out.set(-k * (lerp(rest, Math.cos(angle), on) + 2.4 * on * (1 - on)), 0, lerp(.8, k * Math.sin(angle), on));
 
 // Die Fläche am Hammer und beide Axtschneiden sind entlang +X modelliert.
 // Erst um den Stiel drehen, dann mit dem Stiel durch den Schlagbogen führen.

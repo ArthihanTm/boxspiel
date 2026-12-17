@@ -65,6 +65,7 @@ $('prev').onclick = () => skin(-1); $('next').onclick = () => skin(1);
 function restingAngle() {
   const id = WEAPONS[seen].id;
   // Die Stützpfote liegt auf der anderen Seite des Laufs.
+  if (id === 'mower') return .34;
   if (GUNS.has(id) && braced(id)) return id === 'saw' ? .58 : .76;
   return THRUST.has(id) ? -.47 : -.68;
 }

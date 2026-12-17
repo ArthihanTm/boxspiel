@@ -121,10 +121,11 @@ export function gladiator(scene) {
       // ausholen, durchziehen, zurück
       const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
       const back = q < 1 ? 0 : ease(clamp((a.t - wind) / (a.time - wind) * 1.5 - .5));
+      const on = scythe ? swinging(a) : 1 - back;
       const s = scythe ? k * -t * 1.15 : k * (a.n ? -1 : 1) * -t * 1.5, far = scythe ? .48 : .55;
-      hand.lerp(V(Math.sin(s) * (scythe ? .36 : far), 1.2, Math.cos(s) * far), 1 - back);
-      dir.normalize().lerp(V(Math.sin(s * 1.2), .12, Math.cos(s * 1.2)), 1 - back);
-      if (scythe) mow(k, s * 1.2, swinging(a), edge);
+      hand.lerp(V(Math.sin(s) * (scythe ? .36 : far), 1.2, Math.cos(s) * far), on);
+      dir.normalize().lerp(V(Math.sin(s * 1.2), .12, Math.cos(s * 1.2)), on);
+      if (scythe) mow(k, s * 1.2, on, edge);
       return { hand, dir, both, edge };
     }
     if (ch === 'rush') return { hand: V(k * .3, 1.15, .5), dir: V(0, .1, 1) };
