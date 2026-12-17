@@ -54,8 +54,8 @@ test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => 
 });
 test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die beste muss töten', () => {
   const tiers = Object.keys(RARITY);
-  for (const goal of [WEAPONS.length]) {
-    const m = createBrawl({ players: players(), mode: 'ladder', goal: 10, events: false }), a = m.fighters[0];
+  for (const goal of [10, 20, 30]) {
+    const m = createBrawl({ players: players(), mode: 'ladder', goal, events: false }), a = m.fighters[0];
     assert.equal(new Set(m.ladder).size, goal); assert.ok(m.fighters.every(f => WEAPONS[f.weapon].id === 'wood'));
     m.ladder.forEach((w, i) => i && assert.ok(tiers.indexOf(WEAPONS[w].rarity) >= tiers.indexOf(WEAPONS[m.ladder[i - 1]].rarity)));
     run(m, INTRO + .1);
@@ -66,6 +66,33 @@ test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die be
     kill(a.weapon); assert.deepEqual(m.result, { how: 'goal', winners: [0] });
     assert.deepEqual(placement(m, 0), { place: 1, of: 4 }); assert.equal(placement(m, 3).place, 2);
   }
+});
+test('Flüche wirken und laufen ab', () => {
+  const cast = (id, dist, secs) => { const m = duel(indexOf(id), dist); m.fighters[1].weapon = 0; run(m, secs, k => [{ ...look, ability: k === 0 }]); return m.fighters; };
+  assert.ok(cast('plunger', 3, .4)[1].blind > 0); assert.ok(cast('stapler', 3, .4)[1].root > 0);
+  assert.equal(cast('plunger', 3, 4)[1].blind, undefined);
+  let [a, b] = cast('goose', 3, 1.2); assert.ok(b.x - a.x > 4, 'läuft weg');
+  [a, b] = cast('moon', 3, 1); assert.ok(b.fear === undefined && b.y > .4, 'schwebt');
+  const m = duel(indexOf('voodoo'), 2); m.fighters[1].weapon = 0; run(m, .1, k => [{ ...look, ability: k === 0 }]);
+  const x = m.fighters[1].x; run(m, 1, () => [look, { move: [0, 1], yaw: -Math.PI / 2 }]); assert.ok(m.fighters[1].x > x + 2, 'falsche Richtung');
+});
+test('Voodoo trifft Markierte aus jeder Entfernung und teilt Schmerz', () => {
+  const m = duel(indexOf('voodoo'), 8), [a, b] = m.fighters; b.weapon = 0; run(m, .5, () => [{ ...look, attack: true }]); assert.equal(a.mark.id, 1);
+  const hp = b.hp; b.x = 16; a.x = -16; run(m, .9, () => [{ move: [0, 0], yaw: -Math.PI / 2, attack: true }]); assert.ok(b.hp < hp);
+  b.hp = 100; b.safe = 0; a.pain = 1; hurt(m, a, 30, 1, { weapon: 0 }, none); assert.ok(b.hp < 80);
+});
+test('Türen, Seelenschritt, falscher Ausgang und Deckung vor dem Mond', () => {
+  let m = duel(indexOf('trident'), 10), [a, b] = m.fighters; run(m, 1.2, k => [{ ...look, move: [0, 1], ability: k === 0 }]); assert.ok(a.x > 2, 'durch die Tür ' + a.x);
+  m = duel(indexOf('trident'), 6); m.fighters[0].ult = 100; run(m, .1, k => [{ ...look, ult: k === 0 }]); assert.ok(m.fighters[1].y > 9); run(m, 1.6); assert.equal(m.fighters[1].deaths, 1);
+  m = duel(indexOf('scythe'), 4); [a, b] = m.fighters; b.yaw = -Math.PI / 2; run(m, .05, k => [{ ...look, ability: k === 0 }, { move: [0, 0], yaw: -Math.PI / 2 }]); assert.ok(a.x > b.x, 'steht dahinter');
+  const pillar = BLOCKS.find(p => p.h > 2 && p.x > 0 && p.z > 0), fall = hide => {
+    const m = duel(indexOf('moon'), 3), [a, b] = m.fighters; Object.assign(a, { x: 0, z: 5 }); m.strikes.push({ id: 999, kind: 'moon', x: 2, z: 2, r: 13, t: 0, time: .1, dmg: 200, cover: true, by: 0, weapon: indexOf('moon') });
+    Object.assign(b, hide ? { x: pillar.x * 1.17, z: pillar.z * 1.17 } : { x: 4, z: -4 }, { safe: 0 }); run(m, .2); return b.deaths;
+  };
+  assert.equal(fall(false), 1); assert.equal(fall(true), 0);
+});
+test('Papierkram näht alles wieder an', () => {
+  const m = duel(indexOf('stapler'), 5), f = m.fighters[0]; Object.assign(f, { lost: 63, hp: 12, ult: 100 }); run(m, .1, () => [{ ...look, ult: true }]); assert.equal(f.lost, 0); assert.ok(f.hp > 99);
 });
 test('Sprint, Sprung und Hindernisse', () => {
   const far = sprint => { const m = duel(0, 3); m.fighters[1].x = 12; m.fighters[0].x = -15; run(m, 1, () => [{ move: [0, 1], yaw: Math.PI / 2, sprint }]); return m.fighters[0].x + 15; };
@@ -165,5 +192,13 @@ test('Bots beenden Kämpfe in allen Modi mit gültigen Werten', () => {
       for (const f of m.fighters) assert.ok([f.x, f.y, f.z, f.vx, f.hp].every(Number.isFinite) && (m.phase === 'intro' || Math.hypot(f.x, f.z) < R + .01));
       assert.ok(++k < 60 * (m.end === 'time' ? 200 : 900), mode + level);
     }
+  }
+});
+
+test('Zwei Kills füllen das Ultimate nur gut zur Hälfte', () => {
+  for (const w of WEAPONS.keys()) {
+    const m = duel(w, 1.8), a = m.fighters[0]; a.ult = 0; m.fighters[1].weapon = 0;
+    for (let i = 0; i < 2; i++) { const f = m.fighters[1]; Object.assign(f, { alive: true, hp: 100, safe: 0 }); hurt(m, f, 101 / WEAPONS[w].power, 0, { weapon: w }, none); assert.ok(!f.alive); }
+    assert.ok(a.ult > 50 && a.ult < 60, WEAPONS[w].id + ' ' + a.ult);
   }
 });

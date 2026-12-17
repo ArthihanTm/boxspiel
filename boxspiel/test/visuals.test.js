@@ -73,3 +73,56 @@ test('First-person hands and weapon stay finite through hand loss and mirrored g
     }
   }
 });
+
+const NEW = ['plunger', 'stapler', 'goose', 'mower', 'bowling', 'shark', 'trident', 'voodoo', 'scythe', 'moon'];
+const PHASES = [null, .3, .7, 1, 1.5];
+test('New weapons keep their paw on the grip through every swing, in either paw', () => {
+  const actor = gladiator(new T.Scene());
+  for (const id of NEW) for (const lost of [0, 1, 2]) {
+    const f = { ...fighter(id), lost };
+    let grip = null;
+    for (const p of PHASES) for (const n of [0, 1]) {
+      f.act = p === null ? null : { ...attack(f, Math.min(WEAPONS[f.weapon].atk.wind * p, WEAPONS[f.weapon].atk.time)), n };
+      actor.update(f, 1 / 60, .2, { exact: true });
+      const at = visible(actor.holder, id).worldToLocal(position(actor.holder, lost === 2 ? 'pawL' : 'pawR'));
+      grip ??= at;
+      assert.ok(at.distanceTo(grip) < 1e-5, `${id} slips out of the paw`);
+    }
+  }
+});
+
+test('Two-handed new weapons carry both paws, one-handed ones leave the other free', () => {
+  const actor = gladiator(new T.Scene());
+  for (const id of NEW) {
+    const both = ['mower', 'bowling', 'shark', 'voodoo', 'scythe', 'moon'].includes(id), gaps = [];
+    for (const p of [null, 1]) {
+      const f = fighter(id); f.act = p === null ? null : attack(f, WEAPONS[f.weapon].atk.wind * p);
+      actor.update(f, 1 / 60, .2, { exact: true });
+      const model = visible(actor.holder, id);
+      gaps.push(model.worldToLocal(position(actor.holder, 'pawL')).distanceTo(model.worldToLocal(position(actor.holder, 'pawR'))));
+    }
+    if (both) assert.ok(Math.max(...gaps) < .7 && Math.abs(gaps[0] - gaps[1]) < .16, `${id} held by both paws`);
+    else assert.ok(gaps[0] > .5, `${id} leaves the other paw free`);
+  }
+});
+
+test('The lawnmower keeps its wheels on the ground while its owner leans', () => {
+  const actor = gladiator(new T.Scene());
+  for (const vz of [0, 4, 8, -5]) {
+    const f = { ...fighter('mower'), vz };
+    for (let i = 0; i < 80; i++) actor.update(f, 1 / 60, i / 60, { exact: true });
+    const wheel = visible(actor.holder, 'mower').localToWorld(V(0, -.74, .98));
+    assert.ok(Math.abs(wheel.y) < .04, `wheels at ${wheel.y} with speed ${vz}`);
+  }
+});
+
+test('The scythe leads with its blade, level with the ground, whichever paw holds it', () => {
+  const actor = gladiator(new T.Scene());
+  for (const lost of [0, 1, 2]) for (const n of [0, 1]) {
+    const f = { ...fighter('scythe'), lost }, { wind } = WEAPONS[f.weapon].atk;
+    const tip = t => { f.act = { ...attack(f, t), n }; actor.update(f, 1 / 60, 0, { exact: true }); const m = visible(actor.holder, 'scythe'); return { at: m.localToWorld(V(0, 1, 0)), blade: V(1, 0, 0).applyQuaternion(m.getWorldQuaternion(new T.Quaternion())) }; };
+    const a = tip(wind * .82), b = tip(wind * .86);
+    assert.ok(Math.abs(b.blade.y) < .2, 'blade lies flat');
+    assert.ok(b.at.clone().sub(a.at).normalize().dot(b.blade) > .8, 'edge leads');
+  }
+});

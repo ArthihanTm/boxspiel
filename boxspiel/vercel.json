@@ -3,5 +3,6 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["fra1"],
-  "functions": { "api/ring.js": { "maxDuration": 300 }, "api/arena.js": { "maxDuration": 300 } }
+  "redirects": [{ "source": "/boxen.html", "destination": "/", "permanent": false }],
+  "functions": { "api/arena.js": { "maxDuration": 300 } }
 }

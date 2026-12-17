@@ -157,33 +157,6 @@ export function makeHead(parent,id,spec) {
   return { pivot, head, tuft, eyes: eyes(head,id), ...mouth(head,id) };
 }
 
-// Der Handschuh zeigt in lokaler +Z-Richtung, der Daumen liegt innen.
-export function glove(parent, spec, side) {
-  const g = group(parent);
-  const { glove: color, trim } = spec;
-  const form = profile([[0,-.121],[.099,-.12],[.148,-.052],[.166,.044],[.165,.11],[.136,.17],[.068,.198],[0,.2]]);
-  add(g,form,color,[0,.01,0],[1,1,.91],3.65).rotation.x = Math.PI/2;
-  const thumb = oval(g,color,[-side*.125,-.057,.022],[.074,.079,.119],2.55);
-  thumb.rotation.y = side*.34;
-  capsule(g,0xfff3da,[-.057,.136,.114],[.047,.014,.024],[-.46,-.13,.34]);
-  capsule(g,0xfff3da,[-.111,.108,.095],[.014,.012,.014],[-.42,0,.34]);
-  capsule(g,0xfff2d2,[-.071,-.078,.147],[.04,.014,.02],[.46,-.18,-.34]);
-  capsule(g,0xfff2d2,[-.116,-.049,.14],[.012,.01,.015],[.33,0,-.32]);
-  line(g,[[-side*.132,-.087,.067],[-side*.077,-.112,.11],[0,-.128,.129],[side*.086,-.106,.116],[side*.135,-.066,.102]],.005);
-  const cuff = group(g,[0,0,-.147]);
-  cuff.rotation.x = Math.PI/2;
-  add(cuff,band(.121,.131,.016),C.cream,undefined,undefined,2.9);
-  add(cuff,band(.128,.026,.009),trim,[0,-.044,0],undefined,1.5);
-  add(cuff,band(.128,.024,.009),color,[0,.044,0],undefined,1.5);
-  for (const k of sides) {
-    const label = group(cuff,[k*.118,0,0]);
-    label.rotation.y = k*Math.PI/2;
-    add(label,rbox(.083,.066,.013,.006),C.ink,undefined,undefined,0);
-    add(label,starShape(5,.03),C.yellow,[0,0,.008],undefined,0);
-  }
-  return bake(g);
-}
-
 function limb(p, r1, r2, color) {
   const root = group(p);
   const cylinder = add(root, new T.CylinderGeometry(r2,r1,1,18,1,true), color,undefined,undefined,2.6);
@@ -199,12 +172,6 @@ function limb(p, r1, r2, color) {
   }
   draw.root = root;
   return draw;
-}
-
-export function makeOwnArms(parent,id) {
-  const spec = BOXERS[id];
-  const root = group(parent);
-  return {root, arms:sides.map(k => ({k, f:limb(root,.094,.078,spec.fur), g:glove(root,spec,-k)}))};
 }
 
 export function shorts(p, spec) {
@@ -237,7 +204,7 @@ export function shoe(parent, spec, k) {
   return bake(g);
 }
 
-export function makeBoxer(parent,id,hand = glove) {
+export function makeBoxer(parent,id,hand) {
   const spec = BOXERS[id], {fur} = spec;
   const root = group(parent);
   const body = group(root);
@@ -265,24 +232,4 @@ export function makeBoxer(parent,id,hand = glove) {
     return {k, boot, shin};
   });
   return { id, root, body, ...head, arms, legs };
-}
-
-export function makeBag(parent) {
-  const root = group(parent,[0,2.7,0]);
-  const g = group(root);
-  // Aufhängung liegt am Drehpunkt, der Sack pendelt darunter aus.
-  for (const k of sides) line(g,[[0,.08,0],[.15*k,-.23,0],[.23*k,-.43,0]],.026,C.steel,1.7);
-  add(g,band(.316,1.68,.081),C.red,[0,-1.26,0],undefined,4);
-  for (const s of sides) {
-    add(g,band(.324,.164,.027),C.ink,[0,-1.26+s*.707,0]);
-    add(g,band(.326,.031,.009),C.yellow,[0,-1.26+s*.592,0],undefined,1.7);
-    oval(g,C.white,[.108*s,-.992,.288],[.079,.102,.04],2.2);
-    oval(g,C.ink,[.079*s,-1,.326],[.033,.049,.015],0);
-    add(g,rbox(.184,.041,.04,.018),C.ink,[.118*s,-.918,.317],undefined,0).rotation.z = .24*s;
-  }
-  line(g,[[-.09,-1.223,.303],[0,-1.198,.328],[.09,-1.223,.303]],.014);
-  patch(g, [.202,-1.114,.247],[0,.71,.44]);
-  add(g,starShape(5,.15),C.yellow,[0,-1.57,.32],undefined,0);
-  bake(g);
-  return root;
 }

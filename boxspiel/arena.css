@@ -4,9 +4,6 @@ body[data-mode="menu"] { background: #412776 url("assets/arena-night.svg") cente
 #menu::before, #menu::after { display: none; }
 .playbill { top: 50%; width: min(26vw,48dvh,430px); }
 h1 { margin: 0 -15% 9%; }
-.classic { display: inline-flex; align-items: center; gap: .5em; margin-top: clamp(18px,3.5dvh,32px); padding: .42em .95em; border: 2px solid #cec1ff80; border-radius: 18px; background: #25184ec9; color: var(--paper); font-size: 1rem; text-decoration: none; }
-.classic::before { content: '↗'; color: var(--yellow); font: bold 1.15em/1 system-ui,sans-serif; }
-.classic:hover, .classic:focus-visible { border-color: var(--paper); background: #392262; }
 #stage { width: 34%; height: 77%; top: 6.5%; }
 .picker { bottom: 5%; width: min(27vw,330px); }
 #choices i { transition: transform 180ms var(--ease-out); }
@@ -288,12 +285,22 @@ body[data-mode=play].captured #c { cursor: none; }
 #ult.ready svg { animation: throb .7s infinite alternate; background: var(--yellow); }
 @keyframes throb { to { transform: scale(1.13); box-shadow: 0 0 22px 6px #ffd45e; } }
 #hintLine { bottom: 128px; max-width: 92%; text-align: center; left: 50%; transform: translateX(-50%); padding: 7px 16px; border: 0; background: #1b1438d9; font-size: 16px; }
-#dead { inset: auto 0 12%; text-align: center; }
+#dead { inset: auto 0 12%; text-align: center; z-index: 2; pointer-events: none; } #picks button { pointer-events: auto; }
+.touch #dead { bottom: 34%; }
 #dead h2 { font: 400 min(6vw,44px)/1.1 Titan,sans-serif; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; color: #ff8b7d; }
 #dead p { margin: 8px 0 14px; font-size: 21px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 #picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 10px; }
 #picks button { position: relative; width: 62px; height: 62px; background: #fff6e3; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: inset 0 -6px 0 var(--r); }
-#picks .on { background: var(--c); } #picks img { width: 100%; height: 100%; } #picks kbd { position: absolute; left: -5px; top: -7px; font-size: 12px; }
+#picks .on { background: var(--c); transform: scale(1.2); z-index: 1; outline: 4px solid #fff; }
+#pickName { display: block; margin-top: 14px; font-size: 20px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; } #pickHint { display: block; margin-top: 4px; font-size: 15px; } #pickName[hidden], #pickHint[hidden] { display: none; }
+#picks img { width: 100%; height: 100%; } #picks kbd { position: absolute; left: -5px; top: -7px; font-size: 12px; }
+/* Saugglocke im Gesicht und goldener Schimmer der mythischen Stufe */
+#suction { inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 46%,#5c140d 0 18%,#8d241b 18.5% 34%,#b83426 34.5% 47%,#c93a2be6 47.5% 56%,#1b1f3bcc 57%,#1b1f3b66 78%); animation: suck .35s infinite alternate ease-in-out; }
+#suction[hidden] { display: none; }
+@keyframes suck { to { transform: scale(1.07) rotate(2deg); } }
+.mythic { animation: shimmer 1.4s infinite alternate ease-in-out; }
+@keyframes shimmer { from { outline: 3px solid #a8761a; } to { outline: 3px solid #ffe9a0; } }
+.calm .mythic, .calm #suction { animation-duration: 0s; }
 /* Wiederholung: Kinobalken, sonst nichts */
 .replay #game > :not(#replay) { display: none !important; }
 #replay { inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 0 max(26px,env(safe-area-inset-left)) calc(max(9vh,44px) + 16px); }
@@ -336,7 +343,6 @@ body[data-mode=play].captured #c { cursor: none; }
 @media (max-height: 655px) and (orientation: landscape) {
   #openSlots { min-height: 0; padding-block: .3em .4em; }
   #armory { width: min(29vw,45dvh,300px); top: 55%; }
-  .classic { margin-top: 12px; font-size: .82rem; }
   .row { font-size: 13px; } .row img { width: 24px; height: 24px; } .row b { font-size: 15px; } #scores { gap: 3px; } #timer { padding: 3px 14px 5px; } #timer small { font-size: 11px; } #event { top: 82px; padding: 4px 14px 9px; } #event b { font-size: 16px; } #event span { font-size: 12px; }
   #body { width: 45px; height: 62px; } .gauge { height: 26px; } .gauge b { font-size: 15px; line-height: 20px; } .touch #stick { bottom: 92px; } #touch #pads { grid-template-columns: repeat(3,64px); } #pads .main { min-height: 50px !important; } .touch #arms { bottom: 190px; }
   .touch #pauseKey { top: 12px; left: calc(50% + 100px); }
@@ -352,7 +358,6 @@ body[data-mode=play].captured #c { cursor: none; }
   #weapons { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
   #weapons button { border-radius: 7px; border-width: 1.5px; box-shadow: inset 0 -3px var(--r); }
   .armoryTitle { margin-block: 4px; font-size: 12px; }
-  .classic { font-size: 12px; padding-block: 4px; }
   #menu { --left: 18.5%; --right: 50%; }
   #stage { top: 4%; height: 77%; }
   #openSlots { font-size: 14px; }
@@ -385,7 +390,6 @@ body[data-mode=play].captured #c { cursor: none; }
   #weapons .locked svg { border-radius: 4px 0 6px; }
   nav { top: auto; bottom: calc(4.5dvh + var(--bottom)); grid-template-columns: 1fr 1fr; width: min(94vw,60dvh,615px); gap: 10px; }
   .btn.big { font-size: min(4.6vw,25px); padding-inline: .5em; height: min(7dvh,75px); }
-  .classic { position: absolute; bottom: var(--bottom); left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: clamp(12px,1.8dvh,17px); border: 0; padding: 2px 10px; background: none; }
   #scores { width: 34vw; } .row { font-size: 12px; } .row img { width: 22px; height: 22px; } .row b { font-size: 14px; } #feed { top: 96px; right: 8px; font-size: 12px; } #feed img { width: 24px; height: 24px; } #timer { left: auto; right: 10px; transform: none; padding: 4px 12px; } #event { top: 150px; width: 84%; } #arms { font-size: 12px; } #vitals { bottom: 14px; left: 12px; }
   .touch #vitals { bottom: auto; top: 148px; } .touch #event { top: 245px; } .touch #body { width: 40px; height: 56px; } .touch #pauseKey { top: 98px; left: auto; right: 12px; } .touch #stick { bottom: 60px; } #touch #pads { grid-template-columns: repeat(3,62px); }
 }

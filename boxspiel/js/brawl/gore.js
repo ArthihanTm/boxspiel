@@ -1,6 +1,6 @@
 // Blut, Innereien, Rauch und Feuer. Reine Darstellung, keine Spielregeln.
 import { T, V, C, group, canvasTex, clamp } from '../art.js';
-import { makeRng } from '../game.js';
+import { makeRng } from '../rng.js';
 import { BLOCKS, R, groundAt } from './sim.js';
 import { INNARDS, part, weapon } from './models.js';
 

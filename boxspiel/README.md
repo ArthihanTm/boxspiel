@@ -6,7 +6,7 @@ A bloody 3D arena for up to four animal fighters with absurd weapons, against bo
 
 In the `boxspiel` folder, run `npm ci` and then `npm start` with Node.js 22 or newer. [Open the local game](http://127.0.0.1:8770). To play from other devices on your network, set `$env:HOST="0.0.0.0"` in PowerShell before starting and use the Wi-Fi address it prints.
 
-For bot matches and classic boxing without online play, `python -m http.server 8770 --bind 127.0.0.1` is enough. Online play needs the WebSocket endpoints `/api/arena` (arena) and `/api/ring` (boxing).
+For bot matches without online play, `python -m http.server 8770 --bind 127.0.0.1` is enough. Online play needs the WebSocket endpoint `/api/arena`.
 
 ## Arena
 
@@ -22,42 +22,35 @@ Fights are in first person. Everyone walks in through their gate while the count
 | F, R or L | Ultimate when the meter is full |
 | Tab | Lock on to an enemy |
 | G | Taunt |
-| 1 to 0 | Own weapon for the next life |
+| A and D, left and right arrows or mouse wheel while dead | Browse all own weapons for the next life |
+| 1 to 0 | One of the first ten own weapons for the next life |
 | P or Esc | Pause |
 
-- You start with Wood Axe, Pistol and Shield. The other 17 weapons only come from the slot machine in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
-- At the end of a match you get one coin per kill. A win adds 60, 100 or 150 against easy, medium or hard bots and 150 online. Second place adds 20 and third place 10. Last place only gets its kill coins. Coins and collection are stored in the browser, separate from the classic boxing coins. The server doesn't check ownership.
+- You start with Wood Axe, Pistol and Shield. The other 27 weapons only come from the slot machine in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
+- At the end of a match you get one coin per kill. A win adds 60, 100 or 150 against easy, medium or hard bots and 150 online. Second place adds 20 and third place 10. Last place only gets its kill coins. Coins and collection are stored in the browser. The server doesn't check ownership.
 
 | Rarity | Chance | Weapons |
 | --- | --- | --- |
-| Common | 36% | Wood Axe, Pistol, Shield, Frying Pan |
-| Uncommon | 32% | Mango Machete, Wrecking Hammer, Meat Hook, Nail Gun |
-| Rare | 20% | Chainsaw, Disco Axe, Grill Master, Bone Cannon |
-| Epic | 9.5% | Laser Salmon, Pizza UFO, Beehive, Death Guitar, Gnome Launcher |
-| Legendary | 2.5% | Quantum Duck, Lightning Fork, Unicorn Lance |
+| Common | 35.5% | Wood Axe, Pistol, Shield, Frying Pan, Toilet Plunger |
+| Uncommon | 32% | Mango Machete, Wrecking Hammer, Meat Hook, Nail Gun, Stapler, Angry Goose |
+| Rare | 20% | Chainsaw, Disco Axe, Grill Master, Bone Cannon, Lawnmower, Bowling Ball |
+| Epic | 9.5% | Laser Salmon, Pizza UFO, Beehive, Death Guitar, Gnome Launcher, Shark on a Leash |
+| Legendary | 2.5% | Quantum Duck, Lightning Fork, Unicorn Lance, Portal Trident |
+| Mythic | 0.5% | Voodoo Doll, Grim Reaper’s Scythe, The Moon |
 
 Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are only a few percent stronger on average.
 
-- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon through all 20 in the game, and a kill with the Unicorn Lance wins. Matches without a clock end after 20 minutes at the latest.
+- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon, and a kill with The Moon wins. You choose 10, 20 or all 30 weapons. Matches without a clock end after 20 minutes at the latest.
 - **Play without a mouse** (when starting a match and in the settings) always aims at the nearest enemy. Tab switches targets. J, K and L are attack, ability and ultimate.
 - Events: Thunderstorm, Ice Age with drifting controls, Sawmill, Meteor Shower, Moon Gravity, Blood Frenzy, Blackout and Weapon Roulette.
 - After a match, a short highlight replay shows the winner's best moment, such as a multikill, a clutch at low health or the winning kill. A click or Space skips it. There is none after a draw or if the winner has no kills.
 - Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
 - The settings can replace blood and organs with confetti and turn off camera shake.
 
-## Classic boxing
-
-The boxing game is still at `boxen.html` and linked in the menu.
-
-- **Controls** lists all keys and rules. WASD to move, Q/E to dodge. The camera stays locked on the opponent, and the mouse aims at head or body. Left and right click (J/K) for jab and cross, with Shift (U/I) hook and uppercut, Space to block and get up. F aims at the body. R unleashes a full Rampage bar. G taunts.
-- In chaos mode, short events interfere with the fight. Severed parts grow back and stay on the floor as props until the rematch. The blood display can be turned off separately.
-- Everyone starts with boxing gloves. Clean hits earn two coins, or one on the punching bag. Getting hit costs at most one coin that isn't banked yet. The rest is saved locally when you leave through the game menu or the match ends. On one PC, both players share the coins. Bought items give no lasting strength advantage.
-- **Multiplayer** offers a private room with a code and link, automatic matchmaking with the same rules, and two views on one keyboard. After a lost connection the server waits 15 seconds.
-
 ## Running and testing
 
-- `npm test` checks rules, collection and server. `npm run test:browser` uses Chromium to check the interface and two separate online players, for both boxing and the arena. Set `CHROME_PATH` to your Chrome file if needed.
-- `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/ring.js` and `api/arena.js`. Choose the inner `boxspiel` folder as the project root.
-- `server/lobby.js` (boxing) and `server/brawl.js` (arena) process inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.
-- The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
-- `node tools/balance.js` and `node tools/strategies.js` simulate classic matches. `npm run vendor` copies Three.js and the fonts with their licenses from the installed packages.
+- `npm test` checks rules, collection and server. `npm run test:browser` uses Chromium to check the interface and two separate online players. Set `CHROME_PATH` to your Chrome file if needed.
+- `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js`. Choose the inner `boxspiel` folder as the project root.
+- `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.
+- The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. The ten newest weapons have their own files: `arsenal-skills.js` (rules), `arsenal-models.js` (models) and `arsenal-view.js` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
+- `npm run vendor` copies Three.js and the fonts with their licenses from the installed packages.

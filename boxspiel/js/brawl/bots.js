@@ -1,5 +1,5 @@
 // Computergegner. Sie benutzen dieselben Eingaben wie Menschen.
-import { makeRng } from '../game.js';
+import { makeRng } from '../rng.js';
 import { WEAPONS } from './weapons.js';
 import { BLOCKS, R, attackOf, enemies } from './sim.js';
 
@@ -22,7 +22,7 @@ export function createBot(level, seed) {
     const f = m.fighters[id], input = { move: [0, 0], yaw: yaw ?? f.yaw, pitch: 0 };
     if (m.phase === 'intro') { yaw = f.yaw; input.taunt = rng() < dt * .6; return input; }
     if (!f.alive || m.phase !== 'fight') { yaw = null; target = -1; return input; }
-    yaw ??= f.yaw;
+    yaw = f.act?.face ?? yaw ?? f.yaw;
     const foes = enemies(m, f), dist = o => Math.hypot(o.x - f.x, o.z - f.z);
     if ((think -= dt) <= 0 || !foes.some(o => o.id === target)) {
       think = L.react + rng() * .8;
@@ -52,7 +52,12 @@ export function createBot(level, seed) {
       if (b.h < 1.1) { if (gap < 1) hop = true; }
       else go(dir + (turn(to - dir) >= 0 ? 1.7 : -1.7), 1.8);
     }
-    if (L.skill > .3) for (const s of [...m.strikes, ...m.zones]) if (s.by !== id && s.t > L.react * 2 && dist(s) < s.r + 1) go(bearing(s) + Math.PI, 2.4);
+    if (L.skill > .3) for (const s of [...m.strikes, ...m.zones]) if (s.by !== id && s.kind !== 'door' && s.t > L.react * 2 && dist(s) < s.r + 1) {
+      if (!s.cover) { go(bearing(s) + Math.PI, 2.4); continue; }
+      // Vor dem Mond hinter die nächste Säule
+      const b = BLOCKS.filter(b => b.h > 2).sort((p, q) => dist(p) - dist(q))[0], a = Math.atan2(b.x - s.x, b.z - s.z), spot = { x: b.x + Math.sin(a) * 1.7, z: b.z + Math.cos(a) * 1.7 };
+      if (dist(spot) > .3) go(bearing(spot), 4);
+    }
     for (const s of m.saws) if (Math.hypot(s.x + s.vx * .25 - f.x, s.z + s.vz * .25 - f.z) < 1.9 && rng() < L.dodge) hop = true;
     if (Math.hypot(f.x, f.z) > R - 1.4) go(Math.atan2(-f.x, -f.z), .6);
     // Festgelaufen: kurz seitlich ausbrechen
@@ -79,6 +84,7 @@ export function createBot(level, seed) {
         if (seen?.kind === 'atk' && seen.wind > .15 && td < 3.2 && rng() < L.dodge * .6) input.dodge = rng() < .5 ? -1 : 1;
       }
     }
+    if (f.blind) input.attack = input.ability = input.ult = false;
     if (f.streak >= 3 && d > 9 && rng() < dt * .3) input.taunt = true;
     return input;
   };

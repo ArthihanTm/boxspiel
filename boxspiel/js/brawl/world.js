@@ -1,6 +1,6 @@
 // Das Kolosseum: Sand, Tore, Tribünen, Publikum, Himmel und Wetter.
 import { T, V, C, add, oval, rbox, band, group, bake, starShape, canvasTex, clamp, lerp, mood } from '../art.js';
-import { makeRng } from '../game.js';
+import { makeRng } from '../rng.js';
 import { BLOCKS, R, gateAngle } from './sim.js';
 import { fanGeometry } from './models.js';
 
