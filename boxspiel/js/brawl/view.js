@@ -225,7 +225,7 @@ export function createView(canvas) {
       if (f.burn > 0 && !mine && rate(26)) gore.puff(tmp.set(f.x + rand(.25), f.y + .5 + Math.random(), f.z + rand(.25)), 1, { ramp: FIRE, speed: .4, y: 1.6, size: .3, life: .45, rise: 2 });
       if (f.bleed > 0) for (let bit = 1; bit <= 32; bit *= 2) if ((f.lost & bit) && rate(26)) gore.spray(a.wound(bit, tmp), 2, 2.2 + Math.abs(Math.sin(time * 8)) * 2, { y: .7, spread: .5 });
       if (f.lost & 15 && rate(5)) gore.spray(a.wound(f.lost & 3 || f.lost & 12, tmp), 1, .7);
-      if (f.hp < 35 && !mine && rate(3)) gore.spray(a.chest, 1, .6);
+      if (f.hp < .35 * (f.max ?? 100) && !mine && rate(3)) gore.spray(a.chest, 1, .6);
       if (f.sprint && !f.air && rate(9)) gore.puff(tmp.set(f.x, f.y + .06, f.z), 1, { ramp: DUST, speed: .6, flat: .3, size: .16, life: .4 });
       if (f.ch?.kind === 'beam' && f.ch.d) {
         const d = f.ch, q = tmp.set(f.x + d.x * d.d, f.y + 1.25 + d.y * d.d, f.z + d.z * d.d).clone(); const ray = pooled('beam', () => beam()); ray.glow.material.color.copy(d.rainbow ? shade.setHSL(time * 1.6 % 1, 1, .6) : shade.set(0x35f0e4)); between(ray, a.muzzle, q, (mine ? .16 : .34) + .05 * Math.sin(time * 50)); gore.puff(q, 1, { ramp: d.rainbow ? [0xffffff, 0xff81ad, 0xffe94a] : [0xffffff, 0x8ffff5, C.teal], speed: 4, size: .24, life: .25 }); if (rate(8)) gore.stamp(q.x, q.z, 1, 'burn');
@@ -317,7 +317,7 @@ export function createView(canvas) {
       const f = m.fighters[i], k = marks[i]; if (!f) { a.holder.visible = k.g.visible = false; return; }
       const c = f.alive ? (corpses[i] && gore.remains(corpses[i].f, corpses[i].how, corpses[i].lost, V(corpses[i].f.x, .4, corpses[i].f.z)), corpses[i] = null) : corpse(i, dt);
       const cheer = ended && m.result?.winners.includes(i);
-      a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: thrown.has(i) }); if (i === own) a.holder.visible = false;
+      a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: f.dummy || thrown.has(i) }); if (i === own) a.holder.visible = false;
       k.g.visible = f.alive; k.g.position.set(f.x, (f.ground ?? 0) + .02, f.z);
       const under = BLOCKS.reduce((h, b) => f.y >= b.h - .3 && Math.hypot(f.x - b.x, f.z - b.z) < b.r + .15 ? Math.max(h, b.h) : h, 0); k.g.position.y = under + .02;
       k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i]); k.ring.visible = i !== me;

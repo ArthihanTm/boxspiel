@@ -1,10 +1,11 @@
 // Arenaregeln ohne Grafik. Läuft gleich im Browser und auf dem Server.
 // Blickrichtung yaw: vorwärts ist (sin, cos). Eingabe move ist [rechts, vorwärts].
-import { makeRng } from '../game.js';
-import { WEAPONS, MODES, LIMIT, gunList, weaponId } from './weapons.js';
+import { makeRng } from '../rng.js';
+import { WEAPONS, MODES, LIMIT, cleanGoal, gunList, weaponId } from './weapons.js';
 import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.js';
 import { useAbility, useUltimate, stepChannel, fire } from './skills.js';
 import { bewitched, crash, curse, sheltered, share, stepCurses, stepDoor } from './arsenal-skills.js';
+import { reviveAt, setupPractice, stepPractice } from './practice.js';
 
 export const SPIN = Math.PI * 2, R = 17, GATE = 15.2, SEATS = 4;
 // Der Countdown läuft beim Einlaufen. Ist man drin, beginnt der Kampf.
@@ -39,12 +40,12 @@ export function cleanInput(d) {
     ability: !!(b & 8), ult: !!(b & 16), taunt: !!(b & 32), dodge: b & 64 ? -1 : b & 128 ? 1 : 0 };
 }
 
-export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', time = 180, events = true, seed = 1 } = {}) {
+export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', time = 180, events = true, seed = 1, practice = false, random = false, health = 100, respawn = RESPAWN, ults = 1 } = {}) {
   mode = Object.hasOwn(MODES, mode) ? mode : 'ffa';
-  const rng = makeRng(seed), { goals, timed } = MODES[mode];
+  const rng = makeRng(seed), { timed } = MODES[mode];
   if (!timed) end = 'goal';
   const m = {
-    mode, end, goal: goals.includes(goal) ? goal : goals[0],
+    mode, end, goal: cleanGoal(mode, goal), time, back: respawn, random: random && mode !== 'ladder',
     phase: 'intro', t: 0, tick: 0, clock: end === 'time' ? time : LIMIT, over: 0, result: null, next: 1, rng, events,
     event: null, wait: firstWait(rng), bag: [], lastEvent: null,
     shots: [], zones: [], strikes: [], saws: [], crown: null, teams: [0, 0], first: false,
@@ -55,9 +56,16 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
     id: i, name: p.name, skin: p.skin ?? 0, weapon: mode === 'ladder' ? m.ladder[0] : weaponId(p.weapon), home: null, pick: null, bot: !!p.bot, team: mode === 'team' ? i % 2 : i,
     kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, gone: false, swing: 0, ...fresh(),
   }));
-  for (const f of m.fighters) toGate(f, f.id, R + 5);
+  for (const f of m.fighters) {
+    if (health !== 100) f.hp = f.max = health;
+    if (ults !== 1) f.rate = ults;
+    if (m.random) f.weapon = Math.floor(rng() * WEAPONS.length);
+    toGate(f, f.id, R + 5);
+  }
+  if (practice) setupPractice(m);
   return m;
 }
+export const full = f => f.max ?? 100;
 const fresh = () => ({
   alive: true, wait: 0, safe: 0, hp: 100, st: 100, ult: 0, cd: 0, lost: 0, bleed: 0, burn: 0, burnBy: -1, stun: 0, slide: 0, giant: 0, rage: 0, slow: 0,
   act: null, ch: null, air: false, jumped: 0, sprint: false, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0, streak: 0, multi: 0, multiT: 0, hitBy: -1, hitT: 0, tauntCd: 0,
@@ -84,16 +92,17 @@ export function step(m, inputs, dt) {
     for (const n of [3, 2, 1]) if (passed(INTRO - n)) emit('count', { n });
     if (m.t >= INTRO) { m.phase = 'fight'; for (const f of m.fighters) f.safe = 1; emit('start'); }
   } else {
-    stepClock(m, dt, emit);
+    if (!m.practice) stepClock(m, dt, emit);
     if (m.phase === 'end') return events;
     if (m.events) stepEvent(m, dt, emit);
     stepHazards(m, dt, emit);
   }
   for (const f of m.fighters) stepFighter(m, f, inputs[f.id] ?? IDLE, dt, emit);
+  if (m.practice) stepPractice(m, dt, emit);
   separate(m);
   stepShots(m, dt, emit);
   stepZones(m, dt, emit);
-  if (m.phase === 'fight') { if (m.crown) stepCrown(m, dt, emit); judge(m, emit); }
+  if (m.phase === 'fight' && !m.practice) { if (m.crown) stepCrown(m, dt, emit); judge(m, emit); }
   return events;
 }
 
@@ -274,7 +283,7 @@ export const untouchable = f => f.safe > 0 || (f.act?.kind === 'dodge' && f.act.
 const covered = (f, p) => WEAPONS[f.weapon].id === 'shield' && (f.lost & ARMS) !== ARMS && !f.stun && f.ch?.kind !== 'bounce' && Math.abs(turn(Math.atan2(p.x - f.x, p.z - f.z) - f.yaw)) < 1.15;
 export const guarding = (f, p) => f.ch?.kind === 'guard' && covered(f, p);
 
-const charge = (f, n) => { f.ult = Math.min(100, f.ult + n); };
+const charge = (f, n) => { f.ult = Math.min(100, f.ult + n * (f.rate ?? 1)); };
 
 export function hurt(m, f, dmg, by, o, emit) {
   if (!f.alive || m.phase !== 'fight') return false;
@@ -288,7 +297,7 @@ export function hurt(m, f, dmg, by, o, emit) {
   if (a?.giant) dmg *= 1.7;
   if (f.giant) dmg *= .45;
   if (o.far && WEAPONS[f.weapon].atk.kind === 'melee') dmg *= .65; // Nahkämpfer halten Beschuss besser aus
-  if (a && a !== f) { f.hitBy = by; f.hitT = 3; charge(a, dmg * .15); if (a.rage && a.alive) a.hp = Math.min(100, a.hp + dmg * .3); }
+  if (a && a !== f) { f.hitBy = by; f.hitT = 3; charge(a, dmg * .15); if (a.rage && a.alive) a.hp = Math.min(full(a), a.hp + dmg * .3); }
   const weight = f.giant ? .3 : 1;
   if (o.kx || o.kz || o.ky) {
     f.vx += (o.kx ?? 0) * weight; f.vz += (o.kz ?? 0) * weight;
@@ -326,12 +335,12 @@ function die(m, f, by, weapon, emit, how) {
   const credit = m.fighters[by] && by !== f.id ? by : f.hitT > 0 ? f.hitBy : -1, a = m.fighters[credit];
   const ways = typeof weapon === 'number' ? WEAPONS[weapon].deaths : WILD[weapon] ?? ['boom'];
   const e = { who: f.id, by: credit, weapon, how: how ?? ways[Math.floor(m.rng() * ways.length)], lost: f.lost, ended: f.streak };
-  f.alive = false; f.deaths++; f.wait = RESPAWN; f.act = f.ch = null; f.hp = 0; f.streak = f.multi = 0; f.giant = 0;
+  f.alive = false; f.deaths++; f.wait = m.back; f.act = f.ch = null; f.hp = 0; f.streak = f.multi = 0; f.giant = 0;
   if (m.mode === 'lives' && --f.lives <= 0) { f.out = true; e.out = true; }
   if (m.crown?.by === f.id) Object.assign(m.crown, { by: -1, x: f.x, z: f.z });
   if (a) {
     a.kills++; a.streak++; a.multi = a.multiT > 0 ? a.multi + 1 : 1; a.multiT = 4.5;
-    if (a.alive) { a.hp = Math.min(100, a.hp + 35); charge(a, 12.5); a.bleed = 0; }
+    if (a.alive) { a.hp = Math.min(full(a), a.hp + .35 * full(a)); charge(a, 12.5); a.bleed = 0; }
     if (m.mode === 'ffa') a.score++;
     // Der letzte Kill zählt nur mit der besten Waffe, nicht mit Resten der vorigen
     if (m.mode === 'ladder' && (a.score < m.goal - 1 || typeof weapon !== 'number' || weapon === m.ladder[m.goal - 1])) { a.score++; e.up = true; }
@@ -350,9 +359,11 @@ function respawn(m, f, emit) {
     return Math.min(30, ...enemies(m, f).map(o => Math.hypot(o.x - x, o.z - z))) + m.rng();
   };
   const [far] = [0, 1, 2, 3].map(i => [free(i), i]).sort((a, b) => b[0] - a[0])[0].slice(1);
-  Object.assign(f, fresh(), { ult: f.ult, safe: 1.6 });
+  Object.assign(f, fresh(), { ult: f.ult, safe: 1.6, hp: full(f) });
   if (f.pick != null && m.mode !== 'ladder') { f[f.home == null ? 'weapon' : 'home'] = f.pick; f.pick = null; }
+  if (m.random && f.home == null) f.weapon = Math.floor(m.rng() * WEAPONS.length);
   toGate(f, far, GATE);
+  if (m.practice) reviveAt(f);
   emit('spawn', { who: f.id, yaw: f.yaw });
 }
 

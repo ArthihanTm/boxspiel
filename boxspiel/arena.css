@@ -1,7 +1,6 @@
 /* Ergänzt style.css um Waffenwahl, Räume und Kampfanzeigen der Arena. */
 #menu { --left: 20%; --right: 53%; }
 .playbill { top: 49%; width: min(27vw,47dvh,400px); }
-.classic { display: inline-block; margin-top: 22px; color: var(--paper); font-size: 1rem; opacity: .85; text-underline-offset: 4px; }
 #stage { width: 30%; height: 66%; top: 12%; }
 .picker { bottom: 5%; width: min(27vw,330px); }
 #armory { position: absolute; right: var(--edge); top: 52%; transform: translateY(-50%); width: min(27vw,390px); display: grid; gap: 14px; }
@@ -40,7 +39,9 @@ dialog.roomy { width: min(600px,calc(100vw - 28px)); }
 #seats img { width: 44px; height: 44px; }
 #seats .host { background: #ffe9a8; }
 #seats .empty { background: none; border-style: dashed; font-weight: 500; font-size: .9rem; color: #5d5870; }
-#roomOptions { max-height: 38dvh; overflow-y: auto; padding-right: 4px; }
+#roomOptions { margin-top: 18px; } #beginRoom { position: sticky; bottom: -18px; z-index: 2; }
+.options .own { padding: 0; } .options .own input { position: static; opacity: 1; width: 100%; height: 100%; min-height: 38px; border: 0; background: none; text-align: center; font: inherit; color: inherit; cursor: text; border-radius: 11px; -moz-appearance: textfield; } .options .own input::-webkit-inner-spin-button { display: none; } .options .own input::placeholder { color: #6a6580; font-weight: 500; font-size: .9em; }
+.options .own.on { background: #67e7d3; box-shadow: inset 0 -3px #19bfa9; }
 #end table img { width: 34px; height: 34px; vertical-align: middle; margin-right: 8px; }
 #end th:not(:first-child), #end td:not(:first-child) { width: 20%; }
 
@@ -133,6 +134,9 @@ body[data-mode=play].captured #c { cursor: none; }
 #dead h2 { font: 400 min(6vw,44px)/1.1 Titan,sans-serif; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; color: #ff8b7d; }
 #dead p { margin: 8px 0 14px; font-size: 21px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 #picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 10px; }
+#pickHint { color: var(--paper); opacity: 1; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; } #pickHint kbd { -webkit-text-stroke: 0; }
+#picks button[hidden] { display: none; }
+#pages { display: inline-flex; align-items: center; gap: 12px; margin: 13px 0 3px; font-weight: 700; } #pages[hidden] { display: none; } #pages button { pointer-events: auto; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 11px; color: var(--ink); background: #fff6e3; border: 3px solid var(--ink); border-radius: 13px; box-shadow: 0 3px var(--ink); } #pages button:active { transform: translateY(2px); box-shadow: none; } #pages span { min-width: 6.2em; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; } .touch #pages kbd { display: none; }
 #picks button { position: relative; width: 62px; height: 62px; background: #fff6e3; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: inset 0 -6px 0 var(--r); }
 #picks .on { background: var(--c); transform: scale(1.2); z-index: 1; outline: 4px solid #fff; }
 #pickName { display: block; margin-top: 14px; font-size: 20px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; } #pickHint { display: block; margin-top: 4px; font-size: 15px; } #pickName[hidden], #pickHint[hidden] { display: none; }
@@ -172,22 +176,32 @@ body[data-mode=play].captured #c { cursor: none; }
 
 @media (max-height: 655px) and (orientation: landscape) {
   #card { min-height: 0; padding: 8px 12px; border-width: 3px; } #card .tier { font-size: .7rem; } #openSlots { min-height: 0; padding-block: .3em .4em; } #card dd { display: none; } #card p { font-size: .8rem; margin: 2px 0 4px; } #card dt { font-size: .86rem; } #card dl div { padding: 2px 0; }
-  #weapons { gap: 5px; } #weapons button { border-width: 2px; border-radius: 11px; } #armory { gap: 8px; width: min(29vw,300px); top: 55%; } .classic { margin-top: 9px; font-size: .82rem; }
+  #weapons { gap: 5px; } #weapons button { border-width: 2px; border-radius: 11px; } #armory { gap: 8px; width: min(29vw,300px); top: 55%; }
   .row { font-size: 13px; } .row img { width: 24px; height: 24px; } .row b { font-size: 15px; } #scores { gap: 3px; } #timer { padding: 3px 14px 5px; } #timer small { font-size: 11px; } #event { top: 82px; padding: 4px 14px 9px; } #event b { font-size: 16px; } #event span { font-size: 12px; }
   #body { width: 45px; height: 62px; } .gauge { height: 26px; } .gauge b { font-size: 15px; line-height: 20px; } .touch #stick { bottom: 92px; } #touch #pads { grid-template-columns: repeat(3,64px); } #pads .main { min-height: 50px !important; } .touch #arms { bottom: 190px; }
   .touch #pauseKey { top: 12px; left: calc(50% + 100px); }
 }
+/* Übungsplatz */
+#extras { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px; } #extras .btn { font-size: 1rem; padding: .35em .9em .45em; min-height: 0; gap: .4em; white-space: nowrap; } #extras .btn svg { width: 1.2em; height: 1.2em; } #extras
+#trials { display: grid; grid-template-columns: repeat(auto-fill,minmax(46px,1fr)); gap: 7px; margin: 12px 0 16px; } #trials[hidden] { display: none; }
+#trials button { aspect-ratio: 1; background: #fff6e3; border: 3px solid var(--ink); border-radius: 12px; box-shadow: inset 0 -6px 0 var(--r); overflow: hidden; } #trials button:hover { transform: scale(1.1); } #trials [aria-pressed=true] { background: var(--c); } #trials img { display: block; width: 100%; height: 100%; }
 /* Handy quer: fünf Reihen Waffen brauchen Platz, die Karte wird flach */
 @media (max-height: 480px) and (orientation: landscape) {
+  #extras { margin-top: 9px; gap: 10px; } #extras .btn { font-size: .8rem; }
   #armory { top: auto; bottom: 10px; transform: none; gap: 7px; } #card { padding: 5px 12px 6px; } #card .tier { margin-top: 3px; padding-block: 0 1px; } #card h2 { font-size: 17px; margin-top: 3px; } #card p { display: none; }
   #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #card dt { font-size: .76rem; white-space: nowrap; }
 }
 @media (max-aspect-ratio: 11/10) and (min-height: 500px) {
+  #extras { position: absolute; bottom: .7%; left: 50%; transform: translateX(-50%); margin: 0; } #extras .btn { font-size: .85rem; }
   #openSlots { position: absolute; left: 0; top: 92px; min-height: 40px; font-size: .86rem; }
   #menu { --left: 50%; --right: 50%; } .playbill { width: auto; } h1 { width: min(56vw,27dvh); } #stage { top: 13%; height: 33%; width: 80%; } .picker { top: 47%; bottom: auto; width: min(70vw,300px); }
   #armory { left: 4vw; right: 4vw; width: auto; top: 54.4%; transform: none; gap: 9px; } #card { min-height: 0; padding: 9px 14px; } #card h2 { font-size: 19px; margin-top: 5px; } #card p { display: none; } #card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #card dd { font-size: .8rem; } #card dt { font-size: .9rem; }
-  #weapons { grid-template-columns: repeat(10,1fr); gap: 4px; } #weapons button { border-width: 2px; border-radius: 10px; } nav { top: auto; bottom: 5.5%; grid-template-columns: 1fr 1fr; width: 92vw; gap: 10px; } .btn.big { font-size: min(4.6vw,25px); padding-inline: .5em; } .classic { position: absolute; bottom: 1.2%; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
+  #weapons { grid-template-columns: repeat(10,1fr); gap: 4px; } #weapons button { border-width: 2px; border-radius: 10px; } nav { top: auto; bottom: 5.5%; grid-template-columns: 1fr 1fr; width: 92vw; gap: 10px; } .btn.big { font-size: min(4.6vw,25px); padding-inline: .5em; }
   #scores { width: 34vw; } .row { font-size: 12px; } .row img { width: 22px; height: 22px; } .row b { font-size: 14px; } #feed { top: 96px; right: 8px; font-size: 12px; } #feed img { width: 24px; height: 24px; } #timer { left: auto; right: 10px; transform: none; padding: 4px 12px; } #event { top: 150px; width: 84%; } #arms { font-size: 12px; } #vitals { bottom: 14px; left: 12px; }
   .touch #vitals { bottom: auto; top: 148px; } .touch #event { top: 245px; } .touch #body { width: 40px; height: 56px; } .touch #pauseKey { top: 98px; left: auto; right: 12px; } .touch #stick { bottom: 60px; } #touch #pads { grid-template-columns: repeat(3,62px); }
 }
-@media (max-width: 520px) { .options.by-mode { grid-template-columns: 1fr; } .options.by-mode label:last-child { grid-column: auto; } #seats { grid-template-columns: 1fr; } #picks button { width: 52px; height: 52px; } }
+@media (max-width: 520px) { .options.by-mode { grid-template-columns: 1fr; } .options.by-mode label:last-child { grid-column: auto; } #seats { grid-template-columns: 1fr; } #picks { max-width: 330px; margin: auto; } #picks button { width: 52px; height: 52px; } }
+@media (max-height: 480px) and (orientation: landscape) { /* Waffenwahl zwischen Stick und Knöpfen */
+  .touch #dead { bottom: 5%; right: 76px; } .touch #dead h2 { font-size: 24px; -webkit-text-stroke-width: 6px; } .touch #dead p { margin: 3px 0 7px; font-size: 16px; }
+  .touch #picks { max-width: 264px; margin: auto; gap: 6px; } .touch #picks button { width: 44px; height: 44px; } .touch #pages { margin-top: 8px; } .touch #pickName { margin-top: 5px; font-size: 16px; }
+}

@@ -1,8 +1,5 @@
 // Sammelstücke für die Arena und Vorschaubilder aus denselben Modellen.
-import { T, V, C, add, oval, rbox, tube, band, group, bake, starShape, clamp, res } from './art.js';
-import { BOXERS } from './roster.js';
-import { makeHead, glove } from './boxers.js';
-import { ITEMS, missing } from './arsenal.js';
+import { T, C, add, oval, rbox, band, group, bake, starShape, res } from './art.js';
 
 function badge(g,xyz,size,color) {
   return add(g,starShape(5,size),color,xyz,undefined,0);
@@ -100,33 +97,7 @@ export function prop(parent,id) {
   return bake(g);
 }
 
-// Die Bilder werden erst beim ersten Öffnen benötigt. Es kommt kein weiterer
-// WebGL-Kontext hinzu, der aktuelle Ring bleibt unberührt.
-export function previews(renderer) {
-  return (kind,id) => photo(renderer,kind+id,scene=>{
-    let model;
-    if (kind==='boxer') {
-      const head = makeHead(scene,id,BOXERS[id]);
-      model = head.pivot;
-      model.position.set(0,-.074,0);
-      model.rotation.y = -.27;
-      model.scale.setScalar(1.12);
-      head.surprised.visible = false;
-      head.eyes.forEach(e => {e.cross.visible=false;e.brow.rotation.z=e.k*.3;});
-    } else if (id===-1) {
-      model = glove(scene,BOXERS[0],1);
-      model.scale.setScalar(2.04);
-      model.rotation.set(-1.32,.23,-.45);
-    } else {
-      model = prop(scene,id);
-      model.position.y = id<2?-.284:-.298;
-      model.position.x = id<2?-.126:0;
-      model.scale.setScalar(id<2?.96:1.27);
-      model.rotation.set(.15,-.27,id<2?-.49:-.2);
-    }
-  });
-}
-
+// Vorschaubilder kommen ohne weiteren WebGL-Kontext aus.
 const cache = new Map();
 export function photo(renderer,key,build) {
     if (cache.has(key)) return cache.get(key);
@@ -154,92 +125,4 @@ export function photo(renderer,key,build) {
     const url = canvas.toDataURL();
     cache.set(key,url);
     return url;
-}
-
-function beam(parent) {
-  const root = group(parent);
-  const core = add(root,tube(.018,1),C.white,undefined,undefined,0);
-  const haze = new T.MeshBasicMaterial({ color:0xff2891, transparent:true, opacity:.61, depthWrite:false });
-  add(root,tube(.045,1),haze,undefined,undefined,0);
-  const axis = V(0,1,0), dir = V();
-  return { root, connect(a,b) {
-    root.position.copy(a).lerp(b,.5);
-    dir.subVectors(b,a);
-    core.scale.x=core.scale.z=.68+Math.random()*.7;
-    root.scale.y = dir.length();
-    root.quaternion.setFromUnitVectors(axis,dir.normalize());
-    root.visible=true;
-  }};
-}
-
-export function equipment(scene,cam,particles) {
-  const props = [new Map(),new Map()];
-  const beams = [beam(scene),beam(scene)];
-  const target = V(), point = V();
-  const rings = Array.from({length:5},(_,i)=>{
-    const mat = new T.MeshBasicMaterial({ color:i%2?0xad5eff:0x53e9ef });
-    return add(scene,new T.TorusGeometry(.17+i*.046,.014,8,30),mat,undefined,undefined,0);
-  });
-  function effects(m,actor,hands,time,menu,near) {
-    rings.forEach(r=>r.visible=false);
-    for (const who of [0,1]) {
-      const own = who===0 && !menu;
-      const f = m.fighters[who];
-      const kit = props[who], ray = beams[who];
-      for (const node of kit.values()) node.visible = false;
-      ray.root.visible = false;
-      if ((!m.specials&&!menu) || (menu && who===1) || (!own&&m.practice) || f.item<0) continue;
-      const a = f.act?.type==='punch' && f.act.item===f.item ? f.act : null;
-      const hand = a?.hand==='L'? -1:1;
-      if (missing(f,'arm',hand)) continue;
-      if (!kit.has(f.item)) kit.set(f.item,prop(scene,f.item));
-      const obj = kit.get(f.item);
-      const k = own ? hand : -hand;
-      const arm = (own?hands.arms:actor.arms)[k===1?1:0];
-      arm.g.getWorldPosition(point);
-      const power = a?.name==='special';
-      const t = a?a.t/a.windup:0, back = a && a.done ? clamp((a.t-a.windup)/a.recover) : 0;
-      const attack = a ? Math.min(1,Math.pow(t,3)) * (1-back) : 0;
-      obj.position.copy(point);
-      obj.position.y += own?.045:.121;
-      obj.position.x += k*(.063+.082*(1-attack));
-      obj.position.z += own ? -.038 : -.061;
-      obj.visible = true;
-      const size = own?.61:menu?.78:.845;
-      const slash = f.item<2;
-      obj.scale.setScalar((size+attack*(power?.39:.16))*(1-.29*Number(f.block)));
-      obj.rotation.set(-.092+attack*(own?-.24:.24),k*.27,-k*.22+k*attack*1.5);
-      if (slash) {
-        obj.rotation.z += k*(-.32*Math.sin(clamp(t)*Math.PI)+Math.sin(time*3.2)*.04);
-        if (power && f.item===1) obj.rotation.z+=k*Math.PI*2*clamp(t);
-      } else if (f.item===2) {
-        obj.rotation.y=(own?-1:1)*(.4+.82*attack);
-        obj.rotation.z = -.032+.095*Math.sin(time*4);
-        if (a && t>.77 && back<.51) {
-          target.set(0,1.55,own?.26:1.42+near);
-          ray.connect(obj.localToWorld(point.set(-.31,.23,0)),target);
-        }
-      } else if (f.item===3) {
-        obj.rotation.z = time*3.92+attack*9;
-        obj.position.x += Math.sin(obj.rotation.z)*.19;
-        obj.position.y -= Math.cos(obj.rotation.z)*.19-.205;
-      } else {
-        obj.rotation.y = .59*Math.sin(time*4.14);
-        if (a && t>.41 && back<.58) rings.forEach((r,i)=>{
-          r.visible = true;
-          r.position.copy(obj.position);
-          r.position.y += .13;
-          r.rotation.set(time*3.2+i*.8,time*4.2+i,0);
-        });
-      }
-      if (!menu) obj.scale.multiplyScalar(1-.35*Number(f.taunt>1.42));
-    }
-  }
-  function event(e) {
-    if (e.type!=='hit' || !ITEMS[e.item] || e.blocked) return;
-    const colors = [C.yellow,C.white,new T.Color(ITEMS[e.item].color).getHex()];
-    const pos = e.by===0 ? V(.01,e.body?1.1:1.61,.36) : V(0,0,-.47).applyMatrix4(cam.matrixWorld);
-    particles.launch(pos,e.name==='special'?27:8,colors,1.33);
-  }
-  return {effects,event};
 }

@@ -148,13 +148,29 @@ export const gunList = n => Array.from({ length: n }, (_, i) => GUNGAME[Math.rou
 export const weaponId = i => Number.isInteger(i) && i >= 0 && i < WEAPONS.length ? i : indexOf('wood');
 
 export const MODES = {
-  ffa:    { name: 'Free for all', text: 'Everyone for themselves, every kill counts.', unit: 'kills', goals: [10, 15, 25, 40], timed: 'Most kills win' },
-  ladder: { name: 'Gun Game', text: 'Work through 10, 20 or 30 weapons. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [10, 20, 30] },
-  team:   { name: 'Team Carnage', text: 'Two against two. Kills count for the team.', unit: 'kills', goals: [20, 35, 50], timed: 'Most kills win' },
-  crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you.', unit: 'seconds', goals: [30, 60, 90], timed: 'Longest reign wins' },
-  lives:  { name: 'Last Meat Standing', text: 'Limited lives. The last one left wins.', unit: 'lives', goals: [3, 5, 8] },
+  ffa:    { name: 'Free for all', text: 'Everyone for themselves, every kill counts.', unit: 'kills', goals: [10, 15, 25, 40], range: [1, 100], timed: 'Most kills win' },
+  ladder: { name: 'Gun Game', text: 'Work through 10, 20 or 30 weapons. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [10, 20, 30], range: [2, 30] },
+  team:   { name: 'Team Carnage', text: 'Two against two. Kills count for the team.', unit: 'kills', goals: [20, 35, 50], range: [1, 200], timed: 'Most kills win' },
+  crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you.', unit: 'seconds', goals: [30, 60, 90], range: [5, 600], timed: 'Longest reign wins' },
+  lives:  { name: 'Last Meat Standing', text: 'Limited lives. The last one left wins.', unit: 'lives', goals: [3, 5, 8], range: [1, 20] },
 };
 export const TIMES = [120, 180, 300, 600];
 // Ein Kampf endet nach Zeit oder beim Ziel, nie nach beidem. Modi ohne timed gehen immer aufs Ziel.
 export const ENDS = ['time', 'goal'];
 export const LIMIT = 1200; // Notbremse für Kämpfe ohne Uhr
+// Eigene Werte in Räumen: alles Ganze innerhalb der Grenzen, sonst der erste Vorschlag
+const whole = (v, [a, b]) => Number.isInteger(v) && v >= a && v <= b;
+export const cleanGoal = (mode, goal) => whole(goal, MODES[mode].range) ? goal : MODES[mode].goals[0];
+export const MINUTES = [1, 20];
+export const isTime = t => whole(t / 60, MINUTES);
+// Regeln, die nur der Gastgeber eines Raums ändert.
+export const RULES = {
+  events: { name: 'Random events', def: true, list: [[true, 'On'], [false, 'Off']] },
+  random: { name: 'Weapons', def: false, list: [[false, 'Your pick'], [true, 'Random', 'A new one every life.']] },
+  health: { name: 'Health', def: 100, list: [[50, '50'], [100, '100'], [200, '200'], [300, '300']] },
+  respawn: { name: 'Respawn', def: 2.6, list: [[1, 'Fast'], [2.6, 'Normal'], [5, 'Slow']] },
+  ults: { name: 'Ultimates', def: 1, list: [[0, 'Off'], [1, 'Normal'], [3, 'Fast']] },
+};
+export const DEFAULTS = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.def]));
+// Sehr kurze Kämpfe bringen nur einen Teil des Preisgelds
+export const worth = m => Math.min(1, m.end === 'time' ? (m.time ?? 120) / 120 : m.goal / MODES[m.mode].goals[0]);

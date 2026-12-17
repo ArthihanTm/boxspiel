@@ -2,7 +2,7 @@ import { BOXERS, skinId } from '../roster.js';
 import { $, storage, showDialog, closeAll } from '../menu.js';
 import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.js';
 import { createBrawl, step, cleanInput, enemies, placement } from './sim.js';
-import { WEAPONS, MODES, TIMES, RARITY, SORTED, STARTERS, weaponId, indexOf } from './weapons.js';
+import { WEAPONS, MODES, TIMES, MINUTES, RULES, worth, RARITY, SORTED, STARTERS, weaponId, indexOf } from './weapons.js';
 import { collection, owns, ownedList, roll, reward, COST } from './collection.js';
 import { slotMachine } from './slots.js';
 import { active } from './events.js';
@@ -13,6 +13,7 @@ import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
+import { dummyBot, practicePlayers, swap } from './practice.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
 const DT = 1 / 60, view = createView($('c'));
@@ -23,9 +24,9 @@ const playing = () => mode === 'play' && !document.querySelector('dialog[open]')
 
 const stash = collection(storage.get('arena-wallet'));
 const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, paid: stash.paid });
-const mine = () => ownedList(stash);
+const mine = () => match?.practice ? SORTED : ownedList(stash); // beim Üben gehören einem alle
 
-const input = controls({ playing, pause, pick: n => { const i = mine()[n]; if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
+const input = controls({ playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
@@ -75,15 +76,26 @@ $('speed').value = storage.get('mouse', 1); input.speed = Number($('speed').valu
 // Auswahlfelder für Modus, Ziel, Zeit und Bots, einmal für Solo und einmal für Räume
 function options(root, value, change) {
   const radio = (title, key, list) => { const f = document.createElement('fieldset'); f.innerHTML = `<legend>${title}</legend><div class="options by-${key}"></div>`; for (const [v, label, sub] of list) { const l = document.createElement('label'); l.innerHTML = `<input type="radio" name="${root.id + key}" ${value[key] === v ? 'checked' : ''} ${change ? '' : 'disabled'}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>`; l.firstChild.onchange = () => change(key, v); f.lastChild.append(l); } return f; };
-  const { goals, unit, timed } = MODES[value.mode], byTime = timed && value.end === 'time', list = [radio('Mode', 'mode', Object.entries(MODES).map(([k, m]) => [k, m.name, m.text]))];
+  // Vorschläge plus ein Feld für eine eigene Zahl, nur in Räumen. scale rechnet Minuten in Sekunden um.
+  const own = (field, key, list, [min, max], scale = 1) => {
+    if (!('fill' in value)) return field;
+    const l = document.createElement('label'), n = document.createElement('input'), preset = list.includes(value[key]); l.className = 'own'; l.append(n);
+    Object.assign(n, { type: 'number', min, max, step: 1, placeholder: 'Custom', disabled: !change, value: preset ? '' : value[key] / scale, title: `${min} to ${max}` }); n.inputMode = 'numeric'; n.setAttribute('aria-label', `Custom, ${min} to ${max}`); l.classList.toggle('on', !preset);
+    n.onchange = () => { const v = Math.round(Number(n.value)); if (n.value && v) change(key, Math.min(max, Math.max(min, v)) * scale); else n.value = preset ? '' : value[key] / scale; };
+    n.onkeydown = e => { if (e.key === 'Enter') n.blur(); }; field.lastChild.append(l); return field;
+  };
+  const { goals, range, unit, timed } = MODES[value.mode], byTime = timed && value.end === 'time', list = [radio('Mode', 'mode', Object.entries(MODES).map(([k, m]) => [k, m.name, m.text]))];
   if (timed) list.push(radio('Match ends', 'end', [['time', 'By time', 'Whoever leads when time runs out wins.'], ['goal', `By ${unit}`, 'Whoever reaches the goal first wins.']]));
-  if (!byTime && goals.length > 1) list.push(radio(unit === 'lives' ? 'Lives per fighter' : `Goal (${unit})`, 'goal', goals.map(g => [g, g])));
-  if (byTime) list.push(radio('Time', 'time', TIMES.map(t => [t, t / 60 + ' min'])));
+  if (!byTime && goals.length > 1) list.push(own(radio(unit === 'lives' ? 'Lives per fighter' : `Goal (${unit})`, 'goal', goals.map(g => [g, g])), 'goal', goals, range));
+  if (byTime) list.push(own(radio('fill' in value ? 'Time (minutes)' : 'Time', 'time', TIMES.map(t => [t, t / 60 + ' min'])), 'time', TIMES, MINUTES, 60));
   if ('players' in value && value.mode !== 'team') list.push(radio('Fighters', 'players', [2, 3, 4].map(n => [n, n])));
-  if ('fill' in value) list.unshift(radio('Empty spots', 'fill', [[true, 'Fill with bots', 'Always four fighters.'], [false, 'No bots', 'Only the people in the room.']]));
+  if ('fill' in value) list.unshift(radio('Empty spots', 'fill', [[true, 'Fill with bots', 'You choose how many fighters.'], [false, 'No bots', 'Only the people in the room.']]));
   if (value.fill !== false) list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
+  if (value.fill && value.mode !== 'team') list.splice(1, 0, radio('Fighters including bots', 'size', [2, 3, 4].map(n => [n, n])));
+  if ('fill' in value) for (const [k, r] of Object.entries(RULES)) if (k !== 'random' || value.mode !== 'ladder') list.push(radio(r.name, k, r.list));
   const keep = root.contains(document.activeElement) ? [...root.querySelectorAll('input')].indexOf(document.activeElement) : -1;
-  root.replaceChildren(...list); if (keep >= 0) root.querySelectorAll('input')[keep]?.focus({ preventScroll: true });
+  const typed = keep >= 0 && document.activeElement.type === 'number' ? document.activeElement.value : null; // Tippen übersteht, wenn jemand anderes etwas ändert
+  root.replaceChildren(...list); const again = keep >= 0 ? root.querySelectorAll('input')[keep] : null; again?.focus({ preventScroll: true }); if (typed !== null && again?.type === 'number') again.value = typed;
 }
 function soloOptions() { if (!MODES[setup.mode].goals.includes(setup.goal)) setup.goal = MODES[setup.mode].goals[0]; options($('soloOptions'), setup, (k, v) => { setup[k] = v; storage.set('arena-setup', setup); soloOptions(); }); }
 $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () => { setup.events = !setup.events; $('chaos').setAttribute('aria-pressed', setup.events); storage.set('arena-setup', setup); uiSound('toggle'); };
@@ -105,7 +117,16 @@ function solo() {
   bots = players.map((p, i) => p.bot ? createBot(setup.level, seed + i) : null);
   begin(createBrawl({ players, mode: setup.mode, end: setup.end, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
 }
-function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showDialog('pause'); }
+function practice() { // alle Waffen an der Puppe ausprobieren, auch die angesehene gesperrte
+  bots = [null, dummyBot]; begin(createBrawl({ players: practicePlayers(myName(), pick.skin, seen), practice: true, seed: Math.floor(Math.random() * 2 ** 32) }), 0);
+}
+const trials = new Map();
+function showTrials() {
+  $('trials').hidden = !match.practice; $('pauseTitle').textContent = match.practice ? 'Pick a weapon' : 'Paused'; if (!match.practice) return;
+  if (!trials.size) for (const i of SORTED) { const w = WEAPONS[i], b = document.createElement('button'); b.style.setProperty('--c', w.color); b.style.setProperty('--r', RARITY[w.rarity].color); b.title = w.name; b.setAttribute('aria-label', w.name); b.innerHTML = `<img alt="" src="${view.weapon(i)}">`; b.onclick = () => { pickWeapon(i); resume(); }; $('trials').append(b); trials.set(i, b); }
+  trials.forEach((b, i) => b.setAttribute('aria-pressed', i === match.fighters[0].weapon));
+}
+function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showTrials(); showDialog('pause'); }
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); }
 function leave() { if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
@@ -130,7 +151,7 @@ addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (re
 
 function settle(dt) {
   if (!paid) { paid = true; const f = match.fighters[me]; // Kills des Bots, den man abgelöst hat, zählen nicht
-    prize = reward(stash, online ? 'online' : setup.level, { won: match.result.winners.includes(me), ...placement(match, me), kills: f.kills - (f.before ?? 0) }, online ? match.key : null); save(); show(); }
+    prize = reward(stash, online ? 'online' : setup.level, { won: match.result.winners.includes(me), ...placement(match, me), kills: f.kills - (f.before ?? 0) }, online ? match.key : null, worth(match)); save(); show(); }
   if (settled ? !match.late : false) return;
   endT += dt;
   if (!filmed && !match.late && endT > 2.2) { filmed = true; const clip = tape.best(match.result.winners); if (clip) { endT = 9; startReplay(clip); return; } }
@@ -144,13 +165,14 @@ function settle(dt) {
   for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end');
 }
 function pickWeapon(i) {
-  if (!match || match.mode === 'ladder' || !owns(stash, i)) return;
+  if (match?.practice) { swap(match, i); uiSound('select'); hud.say(WEAPONS[i].name, 'mid', 1.1); return; }
+  if (!match || match.mode === 'ladder' || match.random || !owns(stash, i)) return;
   pick.weapon = seen = i; storage.set('weapon', i); show(); uiSound('select');
   match.fighters[me].pick = i; if (online) net.send({ type: 'pick', weapon: i });
   if (match.fighters[me].alive) hud.say('Next life: ' + WEAPONS[i].name, 'mid', 1.1);
 }
-function browsing() { const f = match?.fighters[me]; return !!f && !replay && match.phase === 'fight' && match.mode !== 'ladder' && !f.alive && !f.out; }
-function browse(dir) { const list = mine(), n = list.indexOf(pick.weapon); if (list.length > 1) pickWeapon(list[(n + dir + list.length) % list.length]); }
+function browsing() { const f = match?.fighters[me]; return !!f && !replay && match.phase === 'fight' && match.mode !== 'ladder' && !match.random && !f.alive && !f.out; }
+function browse(dir) { const list = mine(), n = list.indexOf(match?.practice ? match.fighters[0].weapon : pick.weapon); if (list.length > 1) pickWeapon(list[(n + dir + list.length) % list.length]); }
 // Ohne Maus ist immer jemand anvisiert: der Nächste, oder mit Tab der Reihe nach
 let chosen = 0;
 const nearest = () => { const f = match.fighters[me], d = o => Math.hypot(o.x - f.x, o.z - f.z); return enemies(match, f).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
@@ -205,7 +227,7 @@ $('openSlots').onclick = () => { slots.open(); showDialog('slots'); };
 $('slots').addEventListener('close', show);
 
 // --- Knöpfe ---
-$('solo').onclick = () => { soloOptions(); showDialog('setup'); }; $('start').onclick = solo;
+$('solo').onclick = () => { soloOptions(); showDialog('setup'); }; $('start').onclick = solo; $('practice').onclick = practice;
 $('multi').onclick = () => { $('lobby').hidden = !!room; $('room').hidden = !room; showDialog('online'); };
 $('controls').onclick = $('pauseControls').onclick = () => showDialog('help'); $('settings').onclick = $('pauseSettings').onclick = () => showDialog('settingsBox');
 $('resume').onclick = resume; $('quit').onclick = $('toMenu').onclick = $('exitNet').onclick = leave; $('again').onclick = solo; $('pauseKey').onclick = pause;
@@ -256,13 +278,14 @@ function advance(real, now) {
   if (!match) return;
   aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
   view.draw(match, freeze > 0 ? real * .15 : real, me, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
-  hud.update(match, me, real, { time, target: input.target, hint: hint(), pick: pick.weapon, touch: input.touch }); if (match.phase === 'end') settle(real); noise();
+  hud.update(match, me, real, { time, target: input.target, hint: hint(), pick: match.practice ? f.weapon : pick.weapon, touch: input.touch }); if (match.phase === 'end') settle(real); noise();
 }
 function hint() {
   if (input.touch || match.phase === 'end') return '';
   if (match.phase === 'intro') return '';
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
+  if (match.practice) return 'Scroll or V / B: switch weapon, P: all weapons';
   return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
 function noise(m = match) { // Motoren und Wind nach Entfernung

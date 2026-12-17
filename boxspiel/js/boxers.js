@@ -201,12 +201,6 @@ function limb(p, r1, r2, color) {
   return draw;
 }
 
-export function makeOwnArms(parent,id) {
-  const spec = BOXERS[id];
-  const root = group(parent);
-  return {root, arms:sides.map(k => ({k, f:limb(root,.094,.078,spec.fur), g:glove(root,spec,-k)}))};
-}
-
 export function shorts(p, spec) {
   const belt = group(p);
   for (const k of sides) {
@@ -265,24 +259,4 @@ export function makeBoxer(parent,id,hand = glove) {
     return {k, boot, shin};
   });
   return { id, root, body, ...head, arms, legs };
-}
-
-export function makeBag(parent) {
-  const root = group(parent,[0,2.7,0]);
-  const g = group(root);
-  // Aufhängung liegt am Drehpunkt, der Sack pendelt darunter aus.
-  for (const k of sides) line(g,[[0,.08,0],[.15*k,-.23,0],[.23*k,-.43,0]],.026,C.steel,1.7);
-  add(g,band(.316,1.68,.081),C.red,[0,-1.26,0],undefined,4);
-  for (const s of sides) {
-    add(g,band(.324,.164,.027),C.ink,[0,-1.26+s*.707,0]);
-    add(g,band(.326,.031,.009),C.yellow,[0,-1.26+s*.592,0],undefined,1.7);
-    oval(g,C.white,[.108*s,-.992,.288],[.079,.102,.04],2.2);
-    oval(g,C.ink,[.079*s,-1,.326],[.033,.049,.015],0);
-    add(g,rbox(.184,.041,.04,.018),C.ink,[.118*s,-.918,.317],undefined,0).rotation.z = .24*s;
-  }
-  line(g,[[-.09,-1.223,.303],[0,-1.198,.328],[.09,-1.223,.303]],.014);
-  patch(g, [.202,-1.114,.247],[0,.71,.44]);
-  add(g,starShape(5,.15),C.yellow,[0,-1.57,.32],undefined,0);
-  bake(g);
-  return root;
 }
