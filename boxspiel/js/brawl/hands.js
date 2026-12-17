@@ -1,8 +1,8 @@
 // Eigene Pfoten und Waffe in der Ego-Perspektive. Eigene Szene über dem Bild, damit nichts in Wänden steckt.
 // Koordinaten wie beim Kämpfer: Auge im Ursprung, +z nach vorne, k = 1 ist die eigene linke Seite (+x).
-import { T, V, group, add, band, clamp, lerp } from '../art.js';
+import { T, V, C, group, add, oval, band, bake, clamp, lerp } from '../art.js';
 import { BOXERS } from '../roster.js';
-import { weapon, paw, stump, TOOTH } from './models.js';
+import { weapon, paw, stump } from './models.js';
 import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, swinging } from './grip.js';
 import { WEAPONS } from './weapons.js';
 
@@ -11,13 +11,28 @@ const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
 const SIZE = { axe: .57, wood: .59, hammer: .52, pan: .49, machete: .47, hook: .47, pizza: .53, shield: .49, laser: .48, duck: .51, gnome: .53, bees: .55, bone: .6, saw: .51, flame: .58, lance: .62, guitar: .56, tesla: .64, nailer: .68,
   plunger: .62, stapler: .64, goose: .5, mower: .7, bowling: .6, shark: .48, trident: .6, voodoo: .68, scythe: .46, moon: .46 };
 
+// Ohne Arme steckt der Griff im eigenen Maul. Von oben sieht man davon nur die Schnauze.
+function snout(parent, skin, spec) {
+  const g = group(parent); g.name = 'snout'; g.visible = false;
+  if (skin === 0) { // Schnabel
+    oval(g, 0xffb32a, [0, .012, -.03], [.092, .04, .115], 2.5, 28); oval(g, 0xff8e25, [0, -.035, -.04], [.075, .035, .09], 2, 24);
+    for (const k of [-1, 1]) oval(g, 0xba521d, [k * .044, .042, -.03], [.01, .007, .018], 0, 10);
+    oval(g, 0xffed90, [-.05, .03, -.075], [.011, .007, .024], 0, 10);
+  } else if (skin === 1) {
+    oval(g, 0xffd099, [0, .005, -.06], [.125, .056, .11], 2.5, 28); oval(g, C.ink, [0, .056, -.012], [.05, .027, .032], 1, 18); oval(g, 0x80799d, [-.016, .078, -.02], [.016, .005, .009], 0, 10);
+    for (const k of [-1, 1]) for (const j of [0, 1]) oval(g, 0x80452f, [k * (.078 + j * .02), .042 - j * .012, -.055 + j * .02], [.007, .005, .007], 0, 8);
+  } else {
+    oval(g, spec.fur, [0, .005, -.06], [skin === 3 ? .16 : .135, .055, .12], 2.5, 28); oval(g, skin === 3 ? 0xff8493 : C.cream, [0, -.03, -.045], [.12, .04, .11], 1.5, 24);
+    for (const k of [-1, 1]) oval(g, skin === 3 ? 0x366439 : 0x28529a, [k * .062, .05, -.03], [.011, .008, .019], 0, 10);
+  }
+  return bake(g);
+}
+
 export function makeHands() {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1.5, .03, 12), rig = group(scene);
   rig.rotation.y = Math.PI;
   const skins = new Map(), arms = new Map(), muzzle = V(), hand = V(), dir = V();
   let last = -1, raise = 0, phase = 0, sway = 0, nod = 0, yaw = 0, pitch = 0, jolt = 0, fall = 0;
-  const mouth = group(rig);
-  for (const k of [-1, 1]) for (const j of [0, 1]) add(mouth, new T.ConeGeometry(.045 - j * .008, .13, 8), TOOTH, [k * (.05 + j * .085), .085 - j * .012, 0], undefined, 2).rotation.x = Math.PI;
 
   function limbs(skin) {
     if (!skins.has(skin)) {
@@ -27,10 +42,10 @@ export function makeHands() {
         gone.position.set(k * .5, -.5, .42); gone.rotation.set(-.5, k * -.5, 0);
         return { k, arm, tube, end, gone };
       });
-      skins.set(skin, { root, list });
+      skins.set(skin, { root, list, nose: snout(rig, skin, spec) });
     }
-    for (const [id, s] of skins) s.root.visible = id === skin;
-    return skins.get(skin).list;
+    for (const [id, s] of skins) { s.root.visible = id === skin; s.nose.visible = false; }
+    return skins.get(skin);
   }
 
   // Setzt hand und dir, meldet ob beide Pfoten zupacken und wie stark die Waffe wackelt
@@ -95,12 +110,16 @@ export function makeHands() {
     const wind = a.kind === 'atk' ? a.wind : .12, q = a.t / wind;
     const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
     const back = q < 1 ? 0 : ease(clamp((a.t - wind) / (a.time - wind) * 1.5 - .5));
-    const on = scythe ? swinging(a) : 1 - back;
-    const s = k * (a.n && !scythe ? -1 : 1) * -t * 1.25;
+    if (scythe) { // der Stiel bleibt auf der eigenen Seite, sonst überkreuzen sich die Arme
+      const on = swinging(a), u = (t + 1) / 2, angle = k * lerp(1.4, .2, u);
+      hand.lerp(V(k * lerp(.42, -.34, u), -.24, lerp(.5, .7, u)), on);
+      dir.normalize().lerp(V(Math.sin(angle), .28, Math.cos(angle)), on);
+      return { both, edge: mow(k, angle, on, edge, .6) };
+    }
+    const on = 1 - back, s = k * (a.n ? -1 : 1) * -t * 1.25;
     hand.lerp(V(Math.sin(s) * .42, -.24, .38 + Math.cos(s) * .3), on);
     dir.normalize().lerp(V(Math.sin(s * 1.15), .28, Math.cos(s * 1.15)), on);
-    if (scythe) mow(k, s * 1.15, on, edge, .6);
-    return { both, edge };
+    return {};
   }
 
   function update(f, dt, time, aspect) {
@@ -132,14 +151,15 @@ export function makeHands() {
       both = bar = false; hand.set(0, -.27, .52);
       if (gun) dir.set(0, .04, 1); else dir.set(1, .04 + .5 * Math.sin(bite * Math.PI * 2), .3 + 2 * Math.sin(bite * Math.PI));
     }
-    mouth.visible = teeth; mouth.position.set(0, -.245, .46); mouth.scale.setScalar(.6);
     hand.x += Math.sin(phase) * .022 * walk + sway;
     hand.y += Math.abs(Math.cos(phase)) * .03 * walk + Math.sin(time * 1.9) * .006 - raise * .7 - fall + nod - (f.stun ? .1 + .03 * Math.sin(time * 14) : 0);
     const s = (SIZE[id] ?? .8) * (1 - .24 * narrow);
     hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge);
     if (id === 'pizza') held.rotateY(Math.PI);
 
-    for (const { k: j, arm, tube, end, gone } of limbs(f.skin)) {
+    const { list, nose } = limbs(f.skin);
+    nose.visible = teeth; nose.position.copy(hand);
+    for (const { k: j, arm, tube, end, gone } of list) {
       const off = !!(f.lost & (j === 1 ? 1 : 2)), idle = j !== k && !both;
       gone.visible = off; arm.visible = !off && (!idle || !!f.ch || a?.kind === 'cast' || !!f.sprint);
       if (!arm.visible) continue;
@@ -161,7 +181,7 @@ export function makeHands() {
     cam.aspect = aspect; cam.fov = 58 + narrow * 14; cam.updateProjectionMatrix();
   }
   return {
-    update, jolt() { jolt = 1; }, reset() { last = -1; sway = nod = jolt = fall = 0; },
+    scene, update, jolt() { jolt = 1; }, reset() { last = -1; sway = nod = jolt = fall = 0; },
     worldMuzzle(camera, out) {
       const ratio = cam.projectionMatrix.elements[5] / camera.projectionMatrix.elements[5];
       return out.set(muzzle.x * ratio, muzzle.y * ratio, muzzle.z).applyMatrix4(camera.matrixWorld);
