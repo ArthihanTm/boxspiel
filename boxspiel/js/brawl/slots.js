@@ -51,6 +51,7 @@ export function slotMachine({ view, state, spin, done }) {
     dialog.classList.toggle('fresh', !!r?.fresh);
     $('slotName').textContent = w ? w.name : active ? 'Rolling…' : 'Spin for a weapon';
     $('slotTier').textContent = w ? tier.name + (r.fresh ? ' · New unlock!' : ' · Already owned') : active ? '' : 'One weapon per spin. Duplicates possible.';
+    $('machine').classList.toggle('mythic', w?.rarity === 'mythic');
     $('useWeapon').hidden = !r;
     if (w) $('slotPop').firstElementChild.src = view.weapon(r.weapon);
     paint();

@@ -3,9 +3,10 @@
 // auch bei einem Handwechsel immer zum selben lokalen Koordinatensystem.
 import { V, clamp, lerp } from '../art.js';
 
-const Y = V(0, 1, 0), Z = V(0, 0, 1), offset = V();
+const Y = V(0, 1, 0), Z = V(0, 0, 1), offset = V(), side = V(), cross = V();
 const ease = x => x * x * (3 - 2 * x);
-export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan']);
+export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan', 'goose', 'moon']);
+export const THRUST = new Set(['lance', 'plunger', 'shark', 'trident']); // werden nach vorne gestoßen
 export const LONG = new Set(['axe', 'wood', 'hammer']);
 const grips = {
   wood:   { palm: [0, .2, 0], brace: [0, -.115, 0] },
@@ -23,6 +24,16 @@ const grips = {
   tesla:  { palm: [0, 0, -.035], tip: [0, 0, 1.04] },
   gnome:  { palm: [0, -.16, .08], brace: [0, -.085, .51], tip: [0, .05, .74] },
   lance:  { palm: [0, 0, 0], tip: [0, 0, 1.45] },
+  plunger: { palm: [0, 0, .06], tip: [0, 0, .98] },
+  trident: { palm: [0, 0, .01], tip: [0, 0, 1.36] },
+  shark:   { palm: [0, .02, -.1], brace: [.07, -.13, .5], tip: [0, 0, 1.2] },
+  stapler: { palm: [0, -.1, .07], tip: [0, .03, .72] },
+  bowling: { palm: [0, -.14, .17], brace: [.21, -.03, .3], tip: [0, .1, .52] },
+  voodoo:  { palm: [0, -.06, .13], brace: [.2, .1, .06], tip: [0, .16, .22] },
+  mower:   { palm: [0, 0, 0], brace: [.2, 0, 0], tip: [0, -.56, 1.36] },
+  goose:   { palm: [0, -.05, .01] },
+  moon:    { palm: [0, .11, 0], brace: [0, -.09, 0] },
+  scythe:  { palm: [.02, .3, 0], brace: [0, -.16, 0] },
 };
 export const GUNS = new Set(Object.keys(grips).filter(id => grips[id].tip));
 export const braced = id => !!grips[id]?.brace;
@@ -43,13 +54,42 @@ export function recoil(a) {
   return (1 - Math.exp(-95 * t)) * Math.exp(-12 * t) * 1.5 * clamp((a.time - a.t) * 12);
 }
 
+// Der Rasenmäher rollt: aus der Höhe der Hände folgt die Neigung, bei der
+// seine Räder den Boden berühren. Werte aus dem Modell, Griff im Ursprung.
+const DECK = Math.hypot(.74, .98), SLOPE = Math.atan2(.74, .98);
+export const rolling = height => Math.asin(clamp(height / DECK, -1, 1)) - SLOPE;
+
+// Die Kugel schwingt von unten nach vorne und verlässt die Hand bei act.wind.
+export const bowl = (a, hand) => {
+  const q = a?.kind === 'cast' ? .3 * (1 - ease(clamp(a.t / a.time))) : thrust(a, .16, .3);
+  hand.z += q; hand.y -= .9 * Math.max(0, .16 - Math.abs(q + .02)) * (a ? clamp(Math.min(a.t, a.time - a.t) * 14) : 0);
+};
+
+// Die freie Pfote sticht die Nadel in die Puppe, Treffer bei act.wind.
+export const prick = (a, ch, time) => ch === 'ritual' ? .5 + .5 * Math.sin(time * Math.PI * 5)
+  : a?.kind === 'cast' ? Math.sin(clamp(a.t / a.time) * Math.PI)
+  : a?.kind !== 'atk' ? 0 : a.t < a.wind ? ease(a.t / a.wind) : 1 - ease(clamp((a.t - a.wind) / (a.time - a.wind) * 1.6));
+
+// 0 in Ruhe, 1 während des Schlags. Weich an beiden Enden.
+export const swinging = a => a?.kind !== 'atk' && a?.kind !== 'cast' ? 0
+  : ease(clamp(a.t / Math.min(.1, a.time * .3))) * ease(clamp((a.time - a.t) / (a.time * .35)));
+
+// Die Sense mäht immer in Schneidenrichtung. In Ruhe zeigt das Blatt schräg
+// nach vorne, im Schwung liegt es flach und eilt dem Stiel voraus.
+export const mow = (k, angle, on, out) => out.set(-k * lerp(.6, Math.cos(angle), on), 0, lerp(.8, k * Math.sin(angle), on));
+
 // Die Fläche am Hammer und beide Axtschneiden sind entlang +X modelliert.
 // Erst um den Stiel drehen, dann mit dem Stiel durch den Schlagbogen führen.
-export function hold(model, id, hand, dir, scale, tilt = 0) {
+export function hold(model, id, hand, dir, scale, tilt = 0, turn = 0, edge = null) {
   const gun = GUNS.has(id), palm = grips[id]?.palm;
   model.scale.setScalar(scale);
   model.quaternion.setFromUnitVectors(gun ? Z : Y, dir.normalize());
   if (LONG.has(id)) model.rotateY(-Math.PI / 2);
+  if (edge) { // das Blatt (+X) dreht sich um den Stiel zur Schneidenrichtung
+    side.set(1, 0, 0).applyQuaternion(model.quaternion);
+    turn = Math.atan2(cross.crossVectors(side, edge).dot(dir), side.dot(edge));
+  }
+  if (turn) model.rotateY(turn);
   if (tilt) model.rotateZ(tilt);
   model.position.copy(hand);
   if (palm) model.position.sub(offset.fromArray(palm).multiplyScalar(scale).applyQuaternion(model.quaternion));

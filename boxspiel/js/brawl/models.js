@@ -5,6 +5,7 @@ import { makeHead, shoe, shorts } from '../boxers.js';
 import { prop, photo } from '../props.js';
 import { WEAPONS } from './weapons.js';
 import { GUNS } from './grip.js';
+import { newBuilders } from './arsenal-models.js';
 
 const sides = [-1, 1], TAU = Math.PI * 2;
 const RED = 0xd3122f, DARK = 0x8d0c28, MEAT = 0xf0566a, BONE = 0xfff3d6;
@@ -23,6 +24,7 @@ export function paw(parent, spec, side) {
 export const TOOTH = BONE;
 const outline = points => new T.Shape(points.map(p => new T.Vector2(...p)));
 const builders = {
+  ...newBuilders,
   axe: g => { prop(g, 1).scale.setScalar(1.45); },
   machete: g => { prop(g, 0).scale.setScalar(1.45); },
   pizza: g => { prop(g, 3).scale.setScalar(1.45); },

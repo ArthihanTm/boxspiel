@@ -21,24 +21,34 @@ export function pathAssist(f, yaw, move, foe) {
   return { move: [Math.sin(a) * n, Math.cos(a) * n], jump };
 }
 
-export function controls({ playing, pause, pick, lockOn }) {
+export function controls({ playing, pause, pick, browsing, browse, lockOn }) {
   const canvas = $('c'), held = new Set(), taps = new Map();
-  let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0;
+  let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0;
 
   const capture = () => { if (!touch && !noMouse && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
   const reset = () => { held.clear(); taps.clear(); stick = [0, 0]; $('stick').firstElementChild.style.transform = ''; for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed'); };
   const tap = a => taps.set(a, .14); // kurz merken, damit Eingaben während eines Schlags nicht verloren gehen
   const turn = (dx, dy, k) => { if (target !== null && !touch) return; yaw -= dx * k * speed; pitch = clamp(pitch - dy * k * speed, -1.25, 1.15); };
 
+  // Wer tot ist, blättert mit A und D, den Pfeilen oder dem Rad durch seine Waffen
+  const leaf = dir => { if (performance.now() - leafAt < 90) return; leafAt = performance.now(); browse(dir); };
+  addEventListener('wheel', e => { if (playing() && browsing() && !e.ctrlKey && Math.abs(e.deltaY) > 3) leaf(Math.sign(e.deltaY)); }, { passive: true });
+
   addEventListener('keydown', e => {
     if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); pause(); return; }
     if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) lockOn(); return; }
+    const dir = { left: -1, lookL: -1, right: 1, lookR: 1 }[KEYS[e.code]];
+    if (dir && browsing()) { // eine Taste, die vom Laufen noch gedrückt ist, zählt nicht
+      e.preventDefault(); if (!e.repeat) { leafKey = e.code; leafAt = 0; }
+      if (leafKey === e.code) leaf(dir);
+      return;
+    }
     if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); return; }
     if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) tap(TAPS[e.code]); return; }
     if (/^Digit\d$/.test(e.code) && !e.repeat) pick((Number(e.code[5]) + 9) % 10);
   });
-  addEventListener('keyup', e => { if (KEYS[e.code]) held.delete(KEYS[e.code]); });
+  addEventListener('keyup', e => { if (e.code === leafKey) leafKey = ''; if (KEYS[e.code]) held.delete(KEYS[e.code]); });
   addEventListener('blur', reset);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('mousedown', e => {

@@ -8,7 +8,7 @@ import { slotMachine } from './slots.js';
 import { active } from './events.js';
 import { createBot, botNames, LEVELS } from './bots.js';
 import { createView } from './view.js';
-import { GUNS, braced } from './grip.js';
+import { GUNS, THRUST, braced } from './grip.js';
 import { controls } from './input.js';
 import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
@@ -26,7 +26,7 @@ const stash = collection(storage.get('arena-wallet'));
 const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, paid: stash.paid });
 const mine = () => ownedList(stash);
 
-const input = controls({ playing, pause, pick: n => { const i = mine()[n]; if (i !== undefined) pickWeapon(i); }, lockOn });
+const input = controls({ playing, pause, pick: n => { const i = mine()[n]; if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
@@ -47,13 +47,13 @@ const weaponButtons = new Map(SORTED.map(i => {
     if (owns(stash, i)) take(i);
     else { seen = seen === i ? pick.weapon : i; show(); }
   };
-  $('weapons').append(b); return [i, b];
+  b.classList.toggle('mythic', w.rarity === 'mythic'); $('weapons').append(b); return [i, b];
 }));
 const dots = BOXERS.map(() => $('choices').appendChild(document.createElement('i')));
 function show() {
   const w = WEAPONS[seen], tier = RARITY[w.rarity], has = owns(stash, seen); $('fighterName').textContent = BOXERS[pick.skin].name; dots.forEach((d, i) => d.classList.toggle('selected', i === pick.skin));
   weaponButtons.forEach((b, i) => { const got = owns(stash, i), w = WEAPONS[i]; b.setAttribute('aria-pressed', i === pick.weapon); b.classList.toggle('locked', !got); b.classList.toggle('seen', i === seen && !got); b.setAttribute('aria-label', `${w.name}, ${RARITY[w.rarity].name}${got ? '' : ', not found yet'}`); });
-  $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color); $('cardLock').hidden = has;
+  $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color); $('card').classList.toggle('mythic', w.rarity === 'mythic'); $('cardLock').hidden = has;
   $('equipped').hidden = !has;
   $('weaponCount').textContent = `${mine().length} / ${WEAPONS.length}`;
   $('money').textContent = stash.money; $('openSlots').classList.toggle('ready', stash.money >= COST);
@@ -66,7 +66,7 @@ function restingAngle() {
   const id = WEAPONS[seen].id;
   // Die Stützpfote liegt auf der anderen Seite des Laufs.
   if (GUNS.has(id) && braced(id)) return id === 'saw' ? .58 : .76;
-  return id === 'lance' ? -.47 : -.68;
+  return THRUST.has(id) ? -.47 : -.68;
 }
 let turn = restingAngle(), drag = null;
 $('stage').onpointerdown = e => { drag = { x: e.clientX, turn, moved: 0 }; $('stage').setPointerCapture(e.pointerId); };
@@ -164,6 +164,8 @@ function pickWeapon(i) {
   match.fighters[me].pick = i; if (online) net.send({ type: 'pick', weapon: i });
   if (match.fighters[me].alive) hud.say('Next life: ' + WEAPONS[i].name, 'mid', 1.1);
 }
+function browsing() { const f = match?.fighters[me]; return !!f && !replay && match.phase === 'fight' && match.mode !== 'ladder' && !f.alive && !f.out; }
+function browse(dir) { const list = mine(), n = list.indexOf(pick.weapon); if (list.length > 1) pickWeapon(list[(n + dir + list.length) % list.length]); }
 // Ohne Maus ist immer jemand anvisiert: der Nächste, oder mit Tab der Reihe nach
 let chosen = 0;
 const nearest = () => { const f = match.fighters[me], d = o => Math.hypot(o.x - f.x, o.z - f.z); return enemies(match, f).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
@@ -233,6 +235,7 @@ function emit(e) {
   view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
   if (e.type === 'spawn' && e.who === me) { input.face(e.yaw); snapView = true; }
+  if (e.type === 'blink' && e.who === me) { snapView = true; if (e.yaw !== undefined && !input.noMouse) input.face(e.yaw); }
   if (e.type === 'kill' && e.who === me) killer = e.by;
   if (e.type === 'kill' && e.who === input.target) input.target = null;
   if (e.who === me) { if (e.type === 'ability') input.used('ability'); if (e.type === 'ult') input.used('ult'); if (e.type === 'jump') input.used('jump'); if (e.type === 'dodge') { input.used('dodgeL'); input.used('dodgeR'); } }
@@ -278,17 +281,18 @@ function advance(real, now) {
   if (!match) return;
   aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
   view.draw(match, freeze > 0 ? real * .15 : real, me, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
-  hud.update(match, me, real, { time, target: input.target, hint: hint() }); if (match.phase === 'end') settle(real); noise();
+  hud.update(match, me, real, { time, target: input.target, hint: hint(), pick: pick.weapon, touch: input.touch }); if (match.phase === 'end') settle(real); noise();
 }
 function hint() {
   if (input.touch || match.phase === 'end') return '';
   if (match.phase === 'intro') return '';
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
-  return f.alive && f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
+  if (!f.alive) return '';
+  return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
 function noise(m = match) { // Motoren und Wind nach Entfernung
   const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m) === 'storm' ? 1 : 0 };
-  for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
+  for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw' || w === 'mower') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
   engines(l);
 }
 show(); screen('menu'); $('loading').hidden = true;

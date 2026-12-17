@@ -21,10 +21,15 @@ export function brawlSound(e, near = 1, own = false) {
       else if (id === 'guitar') for (const k of [1, 1.5, 2]) o(110 * k * (1 + Math.floor(Math.random() * 4) * .125), 108 * k, .3, .13, 'sawtooth');
       else if (id === 'bees') for (let i = 0; i < 3; i++) o(230 + i * 22, 260 + i * 30, .3, .07, 'sawtooth', i * .05);
       else if (id === 'gnome') { o(140, 60, .14, .35); o(700, 1200, .1, .1, 'square', .04); }
+      else if (id === 'goose') { o(330, 520, .09, .2, 'sawtooth'); o(500, 300, .12, .16, 'sawtooth', .08); }
+      else if (id === 'stapler') for (let i = 0; i < 3; i++) { b(3000, .03, .3, 'bandpass', 2); o(420, 180, .04, .16, 'square', i * .04); }
+      else if (id === 'bowling') { b(260, .5, .3); o(90, 70, .5, .25); }
+      else if (id === 'voodoo') { o(900, 300, .16, .14, 'triangle'); o(450, 140, .25, .12, 'sine', .04); }
+      else if (id === 'plunger') { o(140, 420, .09, .25); b(700, .05, .2, 'bandpass', 3); }
       else if (id === 'pan') { b(900, .12, .2, 'bandpass', 1.1); }
-      else if (id !== 'saw' && id !== 'flame') b(id === 'hammer' ? 420 : id === 'axe' ? 750 : 1600, .19, .22, 'bandpass', 1.1);
+      else if (id !== 'saw' && id !== 'mower' && id !== 'flame') b(id === 'hammer' || id === 'moon' ? 420 : id === 'axe' ? 750 : 1600, .19, .22, 'bandpass', 1.1);
       break;
-    case 'ability': o(240, 720, .2, .2, 'triangle'); b(1300, .25, .2, 'bandpass'); if (id === 'bone') { b(1500, .25, .7); o(150, 35, .3, .6); } break;
+    case 'ability': if (id === 'goose') for (const t of [0, .24]) { o(300, 560, .12, .4, 'sawtooth', t); o(540, 280, .16, .35, 'sawtooth', .1 + t); } o(240, 720, .2, .2, 'triangle'); b(1300, .25, .2, 'bandpass'); if (id === 'bone') { b(1500, .25, .7); o(150, 35, .3, .6); } break;
     case 'ult': [196, 262, 392, 523].forEach((f, i) => o(f, f * 1.02, .4, .2, 'sawtooth', i * .07)); b(600, .6, .35); cheer(.3); break;
     case 'dodge': b(800, .2, .12, 'bandpass', 1); break;
     case 'jump': if (own) o(210, 380, .11, .08, 'triangle'); break;
@@ -38,6 +43,12 @@ export function brawlSound(e, near = 1, own = false) {
       break;
     }
     case 'block': o(1900, 1500, .18, .2, 'square'); b(3600, .08, .3, 'highpass'); break;
+    case 'stab': o(1300, 500, .08, .14, 'triangle'); b(1600, .06, .16, 'bandpass', 3); break;
+    case 'blink': o(900, 120, .25, .2, 'triangle'); b(2600, .2, .14, 'highpass'); break;
+    case 'reap': b(1100, .4, .5, 'bandpass', .7); o(500, 90, .4, .25, 'sawtooth'); break;
+    case 'bite': b(500, .25, .6, 'bandpass', 1.5); o(220, 60, .2, .4); break;
+    case 'mend': b(3000, .12, .26, 'bandpass', 2); o(400, 900, .4, .14, 'triangle'); break;
+    case 'curse': if (own) o({ blind: 160, root: 300, fear: 700, dizzy: 420, float: 260 }[e.kind] ?? 500, e.kind === 'float' ? 900 : 120, .3, .16, 'triangle'); break;
     case 'arc': b(4600, .1, .3, 'highpass'); break;
     case 'sever': o(700, 90, .16, .24, 'sawtooth'); b(700, .3, .5, 'bandpass', 2.5); for (let i = 0; i < 4; i++) o(260 - i * 35, 70, .09, .15, 'sine', .08 + i * .05); cheer(.2); break;
     case 'kill': b(900, .4, .7, 'bandpass', .8); o(120, 28, .5, .8); for (let i = 0; i < 7; i++) o(160 + Math.random() * 240, 50, .1, .16, 'sine', .05 + i * .045); cheer(.28); if (own) [523, 659, 880].forEach((f, i) => tone(f, f, .16, .12, 'triangle', i * .06)); break;
@@ -70,8 +81,8 @@ export function slotSound(kind, step = 0) {
   }
   else if (kind === 'double') [330, 262].forEach((f, i) => tone(f, f * .98, .2, .14, 'triangle', i * .13));
   else {
-    const n = 3 + ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(kind);
-    [523, 659, 784, 1047, 1319, 1568, 2093].slice(0, n).forEach((f, i) => tone(f, f * 1.01, .3, .16, 'triangle', i * .08));
+    const n = 3 + ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].indexOf(kind);
+    [523, 659, 784, 1047, 1319, 1568, 2093, 2637].slice(0, n).forEach((f, i) => tone(f, f * 1.01, .3, .16, 'triangle', i * .08));
     if (n > 5) cheer(.35);
   }
 }
