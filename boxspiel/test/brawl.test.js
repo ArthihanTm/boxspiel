@@ -40,7 +40,7 @@ test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); m.fighters[0].ult = 100;
     ev = run(m, 5, k => [{ ...look, ult: k === 0, attack: ['hammer', 'wood'].includes(def.id) }]);
     const dmg = ev.reduce((n, e) => n + (e.type === 'hit' && e.by === 0 ? e.dmg : 0), 0);
-    assert.ok(dmg >= 90 || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
+    assert.ok(dmg >= (def.id === 'voodoo' ? 79 : 90) || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
   }
 });
 test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => {
@@ -81,6 +81,15 @@ test('Voodoo trifft Markierte aus jeder Entfernung und teilt Schmerz', () => {
   const m = duel(indexOf('voodoo'), 8), [a, b] = m.fighters; b.weapon = 0; run(m, .5, () => [{ ...look, attack: true }]); assert.equal(a.mark.id, 1);
   const hp = b.hp; b.x = 16; a.x = -16; run(m, .9, () => [{ move: [0, 0], yaw: -Math.PI / 2, attack: true }]); assert.ok(b.hp < hp);
   b.hp = 100; b.safe = 0; a.pain = 1; hurt(m, a, 30, 1, { weapon: 0 }, none); assert.ok(b.hp < 80);
+});
+test('Geteilter Schmerz sticht achtmal für 10, tötet niemanden mit vollem Leben und endet nur mit dem Tod', () => {
+  const ritual = fn => {
+    const m = duel(indexOf('voodoo'), 8), [a, b] = m.fighters; b.weapon = indexOf('pistol'); a.ult = 100;
+    const hits = run(m, 4, k => { fn?.(k, m, a); return [{ ...look, ult: k === 0 }]; }).filter(e => e.type === 'hit' && e.who === 1); return [b, hits];
+  };
+  const [b, hits] = ritual(); assert.equal(hits.length, 8); assert.ok(hits.every(h => Math.abs(h.dmg - 10) < .1)); assert.ok(b.alive); assert.ok(Math.abs(b.hp - 20) < 1, 'Leben ' + b.hp);
+  assert.equal(ritual((k, m, a) => { if (k === 50) hurt(m, a, 0, 1, { weapon: 0, stun: .5 }, none); })[1].filter(h => h.dmg > 0).length, 8, 'Betäubung bricht nicht ab');
+  assert.ok(ritual((k, m, a) => { if (k === 50) { a.pain = undefined; hurt(m, a, 999, 1, { weapon: 0 }, none); } })[1].length < 5, 'Tod bricht ab');
 });
 test('Türen, Seelenschritt, falscher Ausgang und Deckung vor dem Mond', () => {
   let m = duel(indexOf('trident'), 10), [a, b] = m.fighters; run(m, 1.2, k => [{ ...look, move: [0, 1], ability: k === 0 }]); assert.ok(a.x > 2, 'durch die Tür ' + a.x);

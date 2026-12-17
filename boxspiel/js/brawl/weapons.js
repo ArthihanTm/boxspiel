@@ -114,7 +114,7 @@ export const WEAPONS = [
   { id: 'voodoo', rarity: 'mythic', power: 1.18, name: 'Voodoo Doll', color: '#b06ad9', tag: 'Look at someone once, stab them anywhere', near: 9,
     atk: { kind: 'curse', wind: .12, time: .6, dmg: 24, range: 14, gore: .7 },
     abi: { name: 'Twist', cd: 8, text: 'Your victim walks the wrong way for two seconds' },
-    ult: { name: 'Shared Pain', text: 'Everyone feels every stab, and every hit you take' }, deaths: ['boom', 'drop'] },
+    ult: { name: 'Shared Pain', text: 'Stab everyone eight times, and they feel every hit you take' }, deaths: ['boom', 'drop'] },
   { id: 'scythe', rarity: 'mythic', power: 1.5, name: 'Grim Reaper’s Scythe', color: '#8f7bd8', tag: 'Your time is up', near: 2.3,
     atk: { kind: 'melee', wind: .26, time: .72, dmg: 66, range: 3.4, arc: 1.6, knock: 2, gore: 1.5 },
     abi: { name: 'Soul Step', cd: 7, text: 'Appear right behind your target' },

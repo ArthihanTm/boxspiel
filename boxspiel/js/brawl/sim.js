@@ -305,7 +305,7 @@ export function hurt(m, f, dmg, by, o, emit) {
     f.slide = Math.max(f.slide, Math.min(.5, Math.hypot(o.kx ?? 0, o.kz ?? 0) * .04));
   }
   if (o.burn) { f.burn = Math.max(f.burn, o.burn); f.burnBy = by; }
-  if (o.stun && !f.giant) { f.stun = Math.max(f.stun, o.stun); f.act = f.ch = null; }
+  if (o.stun && !f.giant) { f.stun = Math.max(f.stun, o.stun); f.act = null; if (f.ch?.kind !== 'ritual') f.ch = null; }
   if (f.pain && a && a !== f && !o.echo) share(m, f, dmg, emit);
   f.hp -= dmg;
   emit('hit', { who: f.id, by, dmg: Math.round(dmg * 10) / 10, weapon: o.weapon });
