@@ -574,3 +574,16 @@ body[data-mode=play].captured #c { cursor: none; }
 }
 @media (min-aspect-ratio: 7/10) and (max-aspect-ratio: 11/10) and (max-height: 1100px) { #card dd { display: none; } }
 @media (max-aspect-ratio: 11/10) and (max-height: 700px) { #perkSlot { --tile: 26px; } }
+/* Dritte Waffenlieferung: Wirkungen von selbst und was sie auf dem eigenen Bild machen */
+#cardPassive { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: .68em; color: var(--ink); background: var(--yellow); vertical-align: middle; } #cardPassive[hidden] { display: none; }
+.passive #abi kbd { font-size: 0; } .passive #abi kbd::after { content: 'Passive'; font-size: 12px; }
+.passive #touch [data-do=ability] { visibility: hidden; }
+#frost, #haze, #pouch { position: absolute; inset: 0; pointer-events: none; } #frost[hidden], #haze[hidden], #pouch[hidden] { display: none; }
+#frost { background: radial-gradient(circle at 50% 50%,#c9efff33 0 30%,#bfe9ffaa 62%,#f4fbff 100%); }
+#haze { background: radial-gradient(circle at 42% 46%,#0000 0 8%,#b06ad94d 26%,#4c7a2ab3 60%,#2c1740e6 100%); backdrop-filter: blur(3px); }
+#pouch { background: radial-gradient(ellipse 60% 30% at 50% 42%,#0000 0 70%,#c27840 72% 78%,#8a4f26 80%); }
+/* 40 Waffen im Hochformat: hohe Tablets bekommen mehr Spalten, auf Handys rückt alles etwas nach oben */
+@media (max-aspect-ratio: 11/10) and (min-height: 900px) and (min-width: 600px), (min-aspect-ratio: 7/10) and (max-aspect-ratio: 11/10) and (min-height: 766px) { #weapons { grid-template-columns: repeat(14,minmax(0,1fr)); } }
+@media (max-aspect-ratio: 7/10) and (min-height: 701px) and (max-width: 640px) { #stage { height: calc(30.5dvh - var(--safe-top)); } .picker { top: 43%; } #armory { top: 51%; } #stats { top: 24%; } #statTrait { display: none; } }
+@media (max-aspect-ratio: 7/10) and (min-height: 880px) and (max-width: 640px) { #armory { top: 49.5%; } #stage { height: calc(29dvh - var(--safe-top)); } .picker { top: 42%; } }
+@media (max-aspect-ratio: 11/10) and (max-height: 700px) { #stage { top: 14%; height: 23.5dvh; } .picker { top: 38.5%; } #armory { top: 46.5%; } #stats { top: 18%; } }

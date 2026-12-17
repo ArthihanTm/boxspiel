@@ -2,6 +2,7 @@
 import { WEAPONS } from './weapons.js';
 import { aimAt, attackOf, untouchable, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
 import { fireNew, abilityNew, ultimateNew, channelNew } from './arsenal-skills.js';
+import { abilityLarder, channelLarder, fireLarder, skew, ultimateLarder } from './larder-skills.js';
 
 const weaponOf = f => WEAPONS[f.weapon].id;
 const pizza = { speed: 16, dmg: 18, life: 1.5, back: 17, pierce: true, r: .35, gore: 1 };
@@ -16,7 +17,7 @@ const bone = { speed: 30, dmg: 10, life: .32, r: .14, gore: 1 };
 
 export function shoot(m, f, kind, dir, { speed, up = 0, ...o }) {
   put(m, 'shots', { kind, by: f.id, weapon: f.weapon, x: f.x + dir.x * .7, y: f.y + 1.25 * size(f), z: f.z + dir.z * .7,
-    vx: dir.x * speed, vy: dir.y * speed + up, vz: dir.z * speed, t: 0, r: .3, hit: {}, ...o });
+    vx: dir.x * speed, vy: dir.y * speed + up, vz: dir.z * speed, t: 0, r: .3, hit: {}, ...o, ...(f.miss && o.home ? { home: 0 } : {}) });
 }
 export const rotate = (d, a, up = 0) => ({ x: d.x * Math.cos(a) + d.z * Math.sin(a), y: d.y + up, z: d.z * Math.cos(a) - d.x * Math.sin(a) });
 function bones(m, f, dir, n, o) {
@@ -60,7 +61,7 @@ export function shot(m, f, dir, range, dmg, emit, chain = 0) {
 
 export function fire(m, f, emit) {
   const a = attackOf(f);
-  if (fireNew(m, f, a, emit)) return;
+  if (fireNew(m, f, a, emit) || fireLarder(m, f, a, emit)) return;
   if (a.kind === 'melee' || a.kind === 'cone') { melee(m, f, a, emit); return; }
   const dir = aimAt(m, f, a.range);
   if (a.kind === 'ray') {
@@ -84,7 +85,7 @@ export function wave(m, f, r, dmg, knock, o, emit) {
 }
 
 export function useAbility(m, f, emit) {
-  if (abilityNew(m, f, emit)) return;
+  if (abilityNew(m, f, emit) || abilityLarder(m, f, emit)) return;
   switch (weaponOf(f)) {
     case 'saw': channel(f, 'rush', .65, { speed: 14, every: .1, dmg: 16 }); break;
     case 'machete': channel(f, 'rush', .26, { speed: 24, every: 0, dmg: 48 }); f.safe = .22; break;
@@ -113,7 +114,7 @@ export function useAbility(m, f, emit) {
 }
 
 export function useUltimate(m, f, emit) {
-  if (ultimateNew(m, f, emit)) return;
+  if (ultimateNew(m, f, emit) || ultimateLarder(m, f, emit)) return;
   switch (weaponOf(f)) {
     case 'saw': channel(f, 'spin', 4); break;
     case 'axe': channel(f, 'leap', 3); Object.assign(f, { vx: Math.sin(f.yaw) * 8, vz: Math.cos(f.yaw) * 8, vy: 10, air: true, slide: 1.2 }); break;
@@ -145,7 +146,7 @@ export function stepChannel(m, f, dt, emit) {
   const ring = (range, dmg) => melee(m, f, { range, arc: 4, dmg, knock: 1, gore: 1 }, emit);
   switch (c.kind) {
     case 'rush':
-      if (!c.every || pulse(c.every)) melee(m, f, { range: 2.1, arc: c.dir === undefined ? 1.3 : 4, dmg: c.dmg, knock: 2, gore: 1.1 }, emit, c.every ? null : c.hit);
+      if (!c.every || pulse(c.every)) melee(m, f, { range: 2.1, arc: c.dir === undefined ? 1.3 : 4, dmg: c.dmg, knock: c.knock ?? 2, gore: 1.1 }, emit, c.every ? null : c.hit);
       break;
     case 'spin': if (pulse(.12)) ring(2.9, 21); break;
     case 'whirl':
@@ -184,8 +185,8 @@ export function stepChannel(m, f, dt, emit) {
     case 'deadeye': if (pulse(.3)) {
       const far = e => Math.hypot(e.x - f.x, e.z - f.z), e = enemies(m, f).filter(e => !untouchable(e)).sort((a, b) => far(a) - far(b))[0];
       if (!e) break;
-      const x = e.x - f.x, y = e.y + 1 - f.y - 1.25 * size(f), z = e.z - f.z, d = Math.hypot(x, y, z) || 1;
-      shot(m, f, { x: x / d, y: y / d, z: z / d }, 24, 40, emit); emit('attack', { who: f.id, weapon: f.weapon });
+      const x = e.x - f.x, y = e.y + 1 - f.y - 1.25 * size(f), z = e.z - f.z, d = Math.hypot(x, y, z) || 1, dir = { x: x / d, y: y / d, z: z / d };
+      shot(m, f, f.miss ? skew(m, dir) : dir, 24, 40, emit); emit('attack', { who: f.id, weapon: f.weapon });
     } break;
     case 'spikes': if (pulse(.16)) for (let i = 0; i < 9; i++) {
       const a = i / 9 * SPIN + c.t * 2.3;
@@ -197,6 +198,6 @@ export function stepChannel(m, f, dt, emit) {
     case 'revolt': if (pulse(.12)) { const a = m.rng() * SPIN; shoot(m, f, 'gnome', { x: Math.sin(a), y: .3, z: Math.cos(a) }, { speed: 7, dmg: 36, life: 4, r: .35, gore: .9, boom: 2.1, home: 8.5 }); } break;
     case 'gatling': if (pulse(.055)) { bones(m, f, aimAt(m, f, 18, .1), 1, { life: .7 }); emit('attack', { who: f.id, weapon: f.weapon }); }
   }
-  channelNew(m, f, c, pulse, dt, emit);
+  channelNew(m, f, c, pulse, dt, emit); channelLarder(m, f, c, pulse, dt, emit);
   if (c.t >= c.time) f.ch = null;
 }

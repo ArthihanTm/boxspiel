@@ -35,13 +35,13 @@ test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
     let m = duel(w), ev = run(m, 5, () => [{ ...look, move: [0, def.atk.kind === 'ray' ? 0 : 1], attack: true }]);
     assert.ok(ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Angriff');
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); ev = run(m, 3, k => [{ ...look, ability: k === 0 }]);
-    if (def.id !== 'shield') assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
-    assert.equal(ev.filter(e => e.type === 'ability').length, 1);
-    assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
+    if (!['shield', 'baguette', 'roo'].includes(def.id) && !def.abi.passive) assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
+    assert.equal(ev.filter(e => e.type === 'ability').length, def.abi.passive ? 0 : 1);
+    if (!def.abi.passive) assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); m.fighters[0].ult = 100;
     ev = run(m, 5, k => [{ ...look, ult: k === 0, attack: ['hammer', 'wood'].includes(def.id) }]);
     const dmg = ev.reduce((n, e) => n + (e.type === 'hit' && e.by === 0 ? e.dmg : 0), 0);
-    assert.ok(dmg >= (def.id === 'voodoo' ? 79 : 90) || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
+    assert.ok(dmg >= ({ voodoo: 79, blowgun: 40 }[def.id] ?? 90) || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
   }
 });
 test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => {
@@ -56,7 +56,7 @@ test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => 
 });
 test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die beste muss töten', () => {
   const tiers = Object.keys(RARITY);
-  for (const goal of [10, 20, 30]) {
+  for (const goal of [10, 20, 30, 40]) {
     const m = createBrawl({ players: players(), mode: 'ladder', goal, events: false }), a = m.fighters[0];
     assert.equal(new Set(m.ladder).size, goal); assert.ok(m.fighters.every(f => WEAPONS[f.weapon].id === 'wood'));
     m.ladder.forEach((w, i) => i && assert.ok(tiers.indexOf(WEAPONS[w].rarity) >= tiers.indexOf(WEAPONS[m.ladder[i - 1]].rarity)));

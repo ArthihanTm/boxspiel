@@ -5,6 +5,7 @@ import { WEAPONS, MODES, LIMIT, cleanGoal, gunList, weaponId } from './weapons.j
 import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.js';
 import { useAbility, useUltimate, stepChannel, fire } from './skills.js';
 import { bewitched, crash, curse, sheltered, share, stepCurses, stepDoor } from './arsenal-skills.js';
+import { astray, landed, skew, slain, stepLarderZone, stored, tickLarder, torn } from './larder-skills.js';
 import { stats, LOW } from './fighters.js';
 import { reviveAt, setupPractice, stepPractice } from './practice.js';
 import { cleanFits } from './perks.js';
@@ -79,6 +80,7 @@ const fresh = () => ({
   alive: true, wait: 0, safe: 0, hp: 100, st: 100, ult: 0, cd: 0, lost: 0, bleed: 0, burn: 0, burnBy: -1, stun: 0, slide: 0, giant: 0, rage: 0, slow: 0,
   act: null, ch: null, air: false, jumped: 0, sprint: false, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0, streak: 0, multi: 0, multiT: 0, hitBy: -1, hitT: 0, tauntCd: 0,
   blind: undefined, root: undefined, fear: undefined, dizzy: undefined, float: undefined, pain: undefined, mark: undefined, drop: undefined, // undefined kostet im Netz nichts
+  frozen: undefined, miss: undefined, chill: undefined, thaw: undefined, thorn: undefined, venom: undefined, orbit: undefined, mirrors: undefined,
   rush: undefined, tiny: undefined, slick: undefined, fuse: undefined, itch: undefined, spice: undefined, fled: undefined, potato: undefined, headless: undefined, last: undefined, graft: undefined, // von Perks
 });
 function toGate(f, i, r) {
@@ -179,6 +181,7 @@ function stepFighter(m, f, input, dt, emit) {
   for (const k of ['safe', 'cd', 'stun', 'slide', 'giant', 'rage', 'slow', 'hitT', 'multiT', 'tauntCd', 'jumped']) f[k] = Math.max(0, f[k] - dt);
   stepCurses(f, dt);
   if (fight && perk.tick(m, f, dt, emit, (...how) => die(m, f, how[0], how[1], emit, how[2]))) return;
+  if (fight && tickLarder(m, f, dt, emit)) return;
   if (!f.multiT) f.multi = 0;
   if (fight) charge(f, dt * (ev === 'frenzy' ? 7 : 1.1));
   if (f.bleed > 0) { f.bleed -= dt; wound(m, f, 4 * dt, f.hitT ? f.hitBy : -1, 'bleed', emit); }
@@ -206,7 +209,7 @@ function stepFighter(m, f, input, dt, emit) {
   }
   if (free && fight && !f.ch) {
     if (input.ult && f.ult >= 100 && !f.headless) { f.ult = perk.kept(f); f.safe = 0; f.act = null; emit('ult', { who: f.id, weapon: f.weapon }); useUltimate(m, f, emit); }
-    else if (input.ability && !f.cd && f.act?.kind !== 'dodge') {
+    else if (input.ability && !WEAPONS[f.weapon].abi.passive && !f.cd && f.act?.kind !== 'dodge') {
       f.cd = WEAPONS[f.weapon].abi.cd * perk.cooldown(f); f.safe = 0; f.act = null;
       emit('ability', { who: f.id, weapon: f.weapon }); useAbility(m, f, emit);
     }
@@ -225,7 +228,7 @@ function stepFighter(m, f, input, dt, emit) {
   move(m, f, free || entering ? input : IDLE, dt, ev, emit);
 }
 
-const PACE = { solo: .6, guard: .75, spin: 1.35, beam: .35, gatling: .55, whirl: .5, blades: .9, mulch: .8, harvest: .9, ritual: .7 };
+const PACE = { solo: .6, guard: .75, spin: 1.35, beam: .35, gatling: .55, whirl: .5, blades: .9, mulch: .8, harvest: .9, ritual: .7, pouch: .8, avalanche: .5 };
 function move(m, f, input, dt, ev, emit) {
   let [side, ahead] = input.move;
   if (ev === 'frost') { // wandernder Stick
@@ -289,7 +292,7 @@ function separate(m) {
 }
 
 // --- Schaden, Körperteile, Tod ---
-export const untouchable = f => f.safe > 0 || (f.act?.kind === 'dodge' && f.act.t >= DODGE.from && f.act.t <= DODGE.to);
+export const untouchable = f => f.safe > 0 || f.ch?.kind === 'pouch' || (f.act?.kind === 'dodge' && f.act.t >= DODGE.from && f.act.t <= DODGE.to);
 
 // Der Schild deckt nach vorne, solange ihn noch ein Arm hält
 const covered = (f, p) => WEAPONS[f.weapon].id === 'shield' && (f.lost & ARMS) !== ARMS && !f.stun && f.ch?.kind !== 'bounce' && Math.abs(turn(Math.atan2(p.x - f.x, p.z - f.z) - f.yaw)) < 1.15;
@@ -327,13 +330,14 @@ export function hurt(m, f, dmg, by, o, emit) {
   emit('hit', { who: f.id, by, dmg: Math.round(dmg * 10) / 10, weapon: o.weapon });
   if (a && a !== f && armed && !o.echo) perk.struck(m, a, f, dmg + Math.min(0, f.hp), emit);
   if (f.hp > 0 && m.rng() < (o.gore ?? .6) * dmg / 100 * (armed ? perk.tear(a) : 1)) sever(m, f, emit, by);
-  if (o.curse && f.hp > 0) curse(f, o.curse, by, emit);
+  if (a && a !== f && armed && !o.echo) landed(m, a, f, o, dmg, emit);
+  if (o.curse && f.hp > 0 && by !== f.id) curse(f, o.curse, by, emit);
   if (f.hp <= 0 && !perk.cheat(m, f, by, o.weapon, emit)) die(m, f, by, o.weapon, emit, o.how);
   return true;
 }
 // Schaden ohne Treffer: Blutverlust und Feuer
-function wound(m, f, dmg, by, weapon, emit) {
-  if (f.safe || f.headless || m.phase !== 'fight') return;
+export function wound(m, f, dmg, by, weapon, emit) {
+  if (f.safe || f.ch?.kind === 'pouch' || f.headless || m.phase !== 'fight') return;
   f.hp -= dmg;
   if (f.hp <= 0 && !perk.cheat(m, f, by, weapon, emit)) die(m, f, by, weapon, emit);
 }
@@ -345,7 +349,7 @@ export function sever(m, f, emit, by = -1) {
   const part = pool[Math.floor(m.rng() * pool.length)];
   f.lost |= part; f.bleed = 3; f.parts++;
   emit('sever', { who: f.id, part });
-  perk.lost(m, f, part, by, emit);
+  perk.lost(m, f, part, by, emit); torn(m, f);
 }
 
 const WILD = { bolt: ['melt', 'boom'], meteor: ['boom'], saws: ['half'], bleed: ['drop'], duck: ['boom'], flame: ['melt'], corpse: ['boom'], laugh: ['boom'], potato: ['boom'], crowd: ['boom'], sender: ['head'], rope: ['drop'] };
@@ -368,7 +372,7 @@ function die(m, f, by, weapon, emit, how) {
     if (!m.first) { m.first = true; e.first = true; }
   }
   emit('kill', e);
-  perk.died(m, f, a, emit);
+  perk.died(m, f, a, emit); slain(m, f, a, weapon, emit);
 }
 
 function respawn(m, f, emit) {
@@ -390,6 +394,7 @@ function respawn(m, f, emit) {
 // --- Trefferflächen ---
 // Zielhilfe: Blickrichtung leicht auf den nächstbesten Gegner im Sichtkegel ziehen.
 export function aimAt(m, f, range, cone = .14) {
+  if (f.miss) return { ...skew(m, { x: Math.sin(f.yaw) * Math.cos(f.pitch), y: Math.sin(f.pitch), z: Math.cos(f.yaw) * Math.cos(f.pitch) }), target: null };
   let best = null, off = Infinity;
   for (const o of enemies(m, f)) {
     const d = Math.hypot(o.x - f.x, o.z - f.z);
@@ -409,6 +414,7 @@ export function melee(m, f, o, emit, hitOnce) {
     if (d > reach + (size(e) - 1) * .4 || Math.abs(e.y - f.y) > 1.9 * Math.max(1, size(f))) continue;
     if (d > .7 && Math.abs(turn(Math.atan2(dx, dz) - f.yaw)) > o.arc) continue;
     if (hitOnce) hitOnce[e.id] = 1;
+    if (astray(m, f)) { emit('evade', { who: e.id, by: f.id }); continue; }
     const k = (o.knock ?? 0) / (d || 1);
     hurt(m, e, o.dmg, f.id, { weapon: f.weapon, gore: o.gore, burn: o.burn, kx: dx * k, kz: dz * k }, emit);
   }
@@ -440,6 +446,7 @@ function stepShots(m, dt, emit) {
       if (!owner.alive || steer(owner, 1.2, s.back, 1) < .9) return false;
     }
     if (s.again && (s.every = (s.every ?? s.again) - dt) <= 0) { s.every = s.again; s.hit = {}; }
+    if (s.grow) { s.r += s.grow * dt; s.dmg += s.more * dt; } // Schneebälle
     if (s.grav) s.vy -= s.grav * dt;
     s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
     if (s.roll) { // rollt oder läuft auf dem Boden und über niedrige Hindernisse
@@ -487,12 +494,13 @@ function stepShots(m, dt, emit) {
 }
 function explode(m, s, emit) {
   emit('boom', { kind: s.kind, x: s.x, y: s.y, z: s.z, r: s.boom });
-  blast(m, { x: s.x, z: s.z, y: Math.max(0, s.y - 1) }, s.boom, s.dmg, 8, s.by, { weapon: s.weapon, gore: s.gore, far: true, burn: s.burn }, emit);
+  blast(m, { x: s.x, z: s.z, y: Math.max(0, s.y - 1) }, s.boom, s.dmg, 8, s.by, { weapon: s.weapon, gore: s.gore, far: true, burn: s.burn, curse: s.curse }, emit);
 }
 
 function stepZones(m, dt, emit) {
   m.zones = m.zones.filter(z => {
     if (z.kind === 'door') return stepDoor(m, z, dt, emit);
+    if (stored(z)) return stepLarderZone(m, z, dt, emit);
     if (perk.ours(z)) return perk.stepPerkZone(m, z, dt, emit);
     const tick = Math.floor((z.t + dt) / .2) > Math.floor(z.t / .2), owner = m.fighters[z.by], honey = z.kind === 'honey', mine = z.kind === 'mine', hole = z.kind === 'hole';
     z.t += dt;

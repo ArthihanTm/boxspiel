@@ -82,7 +82,7 @@ function show() {
   $('weaponCount').textContent = `${ownedList(stash).length} / ${WEAPONS.length} found`;
   $('money').textContent = stash.money; $('openSlots').classList.toggle('ready', stash.money >= COST);
   perks.show(seen, has, places, kit); $('card').style.setProperty('--c', w.color); $('cardName').textContent = w.name; $('cardTag').textContent = has ? w.tag : 'Unlock in Slots';
-  $('cardAbi').textContent = w.abi.name; $('cardAbiText').textContent = w.abi.text; $('cardUlt').textContent = w.ult.name; $('cardUltText').textContent = w.ult.text;
+  $('cardAbi').textContent = w.abi.name; $('cardAbiText').textContent = w.abi.text; $('cardPassive').hidden = !w.abi.passive; $('cardUlt').textContent = w.ult.name; $('cardUltText').textContent = w.ult.text;
 }
 const skin = d => { pick.skin = (pick.skin + d + BOXERS.length) % BOXERS.length; storage.set('skin', pick.skin); uiSound('select'); show(); };
 $('prev').onclick = () => skin(-1); $('next').onclick = () => skin(1);

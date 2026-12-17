@@ -123,6 +123,47 @@ export const WEAPONS = [
     atk: { kind: 'melee', wind: .32, time: .85, dmg: 64, range: 3.5, arc: 1.4, knock: 10, gore: .6 },
     abi: { name: 'Low Gravity', cd: 10, text: 'Everyone nearby floats helplessly' },
     ult: { name: 'Moonfall', text: 'Hide behind a pillar or get flattened' }, deaths: ['squash', 'boom'] },
+  // Dritte Lieferung, Wirkung in larder-skills.js. passive: läuft von selbst, es gibt keine Fähigkeitstaste.
+  { id: 'baguette', rarity: 'common', power: 1.8, name: 'Stale Baguette', color: '#e0a458', tag: 'Harder than it looks. Much harder', near: 1.7,
+    atk: { kind: 'melee', wind: .11, time: .34, dmg: 47, range: 2.5, arc: 1.2, knock: 2, gore: .5 },
+    abi: { name: 'Snack', cd: 9, text: 'Bite off a piece and heal 20' },
+    ult: { name: 'Bakery', text: 'Baguettes rain from the sky' }, deaths: ['squash', 'head'] },
+  { id: 'cactus', rarity: 'uncommon', power: 1.78, name: 'Cactus', color: '#4fae5a', tag: 'Hits leave spikes that keep hurting', near: 1.7,
+    atk: { kind: 'melee', wind: .13, time: .42, dmg: 36, range: 2.5, arc: 1.1, knock: 2, gore: .5 },
+    abi: { name: 'Needle Burst', cd: 7, text: 'Spikes fly in all directions' },
+    ult: { name: 'Desert', text: 'Cacti grow all over the arena' }, deaths: ['drop', 'boom'] },
+  { id: 'blowgun', rarity: 'uncommon', power: 1.72, name: 'Poison Dart Blower', color: '#7bd13a', tag: 'One breath, many regrets', near: 7,
+    atk: { kind: 'shot', shot: 'dart', wind: .1, time: .5, dmg: 20, range: 14, gore: .2 },
+    abi: { name: 'Poison', cd: 0, passive: true, text: 'Every hit poisons. It stacks up to six times' },
+    ult: { name: 'Blinding Dart', text: 'Everyone it catches misses their shots for five seconds' }, deaths: ['drop', 'melt'] },
+  { id: 'jack', rarity: 'rare', power: 1.78, name: 'Jack-in-the-Box', color: '#ff4f7b', tag: 'A clown with a very long reach', near: 3,
+    atk: { kind: 'melee', wind: .14, time: .52, dmg: 42, range: 4.1, arc: .5, knock: 6, gore: .5 },
+    abi: { name: 'Surprise', cd: 6, text: 'Leaves the box as a trap' },
+    ult: { name: 'Circus', text: 'Six boxes pop up under your enemies' }, deaths: ['squash', 'boom'] },
+  { id: 'snow', rarity: 'rare', power: 1.71, name: 'Snowball Cannon', color: '#a9e4ff', tag: 'Aim from far away', near: 8,
+    atk: { kind: 'shot', shot: 'snow', wind: .12, time: .72, dmg: 17, range: 17, gore: .4 },
+    abi: { name: 'Snowballing', cd: 0, passive: true, text: 'Snowballs grow and hit harder the further they fly' },
+    ult: { name: 'Avalanche', text: 'A wall of giant snowballs rolls over everyone' }, deaths: ['squash', 'boom'] },
+  { id: 'roo', rarity: 'epic', power: 1.67, name: 'Boxing Kangaroo', color: '#d98a4e', tag: 'It punches for you', near: 1.9,
+    atk: { kind: 'melee', wind: .09, time: .3, dmg: 32, range: 2.7, arc: .8, knock: 4, gore: .4 },
+    abi: { name: 'Pouch', cd: 10, text: 'Hide inside and take no damage for two seconds' },
+    ult: { name: 'Knockout', text: 'One uppercut into the sky' }, deaths: ['squash', 'head'] },
+  { id: 'magnet', rarity: 'epic', power: 1.39, name: 'Butcher’s Magnet', color: '#ff3b52', tag: 'Attracts all the wrong things', near: 1.7,
+    atk: { kind: 'melee', wind: .16, time: .46, dmg: 45, range: 2.6, arc: 1.1, knock: -2, gore: 1.4 },
+    abi: { name: 'Meat Orbit', cd: 0, passive: true, text: 'Torn-off parts circle you and hurt anyone close' },
+    ult: { name: 'Meat Storm', text: 'Fires everything at once' }, deaths: ['boom', 'half'] },
+  { id: 'icecream', rarity: 'legendary', power: 1.58, name: 'Ice Cream Truck', color: '#ff9fc6', tag: 'Plays a happy tune. Nobody is happy', near: 6,
+    atk: { kind: 'shot', shot: 'scoop', wind: .12, time: .48, dmg: 34, range: 13, gore: .4 },
+    abi: { name: 'Brain Freeze', cd: 0, passive: true, text: 'Every fourth scoop freezes the enemy for 1.5 seconds' },
+    ult: { name: 'Drive-By', text: 'Drive the truck through everyone' }, deaths: ['squash', 'half'] },
+  { id: 'zombie', rarity: 'legendary', power: 1.06, name: 'Zombie Arm', color: '#8fcf6a', tag: 'Still twitching, still hungry', near: 1.7,
+    atk: { kind: 'melee', wind: .13, time: .4, dmg: 42, range: 2.6, arc: 1.1, knock: 2, gore: 1.1 },
+    abi: { name: 'Undead Friends', cd: 0, passive: true, text: 'Your kills rise and fight for you for five seconds' },
+    ult: { name: 'Horde', text: 'Six zombies climb out of the sand' }, deaths: ['half', 'boom'] },
+  { id: 'mirror', rarity: 'mythic', power: 1.58, name: 'Mirror of Doom', color: '#a8c6ff', tag: 'Two of you is one too many', near: 1.9,
+    atk: { kind: 'melee', wind: .14, time: .44, dmg: 46, range: 2.8, arc: 1.2, knock: 1, gore: 1 },
+    abi: { name: 'Reflection', cd: 0, passive: true, text: 'Your mirror image copies your hits for 30% damage' },
+    ult: { name: 'Hall of Mirrors', text: 'Three reflections attack everyone nearby for six seconds' }, deaths: ['half', 'head'] },
 ];
 // Seltenheit heißt ausgefallener, nicht stärker. odds: Anteil der ganzen Stufe am Automaten in Prozent.
 export const RARITY = {
@@ -141,15 +182,15 @@ export const SORTED = [...WEAPONS.keys()].sort((a, b) => {
   return rank(a) - rank(b);
 });
 // Gun Game: alle Waffen, von der Axt bis zur besten, nach Seltenheit und darin nach Stärke
-export const GUNGAME = ['wood', 'plunger', 'pan', 'shield', 'pistol', 'stapler', 'hook', 'hammer', 'goose', 'machete', 'nailer', 'axe', 'bowling', 'bone', 'saw', 'mower', 'flame',
-  'guitar', 'gnome', 'shark', 'bees', 'laser', 'pizza', 'tesla', 'duck', 'trident', 'lance', 'voodoo', 'scythe', 'moon'].map(indexOf);
+export const GUNGAME = ['wood', 'baguette', 'plunger', 'pan', 'shield', 'pistol', 'stapler', 'cactus', 'hook', 'blowgun', 'hammer', 'goose', 'machete', 'nailer', 'axe', 'bowling', 'jack', 'bone', 'snow', 'saw', 'mower', 'flame',
+  'guitar', 'gnome', 'roo', 'shark', 'bees', 'laser', 'magnet', 'pizza', 'tesla', 'duck', 'icecream', 'trident', 'zombie', 'lance', 'voodoo', 'scythe', 'mirror', 'moon'].map(indexOf);
 // Kürzere Fassungen nehmen gleichmäßig verteilte Waffen, immer von der Axt bis zum Mond
 export const gunList = n => Array.from({ length: n }, (_, i) => GUNGAME[Math.round(i * (GUNGAME.length - 1) / (n - 1))]);
 export const weaponId = i => Number.isInteger(i) && i >= 0 && i < WEAPONS.length ? i : indexOf('wood');
 
 export const MODES = {
   ffa:    { name: 'Free for all', text: 'Everyone for themselves, every kill counts.', unit: 'kills', goals: [10, 15, 25, 40], range: [1, 100], timed: 'Most kills win' },
-  ladder: { name: 'Gun Game', text: 'Work through 10, 20 or 30 weapons. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [10, 20, 30], range: [2, 30] },
+  ladder: { name: 'Gun Game', text: 'Work through 10, 20, 30 or 40 weapons. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [10, 20, 30, 40], range: [2, 40] },
   team:   { name: 'Team Carnage', text: 'Two against two. Kills count for the team.', unit: 'kills', goals: [20, 35, 50], range: [1, 200], timed: 'Most kills win' },
   crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you.', unit: 'seconds', goals: [30, 60, 90], range: [5, 600], timed: 'Longest reign wins' },
   lives:  { name: 'Last Meat Standing', text: 'Limited lives. The last one left wins.', unit: 'lives', goals: [3, 5, 8], range: [1, 20] },

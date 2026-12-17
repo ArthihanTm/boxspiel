@@ -36,22 +36,24 @@ Fights are in first person. Everyone walks in through their gate while the count
 These values never turn a hit that 100 health survives into a one-hit kill. In bot fights all four win about equally often (`node tools/arena.js 400 --fighters`). The values are in `js/brawl/fighters.js`.
 
 - Before a fight you pick three of your weapons in the menu. The first one is your start weapon, and you switch between the three for your next life. A click puts a weapon into the dashed slot.
-- You start with Wood Axe, Pistol and Shield. The other 27 weapons only come from the weapon slots in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
+- You start with Wood Axe, Pistol and Shield. The other 37 weapons only come from the weapon slots in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
 - The second machine, the perk slots, costs 75 coins per spin and holds 26 perks with the same odds per rarity. Each weapon holds one perk, and perks can be moved between weapons for free. A duplicate raises the perk's level up to 3, after that it pays back 25 coins. Bots only get perks if a player brings one. Gun Game is played without perks, and the host of a private room can turn them off.
 - At the end of a match you get one coin per kill. A win adds 60, 100 or 150 against easy, medium or hard bots and 150 online. Second place adds 20 and third place 10. Last place only gets its kill coins. Coins and collection are stored in the browser. The server doesn't check ownership.
 
 | Rarity | Chance | Weapons |
 | --- | --- | --- |
-| Common | 35.5% | Wood Axe, Pistol, Shield, Frying Pan, Toilet Plunger |
-| Uncommon | 32% | Mango Machete, Wrecking Hammer, Meat Hook, Nail Gun, Stapler, Angry Goose |
-| Rare | 20% | Chainsaw, Disco Axe, Grill Master, Bone Cannon, Lawnmower, Bowling Ball |
-| Epic | 9.5% | Laser Salmon, Pizza UFO, Beehive, Death Guitar, Gnome Launcher, Shark on a Leash |
-| Legendary | 2.5% | Quantum Duck, Lightning Fork, Unicorn Lance, Portal Trident |
-| Mythic | 0.5% | Voodoo Doll, Grim Reaper’s Scythe, The Moon |
+| Common | 35.5% | Wood Axe, Pistol, Shield, Frying Pan, Toilet Plunger, Stale Baguette |
+| Uncommon | 32% | Mango Machete, Wrecking Hammer, Meat Hook, Nail Gun, Stapler, Angry Goose, Cactus, Poison Dart Blower |
+| Rare | 20% | Chainsaw, Disco Axe, Grill Master, Bone Cannon, Lawnmower, Bowling Ball, Jack-in-the-Box, Snowball Cannon |
+| Epic | 9.5% | Laser Salmon, Pizza UFO, Beehive, Death Guitar, Gnome Launcher, Shark on a Leash, Boxing Kangaroo, Butcher’s Magnet |
+| Legendary | 2.5% | Quantum Duck, Lightning Fork, Unicorn Lance, Portal Trident, Ice Cream Truck, Zombie Arm |
+| Mythic | 0.5% | Voodoo Doll, Grim Reaper’s Scythe, The Moon, Mirror of Doom |
 
 Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are only a few percent stronger on average.
 
-- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon, and a kill with The Moon wins. You choose 10, 20 or all 30 weapons. Matches without a clock end after 20 minutes at the latest.
+Six weapons have a passive instead of an ability. It works on its own, so there is no button and no cooldown: Poison Dart Blower (poison that stacks), Snowball Cannon (snowballs grow in flight), Butcher’s Magnet (torn-off parts circle you), Ice Cream Truck (the fourth scoop freezes), Zombie Arm (kills fight for you) and Mirror of Doom (a reflection copies your hits).
+
+- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon, and a kill with The Moon wins. You choose 10, 20, 30 or all 40 weapons. Matches without a clock end after 20 minutes at the latest.
 - **Test weapons** in the menu opens a practice arena with all weapons and perks, including locked ones. The dummy has 1000 health and never fights back. It heals after four seconds without a hit. Ultimates refill almost at once and abilities recharge four times as fast. Scroll or press V and B to switch weapons, P shows them all. The display at the top counts damage and damage per second. You earn no coins here.
 - **Play without a mouse** (when starting a match and in the settings) always aims at the nearest enemy. Tab switches targets. J, K and L are attack, ability and ultimate.
 - Events: Thunderstorm, Ice Age with drifting controls, Sawmill, Meteor Shower, Moon Gravity, Blood Frenzy, Blackout and Weapon Roulette.
@@ -65,5 +67,5 @@ Rarity reflects how unusual a weapon is, not how strong it is. Rarer ones are on
 - `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js`. Choose the inner `boxspiel` folder as the project root.
 - Perks live in `perks.js` (values), `perk-rules.js` (rules), `perk-view.js` (effects), `perk-menu.js` and `perk-icons.js` (menu). `node tools/arena.js --perks` measures their balance in bot fights.
 - `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.
-- The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. The ten newest weapons have their own files: `arsenal-skills.js` (rules), `arsenal-models.js` (models) and `arsenal-view.js` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `stage.js` runs the show on the title screen and `backdrop.js` draws its crowd, confetti and camera flashes in shaders. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
+- The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. The second and third batch of weapons have their own files: `arsenal-*.js` and `larder-*.js`, each with `skills` (rules), `models` and `view` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `stage.js` runs the show on the title screen and `backdrop.js` draws its crowd, confetti and camera flashes in shaders. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
 - `npm run vendor` copies Three.js and the fonts with their licenses from the installed packages.

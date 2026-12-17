@@ -11,7 +11,7 @@ import { perkIcon } from './perk-icons.js';
 const HOW = { half: 'got cut in half', head: 'lost their head', boom: 'popped', melt: 'is well done', squash: 'is flat now', drop: 'bled out' };
 const HAZARD = { self: 'your own weapon', bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck', ...PERK_KILL };
 const MULTI = { 2: 'Double kill!', 3: 'Triple butchery!', 4: 'Four-pack!' }, STREAK = { 3: 'Butcher!', 5: 'Slaughterfest!', 8: 'Meat God!' };
-const CURSE = { blind: 'You can’t see a thing!', root: 'Stapled to the floor!', fear: 'Run from the goose!', dizzy: 'Left is right!', float: 'No gravity for you!', drop: 'Wrong exit!' };
+const CURSE = { blind: 'You can’t see a thing!', root: 'Stapled to the floor!', fear: 'Run from the goose!', dizzy: 'Left is right!', float: 'No gravity for you!', drop: 'Wrong exit!', frozen: 'Brain freeze!', miss: 'You can’t hit a thing!', launch: 'Up you go!' };
 // Meldungen zu Perks: für einen selbst und, wo es alle angeht, für die anderen
 const PERK_SAY = { nine: ['Nine lives! Still standing!', 'good', 'refuses to die!'], headless: ['Headless! Keep swinging!', 'big', 'fights on without a head!'], final: ['FINAL FORM!', 'big', 'reached their final form!'], chicken: ['Chickening out!', 'mid'], rope: ['Tripped over guts!', 'bad'], parts: ['Spare part attached!', 'good'], potato: ['You’ve got the bomb!', 'bad'] };
 const clockText = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
@@ -128,13 +128,14 @@ export function makeHud(view, onPick, owned) {
     for (const p of $('body').querySelectorAll('[data-bit]')) put(p, '.lost', !!(f.lost & Number(p.dataset.bit)));
     put($('perkImg'), 'hidden', !f.perk); if (f.perk) { const p = perkIndex(f.perk); put($('perkImg'), 'src', perkIcon(f.perk)); $('perkImg').title = `${PERKS[p].name}: ${perkText(p, f.lv)}`; }
     put($('weaponImg'), 'src', view.weapon(f.weapon)); put($('weaponName'), 'text', w.name); put($('abiName'), 'text', w.abi.name); put($('ultName'), 'text', w.ult.name); put($('arms'), '--c', w.color);
-    put($('abi'), '--k', (1 - clamp(f.cd / w.abi.cd)).toFixed(2)); put($('abi'), '.ready', !f.cd); put($('abiTime'), 'text', f.cd ? String(Math.ceil(f.cd)) : '');
+    const auto = !!w.abi.passive, cd = auto ? 0 : f.cd; put(document.body, '.passive', auto); // wirkt von selbst, also keine Taste und keine Abklingzeit
+    put($('abi'), '--k', (1 - clamp(cd / (w.abi.cd || 1))).toFixed(2)); put($('abi'), '.ready', !cd); put($('abiTime'), 'text', cd ? String(Math.ceil(cd)) : auto && f.orbit ? String(f.orbit) : '');
     const full = f.ult >= 100; put($('ult'), '--k', (f.ult / 100).toFixed(2)); put($('ult'), '.ready', full); put($('ultTime'), 'text', full ? '' : Math.floor(f.ult) + '%');
     if (full && !ready && fight) say('Ultimate ready!', 'good', 1.1); ready = full;
 
     const e = m.event; put($('event'), 'hidden', !e);
     if (e) { const d = EVENTS[e.kind], warn = e.t < 0; put($('event'), '.warning', warn); put($('eventName'), 'text', (warn ? 'Incoming: ' : '') + d.name); put($('eventHint'), 'text', d.hint); put($('eventBar'), 'transform', `scaleX(${clamp(warn ? -e.t / 3 : 1 - e.t / d.time).toFixed(3)})`); }
-    put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end');
+    put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end'); for (const [box, k] of [['frost', f.frozen], ['haze', f.miss], ['pouch', f.ch?.kind === 'pouch']]) put($(box), 'hidden', !k || !f.alive || m.phase === 'end');
     const dead = !f.alive && m.phase !== 'end', now = o.pick + (dead ? ' tot' : '');
     if (now !== last) { last = now; const n = owned().indexOf(o.pick); if (n >= 0) page = Math.floor(n / PAGE); stock(); } // Seite folgt der Auswahl
     put($('dead'), 'hidden', !dead);

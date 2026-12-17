@@ -31,7 +31,7 @@ export const dummyBot = (m, id) => { const d = m.fighters[id], f = m.fighters[0]
 // Waffe mitten im Üben tauschen, alles von der alten verschwindet
 export function swap(m, weapon) {
   const f = m.fighters[0];
-  Object.assign(f, { weapon, cd: 0, ult: 100, act: null, ch: null, giant: 0, rage: 0, pain: undefined, mark: undefined });
+  Object.assign(f, { weapon, cd: 0, ult: 100, act: null, ch: null, giant: 0, rage: 0, pain: undefined, mark: undefined, orbit: undefined, mirrors: undefined });
   for (const k of ['shots', 'zones', 'strikes']) m[k] = m[k].filter(s => s.by !== f.id);
 }
 // Beim Üben gilt der ausprobierte Perk für jede Waffe, -1 nimmt ihn weg

@@ -104,7 +104,7 @@ export function cheat(m, f, by, weapon, emit) {
   }
   if (has(f, 'headless') && !f.last) {
     const credit = m.fighters[by] && by !== f.id ? by : f.hitT > 0 ? f.hitBy : -1;
-    Object.assign(f, { hp: 1, headless: value(f), last: { by: credit, weapon }, bleed: 0, burn: 0, stun: 0, blind: undefined, root: undefined, fear: undefined, dizzy: undefined, float: undefined, potato: undefined });
+    Object.assign(f, { hp: 1, headless: value(f), last: { by: credit, weapon }, bleed: 0, burn: 0, stun: 0, blind: undefined, root: undefined, fear: undefined, dizzy: undefined, float: undefined, potato: undefined, frozen: undefined, miss: undefined, venom: undefined, thorn: undefined });
     emit('perk', { who: f.id, id: 'headless', by: credit }); return true;
   }
   return false;

@@ -1,6 +1,6 @@
 // Kills je Waffe in simulierten Bot-Kämpfen mit zufälligen Paarungen.
 // node tools/arena.js [Kämpfe]         -> nur messen
-// node tools/arena.js [Kämpfe] --tune  -> power in weapons.js schrittweise angleichen
+// node tools/arena.js [Kämpfe] --tune  -> power in weapons.js schrittweise angleichen, ONLY=id,id beschränkt das auf einzelne Waffen
 // node tools/arena.js [Kämpfe] --fighters -> Siege und Kills je Figur, jede mit zufälligen Waffen
 // node tools/arena.js [Kämpfe] --perks [Stufe] -> was ein Perk dem bringt, der ihn als Einziger trägt
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -63,7 +63,7 @@ if (process.argv.includes('--perks')) { perks(9e5); process.exit(); }
 if (process.argv.includes('--fighters')) { fighters(7e5); process.exit(); }
 if (tune) for (let r = 0; r < 7; r++) {
   const { mean, stat } = measure(r * 5000 + 1e5);
-  WEAPONS.forEach((w, i) => { w.power = Math.min(1.8, Math.max(.5, w.power * (AIM[w.rarity] * mean / (stat[i].k / stat[i].n)) ** .45)); });
+  WEAPONS.forEach((w, i) => { if (process.env.ONLY && !process.env.ONLY.split(',').includes(w.id)) return; w.power = Math.min(1.8, Math.max(.5, w.power * (AIM[w.rarity] * mean / (stat[i].k / stat[i].n)) ** .45)); });
   const off = stat.map((t, i) => t.k / t.n / mean / AIM[WEAPONS[i].rarity]); console.log(`Runde ${r + 1}: ${Math.min(...off).toFixed(2)} bis ${Math.max(...off).toFixed(2)}`);
   if (r === 6) {
     const file = new URL('../js/brawl/weapons.js', import.meta.url); let s = readFileSync(file, 'utf8');

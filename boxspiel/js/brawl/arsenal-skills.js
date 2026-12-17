@@ -1,6 +1,7 @@
 // Angriffe, Fähigkeiten und Ultimates der zweiten Waffenlieferung, dazu Flüche wie Blindheit oder Furcht.
 import { WEAPONS } from './weapons.js';
 import { aimAt, blast, enemies, groundAt, hurt, melee, put, sever, untouchable, SPIN, R, BLOCKS, full } from './sim.js';
+import { astray } from './larder-skills.js';
 import { ahead, cast, channel, onTarget, rotate, shoot, shot, wave } from './skills.js';
 
 const idOf = f => WEAPONS[f.weapon].id, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -8,7 +9,7 @@ const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 const inside = (x, z, r = R - 1) => { const k = Math.min(1, r / (Math.hypot(x, z) || 1)); return { x: x * k, z: z * k }; };
 
 // --- Flüche: laufen von selbst ab und stehen nur im Zustand, solange sie wirken ---
-export const CURSES = ['blind', 'root', 'fear', 'dizzy', 'float', 'pain'];
+export const CURSES = ['blind', 'root', 'fear', 'dizzy', 'float', 'pain', 'frozen', 'miss'];
 export function curse(f, list, by, emit) {
   if (f.giant) return;
   for (const [kind, time] of Object.entries(list)) {
@@ -27,6 +28,7 @@ export function bewitched(m, f, input) {
   let [side, fore] = input.move;
   if (f.dizzy) { side = -side; fore = -fore; }
   if (f.float) { side *= .15; fore *= .15; }
+  if (f.frozen) return { ...input, move: [0, 0], jump: false, dodge: 0, attack: false, ability: false, ult: false, taunt: false, sprint: false };
   if (f.root) return { ...input, move: [0, 0], jump: false, dodge: 0 };
   if (f.fear) {
     const o = m.fighters[f.fearBy], a = turn((o ? Math.atan2(f.x - o.x, f.z - o.z) : 0) - f.yaw);
@@ -63,7 +65,7 @@ export function fireNew(m, f, a, emit) {
     }
     case 'voodoo': { // wer anvisiert wird, hängt an der Puppe. Danach trifft jeder Stich aus jeder Entfernung.
       const seen = aimAt(m, f, a.range).target, old = f.mark && m.fighters[f.mark.id], e = seen ?? (old?.alive ? old : null);
-      if (!e) return true;
+      if (!e || astray(m, f)) return true;
       const fresh = f.mark?.id !== e.id;
       f.mark = { id: e.id, t: 5 };
       emit('stab', { who: f.id, to: e.id });
