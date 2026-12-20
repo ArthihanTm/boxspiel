@@ -7,6 +7,7 @@ import { makeBackdrop } from './backdrop.js';
 import { cloud, FIRE, RED, SMOKE, TOY } from './gore.js';
 import { OVERHEAD, THRUST } from './grip.js';
 import { ammo, boneShot, part, weapon } from './models.js';
+import { larderAmmo } from './larder-models.js';
 import { RARITY, WEAPONS, indexOf } from './weapons.js';
 
 const TAU = Math.PI * 2, rand = (a = 1) => (Math.random() - .5) * 2 * a, any = list => list[Math.floor(Math.random() * list.length)];
@@ -103,7 +104,7 @@ function effects(scene) {
 // Was aus dem Publikum geflogen kommt. Ohne Blut sind es Spielsachen.
 const MEAT = ['skull', 'heart', 'brain', 'stomach', 'ribs', 'head', 'head', 'meat'], TOYS = ['duck', 'pizza', 'goose', 'bowling'];
 const BIG = { meat: 2.6, heart: 2.1, brain: 1.8, stomach: 1.9, skull: 1.25, ribs: 1.35, head: .72 };
-const SHOT = { pizza: s => weapon(s, indexOf('pizza')), duck: s => weapon(s, indexOf('duck')), bone: boneShot, ball: s => weapon(s, indexOf('bowling')), bee: ammo.bee, note: ammo.note, gnome: ammo.gnome };
+const SHOT = { pizza: s => weapon(s, indexOf('pizza')), duck: s => weapon(s, indexOf('duck')), bone: boneShot, ball: s => weapon(s, indexOf('bowling')), bee: ammo.bee, note: ammo.note, gnome: ammo.gnome, snow: s => { const o = larderAmmo.snow(s), g = new T.Group(); s.add(g); g.add(o); o.scale.setScalar(.3); return g; }, scoop: larderAmmo.scoop, dart: larderAmmo.dart };
 const FLIGHT = .95, TRAVEL = .15; // Flugzeit des Wurfs und der eigenen Geschosse
 
 export function makeStage() {

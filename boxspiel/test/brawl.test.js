@@ -2,13 +2,14 @@ import { DUMMY_HP, dummyBot, practicePlayers, swap } from '../js/brawl/practice.
 import { pathAssist } from '../js/brawl/input.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placement, createBrawl, step, snapshot, cleanInput, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
+import { placement, createBrawl, step, snapshot, cleanInput, reskin, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
 import { WEAPONS, MODES, RARITY, indexOf, worth } from '../js/brawl/weapons.js';
+import { FIGHTERS } from '../js/brawl/fighters.js';
 import { EVENTS, WARN } from '../js/brawl/events.js';
 import { createBot, LEVELS } from '../js/brawl/bots.js';
 
 const DT = 1 / 60, none = () => {};
-const players = (n = 4, weapon) => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, skin: i, weapon: weapon ?? i }));
+const players = (n = 4, weapon) => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, skin: 0, weapon: weapon ?? i }));
 const run = (m, secs, fn = () => []) => { const ev = []; for (let k = 0; k < Math.round(secs / DT); k++) ev.push(...step(m, fn(k), DT)); return ev; };
 const still = { vx: 0, vz: 0, z: 0, safe: 0 }, look = { move: [0, 0], yaw: Math.PI / 2 };
 // Zwei stehen sich frei gegenüber, Kämpfer 0 schaut nach +x
@@ -34,13 +35,13 @@ test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
     let m = duel(w), ev = run(m, 5, () => [{ ...look, move: [0, def.atk.kind === 'ray' ? 0 : 1], attack: true }]);
     assert.ok(ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Angriff');
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); ev = run(m, 3, k => [{ ...look, ability: k === 0 }]);
-    if (def.id !== 'shield') assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
-    assert.equal(ev.filter(e => e.type === 'ability').length, 1);
-    assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
+    if (!['shield', 'baguette', 'roo'].includes(def.id) && !def.abi.passive) assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
+    assert.equal(ev.filter(e => e.type === 'ability').length, def.abi.passive ? 0 : 1);
+    if (!def.abi.passive) assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); m.fighters[0].ult = 100;
     ev = run(m, 5, k => [{ ...look, ult: k === 0, attack: ['hammer', 'wood'].includes(def.id) }]);
     const dmg = ev.reduce((n, e) => n + (e.type === 'hit' && e.by === 0 ? e.dmg : 0), 0);
-    assert.ok(dmg >= 90 || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
+    assert.ok(dmg >= ({ voodoo: 79, blowgun: 40 }[def.id] ?? 90) || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
   }
 });
 test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => {
@@ -55,7 +56,7 @@ test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => 
 });
 test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die beste muss töten', () => {
   const tiers = Object.keys(RARITY);
-  for (const goal of [10, 20, 30]) {
+  for (const goal of [10, 20, 30, 40]) {
     const m = createBrawl({ players: players(), mode: 'ladder', goal, events: false }), a = m.fighters[0];
     assert.equal(new Set(m.ladder).size, goal); assert.ok(m.fighters.every(f => WEAPONS[f.weapon].id === 'wood'));
     m.ladder.forEach((w, i) => i && assert.ok(tiers.indexOf(WEAPONS[w].rarity) >= tiers.indexOf(WEAPONS[m.ladder[i - 1]].rarity)));
@@ -82,6 +83,15 @@ test('Voodoo trifft Markierte aus jeder Entfernung und teilt Schmerz', () => {
   const hp = b.hp; b.x = 16; a.x = -16; run(m, .9, () => [{ move: [0, 0], yaw: -Math.PI / 2, attack: true }]); assert.ok(b.hp < hp);
   b.hp = 100; b.safe = 0; a.pain = 1; hurt(m, a, 30, 1, { weapon: 0 }, none); assert.ok(b.hp < 80);
 });
+test('Geteilter Schmerz sticht achtmal für 10, tötet niemanden mit vollem Leben und endet nur mit dem Tod', () => {
+  const ritual = fn => {
+    const m = duel(indexOf('voodoo'), 8), [a, b] = m.fighters; b.weapon = indexOf('pistol'); a.ult = 100;
+    const hits = run(m, 4, k => { fn?.(k, m, a); return [{ ...look, ult: k === 0 }]; }).filter(e => e.type === 'hit' && e.who === 1); return [b, hits];
+  };
+  const [b, hits] = ritual(); assert.equal(hits.length, 8); assert.ok(hits.every(h => Math.abs(h.dmg - 10) < .1)); assert.ok(b.alive); assert.ok(Math.abs(b.hp - 20) < 1, 'Leben ' + b.hp);
+  assert.equal(ritual((k, m, a) => { if (k === 50) hurt(m, a, 0, 1, { weapon: 0, stun: .5 }, none); })[1].filter(h => h.dmg > 0).length, 8, 'Betäubung bricht nicht ab');
+  assert.ok(ritual((k, m, a) => { if (k === 50) { a.pain = undefined; hurt(m, a, 999, 1, { weapon: 0 }, none); } })[1].length < 5, 'Tod bricht ab');
+});
 test('Türen, Seelenschritt, falscher Ausgang und Deckung vor dem Mond', () => {
   let m = duel(indexOf('trident'), 10), [a, b] = m.fighters; run(m, 1.2, k => [{ ...look, move: [0, 1], ability: k === 0 }]); assert.ok(a.x > 2, 'durch die Tür ' + a.x);
   m = duel(indexOf('trident'), 6); m.fighters[0].ult = 100; run(m, .1, k => [{ ...look, ult: k === 0 }]); assert.ok(m.fighters[1].y > 9); run(m, 1.6); assert.equal(m.fighters[1].deaths, 1);
@@ -104,11 +114,32 @@ test('Übungspuppe: hält still, steckt viel ein und heilt, jede Waffe trifft', 
   go(m, 1500); assert.equal(m.phase, 'fight');
 });
 test('Eigene Regeln: Leben, Wiederkehr, Ultimates und Zufallswaffen', () => {
-  const m = createBrawl({ players: players(), events: false, goal: 7, health: 300, respawn: 1, ults: 0, random: true, seed: 3 }), seen = new Set(); run(m, INTRO + .1); const [a, b] = m.fighters;
+  const m = createBrawl({ players: players(), events: false, goal: 7, health: 3, respawn: 1, ults: 0, random: true, seed: 3 }), seen = new Set(); run(m, INTRO + .1); const [a, b] = m.fighters;
   assert.equal(m.goal, 7); assert.equal(a.hp, 300); run(m, 3); assert.equal(a.ult, 0);
   for (let i = 0; i < 6; i++) { b.safe = 0; hurt(m, b, 999, 0, { weapon: 0 }, none); assert.ok(!b.alive); assert.ok(a.hp <= 300); run(m, 1.1); assert.ok(b.alive && b.hp === 300); seen.add(b.weapon); }
   assert.ok(seen.size > 2); b.safe = 0; hurt(m, b, 999, 0, { weapon: 0 }, none); run(m, .1); assert.equal(m.phase, 'end');
   assert.equal(worth({ mode: 'ffa', end: 'goal', goal: 1 }), .1); assert.equal(worth({ mode: 'ffa', end: 'time', time: 60, goal: 10 }), .5); assert.equal(worth({ mode: 'ffa', end: 'goal', goal: 40 }), 1);
+});
+test('Figuren unterscheiden sich in Leben, Tempo, Sprung und Schaden', () => {
+  const fight = (a, b, weapon = 0, o = {}) => { const m = createBrawl({ players: [a, b].map(skin => ({ name: '', skin, weapon })), events: false, ...o }); run(m, INTRO + .05); m.fighters.forEach((f, i) => Object.assign(f, still, { x: i ? 12 : -15 })); return m; };
+  const hp = health => [0, 1, 2, 3].map(s => fight(s, 0, 0, { health }).fighters[0].hp); assert.deepEqual(hp(1), FIGHTERS.map(f => Math.round(100 * f.hp))); assert.deepEqual(hp(3), hp(1).map(h => h * 3));
+  for (const s of [0, 1, 2, 3]) { // Einmarsch gleich schnell, danach nach Figur
+    const m = fight(s, 0), f = m.fighters[0]; run(m, 1, () => [{ move: [0, 1], yaw: Math.PI / 2 }]); assert.ok(Math.abs((f.x + 15) / (fight0 ??= f.x + 15) - FIGHTERS[s].speed) < .02);
+    let top = 0; run(m, 1, k => { top = Math.max(top, f.y); return [{ ...look, jump: k === 0 }]; }); assert.ok(Math.abs(top / (jump0 ??= top) - FIGHTERS[s].jump) < .05, 'Sprung ' + top / jump0);
+  }
+  const hit = (a, b, dmg, left) => { const m = fight(a, b), e = m.fighters[1]; if (left) e.hp = left; const was = e.hp; hurt(m, e, dmg, 0, { gore: 0 }, none); return was - e.hp; };
+  assert.ok(hit(2, 0, 20) > 20 && hit(2, 0, 10, 30) / 10 > hit(2, 0, 20) / 20); assert.equal(hit(0, 0, 20), 20);
+});
+let fight0, jump0;
+test('Keine Figur stirbt an einem Treffer, den 100 Leben aushalten', () => {
+  for (const health of [1, 2]) for (const by of [0, 1, 2, 3]) for (const to of [0, 1, 2, 3]) {
+    const make = () => { const m = createBrawl({ players: [by, to].map(skin => ({ name: '', skin, weapon: 0 })), events: false, health }); run(m, INTRO + .05); m.fighters[1].safe = 0; return m; };
+    let m = make(); hurt(m, m.fighters[1], 99 * health, 0, { gore: 0 }, none); assert.ok(m.fighters[1].alive, `${by} gegen ${to}`);
+    m = make(); hurt(m, m.fighters[1], 130 * health, 0, { gore: 0 }, none); assert.ok(!m.fighters[1].alive);
+  }
+});
+test('Wer einen Platz übernimmt, bekommt die Werte der eigenen Figur', () => {
+  const m = duel(0), f = m.fighters[0]; f.hp = 50; reskin(f, 1); assert.equal(f.max, Math.round(100 * FIGHTERS[1].hp)); assert.equal(f.hp, f.max / 2);
 });
 test('Papierkram näht alles wieder an', () => {
   const m = duel(indexOf('stapler'), 5), f = m.fighters[0]; Object.assign(f, { lost: 63, hp: 12, ult: 100 }); run(m, .1, () => [{ ...look, ult: true }]); assert.equal(f.lost, 0); assert.ok(f.hp > 99);
@@ -216,7 +247,7 @@ test('Bots beenden Kämpfe in allen Modi mit gültigen Werten', () => {
 
 test('Zwei Kills füllen das Ultimate nur gut zur Hälfte', () => {
   for (const w of WEAPONS.keys()) {
-    const m = duel(w, 1.8), a = m.fighters[0]; a.ult = 0; m.fighters[1].weapon = 0;
+    const m = duel(w, 1.8), a = m.fighters[0]; a.ult = 0; a.skin = 1; /* lädt normal */ m.fighters[1].weapon = 0;
     for (let i = 0; i < 2; i++) { const f = m.fighters[1]; Object.assign(f, { alive: true, hp: 100, safe: 0 }); hurt(m, f, 101 / WEAPONS[w].power, 0, { weapon: w }, none); assert.ok(!f.alive); }
     assert.ok(a.ult > 50 && a.ult < 60, WEAPONS[w].id + ' ' + a.ult);
   }

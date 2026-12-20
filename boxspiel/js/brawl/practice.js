@@ -1,5 +1,5 @@
 // Übungsplatz: eine Puppe mit viel Leben, die stillhält, und alle Waffen ohne langes Warten.
-import { indexOf } from './weapons.js';
+import { WEAPONS, indexOf } from './weapons.js';
 
 export const DUMMY_HP = 1000;
 const HOME = { x: 0, z: 8.6 }, START = { x: 0, z: 12.6, yaw: Math.PI }, CALM = 4;
@@ -17,7 +17,7 @@ export function stepPractice(m, dt, emit) {
   const [f, d] = m.fighters;
   if (f.alive) { // Abklingzeiten laufen viermal so schnell, das Ultimate ist gleich wieder voll
     f.cd = Math.max(0, f.cd - 3 * dt); if (!f.ch) f.ult = Math.min(100, f.ult + 60 * dt);
-    f.hp = Math.min(100, f.hp + 15 * dt); if (f.hp >= 100 && f.lost) f.lost = 0;
+    f.hp = Math.min(f.max, f.hp + 15 * dt); if (f.hp >= f.max && f.lost) f.lost = 0;
   }
   if (!d.alive) { d.wait = Math.min(d.wait, 1.4); return; }
   d.calm = d.hp < d.seenHp ? 0 : d.calm + dt; d.seenHp = d.hp;
@@ -31,7 +31,12 @@ export const dummyBot = (m, id) => { const d = m.fighters[id], f = m.fighters[0]
 // Waffe mitten im Üben tauschen, alles von der alten verschwindet
 export function swap(m, weapon) {
   const f = m.fighters[0];
-  Object.assign(f, { weapon, cd: 0, ult: 100, act: null, ch: null, giant: 0, rage: 0, pain: undefined, mark: undefined });
+  Object.assign(f, { weapon, cd: 0, ult: 100, act: null, ch: null, giant: 0, rage: 0, pain: undefined, mark: undefined, orbit: undefined, mirrors: undefined });
   for (const k of ['shots', 'zones', 'strikes']) m[k] = m[k].filter(s => s.by !== f.id);
+}
+// Beim Üben gilt der ausprobierte Perk für jede Waffe, -1 nimmt ihn weg
+export function tryPerk(m, p) {
+  m.fits[0] = Object.fromEntries(p < 0 ? [] : WEAPONS.map((_, i) => [i, [p, 1]]));
+  Object.assign(m.fighters[0], { saved: undefined, grown: undefined, fled: undefined, fuse: undefined, spice: undefined }); m.fighters[1].potato = undefined;
 }
 export const practicePlayers = (name, skin, weapon) => [{ name, skin, weapon }, { name: 'Dummy', skin: skin === 1 ? 2 : 1, weapon: indexOf('pistol'), bot: true }];

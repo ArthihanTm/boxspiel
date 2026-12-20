@@ -5,8 +5,8 @@ import { V, clamp, lerp } from '../art.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), offset = V(), side = V(), cross = V();
 const ease = x => x * x * (3 - 2 * x);
-export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan', 'goose', 'moon']);
-export const THRUST = new Set(['lance', 'plunger', 'shark', 'trident']); // werden nach vorne gestoßen
+export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan', 'goose', 'moon', 'cactus', 'magnet', 'zombie']);
+export const THRUST = new Set(['lance', 'plunger', 'shark', 'trident', 'jack', 'roo']); // werden nach vorne gestoßen
 export const LONG = new Set(['axe', 'wood', 'hammer']);
 const grips = {
   wood:   { palm: [0, .2, 0], brace: [0, -.115, 0] },
@@ -33,6 +33,16 @@ const grips = {
   mower:   { palm: [0, 0, 0], brace: [.2, 0, 0], tip: [0, -.56, 1.36] },
   goose:   { palm: [0, -.05, .01] },
   moon:    { palm: [0, .11, 0], brace: [0, -.09, 0] },
+  baguette: { palm: [0, .02, 0] },
+  cactus:  { palm: [0, .02, 0] },
+  magnet:  { palm: [0, -.02, 0] },
+  zombie:  { palm: [0, .12, 0] },
+  mirror:  { palm: [0, .12, 0] },
+  blowgun: { palm: [0, -.05, .2], brace: [0, -.06, .5], tip: [0, 0, 1.02] },
+  jack:    { palm: [0, -.19, .08], brace: [.2, -.08, .16], tip: [0, 0, .8] },
+  roo:     { palm: [0, -.14, -.1], brace: [.14, -.22, .06], tip: [0, .11, .7] },
+  snow:    { palm: [0, -.2, .02], brace: [0, -.15, .42], tip: [0, .02, .7] },
+  icecream: { palm: [0, -.16, .12], brace: [0, -.16, .48], tip: [0, .08, .82] },
   scythe:  { palm: [.02, .3, 0], brace: [0, -.16, 0] },
 };
 export const GUNS = new Set(Object.keys(grips).filter(id => grips[id].tip));

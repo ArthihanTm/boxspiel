@@ -1,5 +1,6 @@
-// Geld und Waffensammlung der Arena. Neue Waffen gibt es nur am Automaten, Geld nur für Kämpfe.
+// Geld, Waffen und Perks der Arena. Neues gibt es nur an den Automaten, Geld nur für Kämpfe.
 import { WEAPONS, RARITY, STARTERS, SORTED, indexOf } from './weapons.js';
+import { PERKS, LEVELS, PERK_COST, REFUND, perkIndex, drawPerk } from './perks.js';
 
 export const COST = 50;
 export const PRIZE = { leicht: 60, mittel: 100, schwer: 150, online: 150 }; // für den Sieg
@@ -10,7 +11,31 @@ export const PER_KILL = 1;
 export function collection(data) {
   const money = Number.isSafeInteger(data?.money) ? Math.min(999999, Math.max(0, data.money)) : 0;
   const known = Array.isArray(data?.owned) ? data.owned.filter(id => indexOf(id) >= 0) : [];
-  return { money, owned: [...new Set([...STARTERS, ...known])], paid: typeof data?.paid === 'string' ? data.paid : null };
+  // perks: Stufe je Perk. worn: welcher Perk auf welcher Waffe steckt, jeder nur einmal
+  const perks = {}, worn = {};
+  for (const { id } of PERKS) { const n = data?.perks?.[id]; if (Number.isInteger(n) && n > 0) perks[id] = Math.min(LEVELS, n); }
+  for (const w of WEAPONS) { const id = data?.worn?.[w.id]; if (typeof id === 'string' && Object.hasOwn(perks, id) && !Object.values(worn).includes(id)) worn[w.id] = id; }
+  return { money, owned: [...new Set([...STARTERS, ...known])], perks, worn, paid: typeof data?.paid === 'string' ? data.paid : null };
+}
+export const perkLevel = (state, p) => state.perks[PERKS[p].id] ?? 0;
+export const perkOn = (state, weapon) => perkIndex(state.worn[WEAPONS[weapon].id]);
+// Steckt einen Perk um, -1 nimmt ihn ab. Er verlässt dabei die Waffe, auf der er bisher saß.
+export function wear(state, weapon, p) {
+  if (p >= 0 && !perkLevel(state, p)) return false;
+  const id = p >= 0 ? PERKS[p].id : null;
+  for (const [w, old] of Object.entries(state.worn)) if (old === id || w === WEAPONS[weapon].id) delete state.worn[w];
+  if (id) state.worn[WEAPONS[weapon].id] = id;
+  return true;
+}
+// Für den Kampf: [Waffe, Perk, Stufe]
+export const fitsOf = state => Object.entries(state.worn).map(([w, id]) => [indexOf(w), perkIndex(id), state.perks[id]]);
+// Doppelte machen den Perk stärker, ist er schon voll, gibt es etwas Geld zurück
+export function rollPerk(state, rng = Math.random) {
+  if (state.money < PERK_COST) return null;
+  state.money -= PERK_COST;
+  const perk = drawPerk(rng), { id } = PERKS[perk], had = state.perks[id] ?? 0, refund = had >= LEVELS ? REFUND : 0;
+  if (refund) state.money += refund; else state.perks[id] = had + 1;
+  return { perk, fresh: !had, level: state.perks[id], refund };
 }
 export const owns = (state, i) => state.owned.includes(WEAPONS[i].id);
 export const ownedList = state => SORTED.filter(i => owns(state, i));

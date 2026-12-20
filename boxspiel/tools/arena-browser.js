@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { arenaServer } from '../server.js';
-import { WEAPONS } from '../js/brawl/weapons.js';
+import { WEAPONS, gunList } from '../js/brawl/weapons.js';
 
 const server = arenaServer();
 server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -83,11 +83,11 @@ try {
   await k.evaluate(() => { arena.match.fighters[0].score = arena.match.goal; }); await k.waitForSelector('#replay:not([hidden])'); await k.waitForTimeout(1200); await k.keyboard.press('Space'); await k.waitForSelector('#end[open]', { timeout: 1500 }); await k.context().close();
   // Gun Game: Axt, dann nächste Waffe, Geld auch ohne Sieg
   const g = await page(); await click(g, 'solo'); await g.locator('#soloOptions label', { hasText: 'Gun Game' }).click();
-  assert.deepEqual(await g.locator('#soloOptions fieldset', { hasText: 'Goal (weapons)' }).locator('label').allTextContents().then(l => l.map(t => t.trim())), ['10', '20', '30']);
+  assert.deepEqual(await g.locator('#soloOptions fieldset', { hasText: 'Goal (weapons)' }).locator('label').allTextContents().then(l => l.map(t => t.trim())), ['10', '20', '30', '40']);
   await g.locator('#soloOptions label', { hasText: /^\s*20\s*$/ }).click(); await shot(g, 'setup-gungame'); await click(g, 'start'); await fight(g); await calm(g);
   assert.equal(await me(g, 'weapon'), index('wood')); assert.equal(await g.locator('#goalText').textContent(), 'Weapon 1 of 20');
   for (let i = 0; i < 12 && !await me(g, 'kills'); i++) { await g.evaluate(() => { const [f, o] = arena.match.fighters; f.safe = o.safe = 0; o.x = f.x + Math.sin(f.yaw) * 1.9; o.z = f.z + Math.cos(f.yaw) * 1.9; o.y = f.y; arena.input.face(f.yaw); }); await g.keyboard.down('j'); await g.waitForTimeout(350); await g.keyboard.up('j'); await g.waitForTimeout(250); }
-  assert.equal(await me(g, 'weapon'), index('pan')); await shot(g, 'gungame');
+  assert.equal(await me(g, 'weapon'), gunList(20)[1]); await shot(g, 'gungame');
   await g.evaluate(() => { const f = arena.match.fighters; f[1].score = 20; f[2].score = 5; }); await g.waitForSelector('#end[open]'); await g.waitForTimeout(400); await shot(g, 'gungame-end');
   assert.equal(await g.evaluate(() => JSON.parse(localStorage['box-arena-wallet']).money), 10 + await me(g, 'kills')); await g.context().close();
   // Vor dem Kampf drei Waffen aussuchen, danach gibt es nur diese drei
@@ -117,6 +117,23 @@ try {
   await t.keyboard.press('p'); await click(t, 'quit'); await t.waitForSelector('#menu:not([hidden])'); assert.deepEqual(await t.evaluate(() => JSON.parse(localStorage['box-arena-wallet'] ?? '{"owned":[]}').owned.length <= 3), true);
   await t.locator('#weapons button[aria-label^="The Moon"]').click(); await click(t, 'practice'); await t.waitForTimeout(300); assert.equal(await me(t, 'weapon'), index('moon')); await t.context().close();
   console.log('Übungsplatz bestanden');
+  // Perks: drehen, auf eine Waffe stecken, im Kampf dabeihaben
+  const s = await page(), wallet = () => s.evaluate(() => JSON.parse(localStorage['box-arena-wallet']));
+  await s.evaluate(() => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 160, owned: [], perks: { corpse: 1, sharp: 2 } }))); await s.reload(); await s.waitForSelector('#menu:not([hidden])');
+  await click(s, 'openSlots'); await s.locator('#slotTabs [data-kind=perk]').click(); assert.equal(await s.locator('#price').textContent(), '75'); await shot(s, 'perk-slots');
+  await click(s, 'spin'); await s.waitForSelector('#useWeapon:not([hidden])'); assert((await wallet()).money >= 85); assert(await s.evaluate(() => { const d = document.getElementById('slots'); return d.scrollHeight <= d.clientHeight + 1; }), 'Perk-Automat passt ins Bild'); await shot(s, 'perk-won');
+  await click(s, 'slotInfo'); await s.waitForTimeout(250); await shot(s, 'perk-odds'); await s.locator('#slotOdds .close').click(); await click(s, 'useWeapon'); await s.waitForSelector('#perkBox[open]'); await s.waitForTimeout(300);
+  await s.locator('#perkGrid [aria-label^="Final Form"]').click(); const got = await s.locator('#perkGrid button:not(.locked)').count(); assert([2, 3].includes(got)); await s.locator('#perkGrid [aria-label^="Corpse Bomb"]').click(); await shot(s, 'perk-box'); await click(s, 'perkPut'); await s.waitForSelector('#perkBox:not([open])', { state: 'attached' });
+  assert.deepEqual((await wallet()).worn, { wood: 'corpse' }); await shot(s, 'perk-menu'); await s.reload(); await s.waitForSelector('#menu:not([hidden])'); assert.equal(await s.locator('#kit .badge:visible').count(), 1);
+  await click(s, 'solo'); await s.locator('#chaos').evaluate(e => { if (e.getAttribute('aria-pressed') === 'true') e.click(); }); await click(s, 'start'); await fight(s); await calm(s); await s.waitForTimeout(200);
+  assert.equal(await me(s, 'perk'), 'corpse'); assert(await s.evaluate(() => arena.match.fighters.slice(1).every(f => f.perk && f.lv === 1)), 'Bots haben auch Perks'); assert(await s.locator('#perkImg').isVisible()); await shot(s, 'perk-fight');
+  await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'practice'); await s.waitForTimeout(400); await s.keyboard.press('p'); await s.waitForSelector('#perkTrials:not([hidden])'); await s.locator('#perkTrials button[aria-label="Sharpened"]').click(); await s.locator('#perkTrials').scrollIntoViewIfNeeded(); await shot(s, 'perk-trials');
+  await click(s, 'resume'); await until(s, () => arena.match.fighters[0].perk === 'sharp'); await s.keyboard.press('b'); await s.waitForTimeout(200); assert.equal(await me(s, 'perk'), 'sharp');
+  // Online nimmt man sie mit, der Gastgeber kann sie abschalten
+  await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), 'corpse');
+  await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await s.locator('#roomOptions fieldset', { has: s.locator('legend', { hasText: 'Perks' }) }).locator('label', { hasText: 'Off' }).click(); await s.waitForTimeout(200);
+  await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), undefined); await s.context().close();
+  console.log('Perks bestanden');
   // Pfeiltasten drehen die Kamera
   const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
   const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();
@@ -154,7 +171,7 @@ try {
   const number = title => h.locator('#roomOptions fieldset', { has: h.locator('legend', { hasText: title }) }).locator('.own input');
   await number('Time').fill('7'); await number('Time').press('Enter'); await until(v, () => document.querySelector('#roomOptions .own.on input')?.value === '7'); assert(await v.locator('#roomOptions .own input').isDisabled());
   await choose('Match ends', 'By kills'); await number('Goal').fill('3'); await v.locator('#leaveRoom').click(); await until(h, () => document.querySelectorAll('#seats > div:not(.empty)').length === 1); assert.equal(await number('Goal').inputValue(), '3', 'Tippen bleibt erhalten'); await number('Goal').press('Enter'); await h.waitForTimeout(150);
-  await choose('Fighters', '2'); await choose('Random events', 'Off'); await choose('Weapons', 'Random'); await choose('Health', '300'); await choose('Respawn', 'Fast'); await choose('Ultimates', 'Fast'); await shot(h, 'room-rules');
+  await choose('Fighters', '2'); await choose('Random events', 'Off'); await choose('Weapons', 'Random'); await choose('Health', '3x'); await choose('Respawn', 'Fast'); await choose('Ultimates', 'Fast'); await shot(h, 'room-rules');
   await click(h, 'beginRoom'); await fight(h); assert.deepEqual(await h.evaluate(() => { const m = arena.match; return [m.goal, m.events, m.random, m.fighters.length, m.fighters[0].max, m.back, m.fighters[0].rate]; }), [3, false, true, 2, 300, 1, 3]);
   assert.match(await h.locator('#goalText').textContent(), /Goal: 3 kills/); await shot(h, 'room-rules-fight'); await h.context().close(); await v.context().close();
   console.log('Eigene Regeln im Raum bestanden');
