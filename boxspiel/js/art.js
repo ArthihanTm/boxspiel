@@ -47,14 +47,17 @@ function paint(color) {
       void main() {
         vec3 n = normalize(vN);
         float light = dot(n, normalize(vec3(-.54, .82, .57)));
-        float rim = 1. - max(0., dot(n, normalize(vEye)));
-        vec3 dark = vTint * vec3(.58,.53,.74) + vec3(.045,.025,.1);
-        vec3 mid = vTint * vec3(.85,.78,.86) + vec3(.05,.024,.061);
-        vec3 col = mix(dark, mid, smoothstep(-.38,-.34,light));
-        col = mix(col, vTint, smoothstep(.03,.058,light));
-        col += max(light - .2, 0.) * vec3(.06,.063,.042);
-        float edge = smoothstep(.50, .73, rim) * smoothstep(-.38,.8,n.y + .22*n.x);
-        col = mix(col, mix(vec3(.58,.78,1.), vec3(1.,.98,.74), step(0.,light)), .72*edge);
+        float rim = 1. - max(0., isOrthographic ? n.z : dot(n, normalize(vEye)));
+        // Die zwei Schattenstufen auch auf kleinen, bewegten Flächen glätten.
+        float aa = clamp(.65 * fwidth(light), .028, .22);
+        vec3 dark = vTint * vec3(.53,.48,.68) + vec3(.065,.04,.14);
+        vec3 mid = vTint * vec3(.81,.73,.84) + vec3(.065,.025,.082);
+        vec3 col = mix(dark, mid, smoothstep(-.39-aa, -.39+aa, light));
+        col = mix(col, vTint, smoothstep(.045-aa,.045+aa,light));
+        col += max(light - .24, 0.) * vec3(.067,.067,.039);
+        float edge = smoothstep(.67, .93, rim) * smoothstep(-.48,.83,n.y + .22*n.x);
+        vec3 glow = mix(vec3(.49,.66,1.), vec3(1.,.965,.72), smoothstep(-.08,.08,light));
+        col = mix(col, glow, .62*edge);
         if (vTint.r < .12 && vTint.g < .14) col = vTint;
         col *= uTint * (1. - uDim * .97 * smoothstep(5., 13., length(vEye)));
         gl_FragColor = vec4(col,1.);
@@ -80,16 +83,20 @@ function ink(width) {
         attribute float lineWidth;
       #endif
       void main(){
-        vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.);
-        vec2 d = (projectionMatrix * vec4(normalize(normalMatrix*normal), 0.)).xy * uRes;
+        vec4 view = modelViewMatrix * vec4(position,1.);
+        vec3 n = normalize(normalMatrix * normal);
         #ifdef BATCHED
           float w = lineWidth;
         #else
           float w = uWidth;
         #endif
-        p.xy += d / max(.0001,length(d)) * w * 2. / uRes * p.w * clamp(uRes.y / 850., .57, 1.6);
-        p.z += .000004*p.w;
-        gl_Position = p;
+        // Gleichmäßige Kontur am Rand, keine volle Extrusion auf fast
+        // frontalen Deckeln. Die Hülle liegt hinter den Farbflächen.
+        float px = 2. * (isOrthographic ? 1. : -view.z) / (projectionMatrix[1][1] * uRes.y);
+        float stroke = w * clamp(uRes.y / 850., .57, 1.6) * px;
+        view.xy += n.xy * (stroke / max(.56, length(n.xy)));
+        view.z -= stroke * 1.15;
+        gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: 'uniform vec3 uInk; void main(){ gl_FragColor = vec4(uInk,1.); }',
   });
@@ -128,16 +135,18 @@ export function profile(points, segments = 32) {
   return new T.LatheGeometry(curve.getPoints(points.length * 3), segments);
 }
 export function band(r, h, e = .012) {
+  e = Math.min(e, h * .49, r * .99);
   return cached('b' + [r, h, e], () => {
     const p = [new T.Vector2(0, -h / 2)];
-    for (const s of [-1, 1]) for (let i = 0; i <= 4; i++) {
-      const a = ((s === -1 ? i - 4 : i) / 8) * Math.PI;
+    for (const s of [-1, 1]) for (let i = 0; i <= 3; i++) {
+      const a = ((s === -1 ? i - 3 : i) / 6) * Math.PI;
       p.push(new T.Vector2(r - e + Math.cos(a) * e, s * (h / 2 - e) + Math.sin(a) * e));
     }
-    return new T.LatheGeometry([...p, new T.Vector2(0, h / 2)], 32);
+    return new T.LatheGeometry([...p, new T.Vector2(0, h / 2)], r > .6 ? 64 : r < .105 ? 20 : 32);
   });
 }
 export function rbox(w, h, d, r) {
+  r = Math.min(r, .499 * Math.min(w, h, d));
   return cached('r' + [w, h, d, r], () => {
     const g = new T.BoxGeometry(2, 2, 2, 8, 8, 8), p = g.attributes.position, n = g.attributes.normal, half = [w/2,h/2,d/2];
     const map = (t, a) => Math.sign(t) * [0, a-r, a-r*.62, a-r*.25, a][Math.round(Math.abs(t)*4)];
@@ -179,6 +188,27 @@ export function plane(parent, w, h, material, pos, rot) {
   return m;
 }
 
+// Kappen und Seiten einer Klinge haben an der Naht verschiedene Normalen.
+// Nur für die Tusche dort dieselbe Richtung verwenden, die Lichtkante bleibt scharf.
+const outlinesByShape = new WeakMap();
+function strokeNormals(g) {
+  if (outlinesByShape.has(g)) return outlinesByShape.get(g);
+  const { position, normal } = g.attributes;
+  if (!(g instanceof T.ExtrudeGeometry || g instanceof T.CylinderGeometry)) return normal;
+  const groups = new Map(), points = [], v = V();
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i).multiplyScalar(1e5).round();
+    const key = v.x + '/' + v.y + '/' + v.z;
+    if (!groups.has(key)) groups.set(key, V());
+    points.push(groups.get(key).add(v.fromBufferAttribute(normal, i)));
+  }
+  const result = normal.clone();
+  for (const v of groups.values()) v.normalize();
+  points.forEach((v, i) => { if (v.lengthSq()) result.setXYZ(i, v.x, v.y, v.z); });
+  outlinesByShape.set(g, result);
+  return result;
+}
+
 // Unbewegliche Teile eines Modells teilen sich nach dem Aufbau zwei Drawcalls
 // (Farbe und Kontur). Nur Geometrie zusammenfassen, die sich gemeinsam bewegt.
 export function bake(root) {
@@ -197,13 +227,16 @@ export function bake(root) {
   const pos = new Float32Array(count * 3), normals = new Float32Array(count * 3), tint = new Float32Array(count * 3), width = new Float32Array(count);
   const indices = count < 65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount);
   const v = V();
-  let offset = 0, index = 0;
+  let offset = 0, index = 0, stroke = null;
   for (const part of parts) {
     const mat = inverse.clone().multiply(part.matrixWorld), normal = new T.Matrix3().getNormalMatrix(mat);
     const g = part.geometry, color = part.material.uniforms.uColor.value, n = g.attributes.position.count;
+    const edge = part.userData.width || g.attributes.lineWidth ? strokeNormals(g) : g.attributes.normal;
+    if (edge !== g.attributes.normal && !stroke) stroke = normals.slice();
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mat).toArray(pos, (offset+i)*3);
       v.fromBufferAttribute(g.attributes.normal, i).applyNormalMatrix(normal).toArray(normals, (offset+i)*3);
+      if (stroke) v.fromBufferAttribute(edge, i).applyNormalMatrix(normal).toArray(stroke, (offset+i)*3);
       // Bereits gebündelte Teile bringen Farbe und Konturbreite je Punkt mit
       if (g.attributes.tint) { v.fromBufferAttribute(g.attributes.tint, i).toArray(tint, (offset+i)*3); width[offset+i] = g.attributes.lineWidth.getX(i); }
       else { color.toArray(tint, (offset+i)*3); width[offset+i] = part.userData.width; }
@@ -223,6 +256,18 @@ export function bake(root) {
   geo.setIndex(new T.BufferAttribute(indices, 1));
   root.clear();
   root.add(new T.Mesh(geo, paint(null)));
-  if (outline) root.add(new T.Mesh(geo, ink(null)));
+  if (outline) {
+    // Rückseiten von ungerahmten Aufklebern und Details werden nie schwarz.
+    const edge = new T.BufferGeometry(), normal = stroke ? new T.BufferAttribute(stroke, 3) : geo.attributes.normal;
+    if (stroke) outlinesByShape.set(geo, normal);
+    edge.setAttribute('position', geo.attributes.position);
+    edge.setAttribute('normal', normal);
+    edge.setAttribute('lineWidth', geo.attributes.lineWidth);
+    const lines = new indices.constructor(indexCount);
+    let used = 0;
+    for (let i = 0; i < indexCount; i++) if (width[indices[i]] > 0) lines[used++] = indices[i];
+    edge.setIndex(used === indexCount ? geo.index : new T.BufferAttribute(lines.subarray(0, used), 1));
+    root.add(new T.Mesh(edge, ink(null)));
+  }
   return root;
 }

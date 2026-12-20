@@ -7,6 +7,11 @@ import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint,
 import { WEAPONS } from './weapons.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
+const FACING = new Set(['pizza', 'pan', 'baguette', 'cactus', 'moon', 'zombie', 'mirror']);
+// Breite Köpfe und weit nach hinten ragende Teile im Hochformat einpassen.
+const COMPACT = { axe: .84, shield: .79, cactus: .8, mirror: .78, magnet: .81, pizza: .77, moon: .84, pan: .92, voodoo: .88,
+  jack: .87, hammer: .93, icecream: .77, laser: .82, guitar: .82, roo: .89, lance: .81, snow: .9, duck: .83 };
+const WIDE = new Set(['shield', 'pizza', 'pan', 'magnet', 'mirror']);
 // Große Waffen kleiner zeigen, sonst verdecken sie die Gegner
 const SIZE = { axe: .57, wood: .59, hammer: .52, pan: .49, machete: .47, hook: .47, pizza: .53, shield: .49, laser: .48, duck: .51, gnome: .53, bees: .55, bone: .6, saw: .51, flame: .58, lance: .62, guitar: .56, tesla: .64, nailer: .68,
   plunger: .62, stapler: .64, goose: .5, mower: .7, bowling: .6, shark: .48, trident: .6, voodoo: .68, scythe: .46, moon: .46,
@@ -33,7 +38,7 @@ export function makeHands() {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1.5, .03, 12), rig = group(scene);
   rig.rotation.y = Math.PI;
   const skins = new Map(), arms = new Map(), muzzle = V(), hand = V(), dir = V();
-  let last = -1, raise = 0, phase = 0, sway = 0, nod = 0, yaw = 0, pitch = 0, jolt = 0, fall = 0;
+  let held, last = -1, raise = 0, phase = 0, sway = 0, nod = 0, yaw = 0, pitch = 0, jolt = 0, fall = 0;
 
   function limbs(skin) {
     if (!skins.has(skin)) {
@@ -56,11 +61,6 @@ export function makeHands() {
       const busy = !!f.ch || a?.kind === 'atk', rev = a?.kind === 'taunt' ? Math.abs(Math.sin(time * 9)) * .16 : 0;
       hand.set(0, -.37 + Math.sin(time * 90) * (busy ? .008 : .003), .74 + (busy ? .06 : 0)); dir.set(0, .3 + rev, 1);
       return { both: true, bar: true };
-    }
-    if (a?.kind === 'taunt' && id !== 'shield' && id !== 'pistol') {
-      const up = ease(clamp(Math.min(a.t / .2, (a.time - a.t) / .2)));
-      hand.set(k * lerp(.36, .2, up), lerp(-.4, -.08, up), .72); dir.set(k * .3 * Math.sin(time * 11), id === 'voodoo' ? .15 : 1, id === 'voodoo' ? 1 : .15);
-      return {};
     }
     if (THRUST.has(id)) {
       const q = ch === 'rush' ? .3 : ch === 'clog' ? .16 + .2 * Math.sin(f.ch.t * 15) : thrust(a, .22, .5);
@@ -112,14 +112,13 @@ export function makeHands() {
     // ausholen, durchziehen, zurück
     const wind = a.kind === 'atk' ? a.wind : .12, q = a.t / wind;
     const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
-    const back = q < 1 ? 0 : ease(clamp((a.t - wind) / (a.time - wind) * 1.5 - .5));
     if (scythe) { // der Stiel bleibt auf der eigenen Seite, sonst überkreuzen sich die Arme
       const on = swinging(a), u = (t + 1) / 2, angle = k * lerp(1.4, .2, u);
       hand.lerp(V(k * lerp(.42, -.34, u), -.24, lerp(.5, .7, u)), on);
       dir.normalize().lerp(V(Math.sin(angle), .28, Math.cos(angle)), on);
       return { both, edge: mow(k, angle, on, edge, .6) };
     }
-    const on = 1 - back, s = k * (a.n ? -1 : 1) * -t * 1.25;
+    const on = swinging(a), s = (a.n ? k : -k) * (1 - 2 * ease(clamp((q - .38) / .84))) * 1.25;
     hand.lerp(V(Math.sin(s) * .42, -.24, .38 + Math.cos(s) * .3), on);
     dir.normalize().lerp(V(Math.sin(s * 1.15), .28, Math.cos(s * 1.15)), on);
     return {};
@@ -127,11 +126,16 @@ export function makeHands() {
 
   function update(f, dt, time, aspect) {
     const id = WEAPONS[f.weapon].id, gun = GUNS.has(id), a = f.act;
-    if (last !== f.weapon) { last = f.weapon; raise = 1; }
+    if (last !== f.weapon) {
+      last = f.weapon; raise = 1;
+      held?.removeFromParent();
+      if (!arms.has(last)) arms.set(last, weapon(rig, last));
+      held = arms.get(last);
+      if (!held.parent) rig.add(held);
+    }
     raise *= Math.exp(-9 * dt);
-    if (!arms.has(f.weapon)) arms.set(f.weapon, weapon(rig, f.weapon));
-    for (const [i, o] of arms) o.visible = i === f.weapon && !f.unarmed;
-    const held = arms.get(f.weapon), teeth = (f.lost & 3) === 3, k = f.lost & 2 ? 1 : -1;
+    held.visible = !f.unarmed;
+    const teeth = (f.lost & 3) === 3, k = f.lost & 2 ? 1 : -1;
 
     // Schritte, Mausbewegung und Sturz bewegen die Arme leicht nach
     const v = f.air ? 0 : Math.hypot(f.vx, f.vz), per = Math.max(dt, .004), soft = 1 - Math.exp(-10 * dt);
@@ -144,21 +148,49 @@ export function makeHands() {
     const walk = clamp(v / 6);
 
     let { both = false, bar = false, tilt = 0, turn: spin = 0, edge = null, jab } = pose(f, k, time);
+    if (a?.kind === 'taunt' && !bar) {
+      const up = ease(clamp(Math.min(a.t, a.time - a.t) / .24));
+      hand.y += up * (.154 + .03 * Math.sin(time * 10));
+      hand.x += up * k * .045;
+      if (gun) dir.y += up * (both ? .24 : .54);
+      else dir.x += k * up * .13 * Math.sin(time * 10);
+    }
     if (a?.kind === 'dodge') { hand.x -= a.dir * .12; hand.y -= .1; }
-    const thin = clamp(aspect / 1.44, .28, 1), narrow = clamp((1.14 - aspect) / .68);
+    const thin = clamp(aspect / 1.44, .24, 1), narrow = clamp((1.14 - aspect) / .68), compact = clamp((.95 - aspect) / .49);
+    const ready = !teeth && !f.ch ? 1 - swinging(a) : 0;
+    if (id === 'wood') spin -= k * .29 * ready;
+    if (id === 'hammer') spin -= k * .32 * ready;
+    if (id === 'blowgun') hand.x += k * .08;
+    if (id === 'saw') dir.y -= .074 * ready;
+    if (WIDE.has(id)) {
+      spin -= k * .51 * ready * narrow;
+      if (id === 'shield' || id === 'pizza') hand.x *= .945 - .113 * narrow;
+    }
+    if (id === 'axe' || id === 'moon' || id === 'scythe') hand.x += k * .055 * narrow * ready;
+    if (id === 'voodoo') {
+      hand.x *= 1 - .375 * compact;
+      hand.z += .104 * narrow;
+      hand.y -= .033 * narrow;
+      tilt -= k * .243 * narrow * ready;
+    }
+    if (id === 'laser' || id === 'duck') hand.x *= .89;
+    if (id === 'cactus') { spin -= k * .438 * narrow; hand.z += .031 * narrow; }
+    if (gun) dir.x *= 1 - compact * ready * .63;
+    if (edge) edge.x *= 1 - narrow * .82 * ready;
     hand.x *= thin;
-    hand.z -= narrow * .13;
-    hand.y += narrow * .055;
+    if (!WIDE.has(id)) hand.z -= narrow * .055;
+    hand.y += narrow * (gun ? .008 : .063);
+    if (id === 'pizza' || id === 'moon') hand.y -= compact * .039;
     if (teeth) {
       const bite = a?.kind === 'atk' ? clamp(a.t / a.time) : 0;
       both = bar = false; hand.set(0, -.27, .52);
       if (gun) dir.set(0, .04, 1); else dir.set(1, .04 + .5 * Math.sin(bite * Math.PI * 2), .3 + 2 * Math.sin(bite * Math.PI));
     }
-    hand.x += Math.sin(phase) * .022 * walk + sway;
+    hand.x += (Math.sin(phase) * .022 * walk + sway) * thin;
     hand.y += Math.abs(Math.cos(phase)) * .03 * walk + Math.sin(time * 1.9) * .006 - raise * .7 - fall + nod - (f.stun ? .1 + .03 * Math.sin(time * 14) : 0);
-    const s = (SIZE[id] ?? .8) * (1 - .24 * narrow);
-    hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge);
-    if (id === 'pizza') held.rotateY(Math.PI);
+    const s = (SIZE[id] ?? .8) * (1 - .24 * narrow) * lerp(1, COMPACT[id] ?? 1, compact);
+    if (FACING.has(id)) spin += Math.PI;
+    hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge, k);
 
     // Angenähte Arme kommen aus dem Satz der anderen Figur
     const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose } = limbs(f.skin);

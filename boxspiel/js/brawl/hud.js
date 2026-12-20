@@ -6,7 +6,6 @@ import { EVENTS, active } from './events.js';
 import { ranking, INTRO } from './sim.js';
 import { SEAT, TEAM } from './view.js';
 import { PERKS, PERK_KILL, perkIndex, perkText } from './perks.js';
-import { perkIcon } from './perk-icons.js';
 
 const HOW = { half: 'got cut in half', head: 'lost their head', boom: 'popped', melt: 'is well done', squash: 'is flat now', drop: 'bled out' };
 const HAZARD = { self: 'your own weapon', bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck', ...PERK_KILL };
@@ -21,7 +20,11 @@ const cache = new WeakMap();
 function put(node, key, value) {
   let c = cache.get(node); if (!c) cache.set(node, c = {});
   if (c[key] === value) return; c[key] = value;
-  if (key === 'text') node.textContent = value; else if (key === 'hidden') node.hidden = value; else if (key === 'src') node.src = value; else if (key[0] === '.') node.classList.toggle(key.slice(1), value); else node.style.setProperty(key, value);
+  if (key === 'text') node.textContent = value;
+  else if (key === 'hidden' || key === 'disabled' || key === 'src' || key === 'title') node[key] = value;
+  else if (key === 'aria-pressed') node.setAttribute(key, value);
+  else if (key[0] === '.') node.classList.toggle(key.slice(1), value);
+  else node.style.setProperty(key, value);
 }
 
 // owned() liefert die eigenen Waffen in fester Reihenfolge
@@ -126,11 +129,28 @@ export function makeHud(view, onPick, owned) {
     put($('vitals'), 'hidden', !f.alive || m.phase === 'end'); put($('arms'), 'hidden', !f.alive || m.phase === 'end'); put($('cross'), 'hidden', !f.alive || !fight); put($('cross'), '.hit', (mark -= dt) > 0);
     put($('hp'), 'transform', `scaleX(${clamp(f.hp / (f.max ?? 100)).toFixed(3)})`); put($('hpText'), 'text', String(Math.max(0, Math.ceil(f.hp)))); put($('st'), 'transform', `scaleX(${clamp(f.st / 100).toFixed(3)})`); put($('vitals'), '.low', f.hp < .35 * (f.max ?? 100));
     for (const p of $('body').querySelectorAll('[data-bit]')) put(p, '.lost', !!(f.lost & Number(p.dataset.bit)));
-    put($('perkImg'), 'hidden', !f.perk); if (f.perk) { const p = perkIndex(f.perk); put($('perkImg'), 'src', perkIcon(f.perk)); $('perkImg').title = `${PERKS[p].name}: ${perkText(p, f.lv)}`; }
+    put($('perkImg'), 'hidden', !f.perk);
+    if (f.perk) {
+      const p = perkIndex(f.perk);
+      put($('perkImg'), 'src', view.perk(p));
+      put($('perkImg'), 'title', `${PERKS[p].name} · ${perkText(p, f.lv)}`);
+    }
     put($('weaponImg'), 'src', view.weapon(f.weapon)); put($('weaponName'), 'text', w.name); put($('abiName'), 'text', w.abi.name); put($('ultName'), 'text', w.ult.name); put($('arms'), '--c', w.color);
     const auto = !!w.abi.passive, cd = auto ? 0 : f.cd; put(document.body, '.passive', auto); // wirkt von selbst, also keine Taste und keine Abklingzeit
     put($('abi'), '--k', (1 - clamp(cd / (w.abi.cd || 1))).toFixed(2)); put($('abi'), '.ready', !cd); put($('abiTime'), 'text', cd ? String(Math.ceil(cd)) : auto && f.orbit ? String(f.orbit) : '');
     const full = f.ult >= 100; put($('ult'), '--k', (f.ult / 100).toFixed(2)); put($('ult'), '.ready', full); put($('ultTime'), 'text', full ? '' : Math.floor(f.ult) + '%');
+    if (o.touch) {
+      // Auf Touchgeräten sind die Anzeigen gleichzeitig die Tasten.
+      const ability = $('touchAbility'), ult = $('touchUlt');
+      put($('touchLock'), 'aria-pressed', o.target != null);
+      put($('touchWeapon'), 'src', view.weapon(f.weapon));
+      put(ability, 'disabled', auto);
+      put(ability.lastElementChild, 'text', auto ? 'Passive' : 'Ability');
+      put(ability.firstElementChild, 'text', cd ? Math.ceil(cd) + 's' : auto && f.orbit ? String(f.orbit) : '');
+      put(ability, '.ready', !cd && !auto);
+      put(ult.firstElementChild, 'text', full ? '' : Math.floor(f.ult) + '%');
+      put(ult, '.ready', full);
+    }
     if (full && !ready && fight) say('Ultimate ready!', 'good', 1.1); ready = full;
 
     const e = m.event; put($('event'), 'hidden', !e);

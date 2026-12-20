@@ -4,17 +4,24 @@ import { T, C, add, oval, rbox, tube, band, line, group, bake, starShape } from 
 const sides = [-1, 1];
 const turned = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const outline = points => new T.Shape(points.map(p => new T.Vector2(...p)));
-const WOOD = 0xa9683a, RUBBER = 0xc93a2b, SHARK = 0x6f9fd0, CLOTH = 0xc9a06a, STONE = 0xd9d6ec, CRATER = 0xb4afd0;
+const WOOD = 0xc98243, RUBBER = 0xf2374a, SHARK = 0x579beb, CLOTH = 0xd79b61, STONE = 0xd9d6ec, CRATER = 0xb4afd0;
 
 function cup(g, z = 0) {
+  turned(add(g, band(.079, .075, .012), 0x9e2934, [0, 0, z - .01], undefined, 1.6), Math.PI / 2);
   turned(add(g, tube(.07, .2, .13, 20), RUBBER, [0, 0, z + .06]), -Math.PI / 2);
-  add(g, new T.TorusGeometry(.13, .035, 8, 24), RUBBER, [0, 0, z + .16], undefined, 2);
-  turned(add(g, band(.12, .02, .005), 0x8d241b, [0, 0, z + .16], undefined, 0), Math.PI / 2);
+  add(g, new T.TorusGeometry(.133, .035, 8, 24), 0xff6056, [0, 0, z + .16], undefined, 2);
+  turned(add(g, band(.12, .02, .005), 0x8d2135, [0, 0, z + .15], undefined, 0), Math.PI / 2);
+  add(g, new T.TorusGeometry(.063, .011, 6, 16), RUBBER, [0, 0, z + .162], undefined, 0);
+  line(g, [[-.043, .118, z + .19], [0, .126, z + .195], [.036, .12, z + .19]], .009, C.cream);
 }
 function bird(g) { // Kopf nach +y
   oval(g, C.white, [0, .34, -.02], [.2, .27, .18], 2.6, 18); oval(g, 0xe4dfcf, [0, .16, -.1], [.12, .15, .08], 1.6, 12);
   for (const k of sides) { oval(g, 0xf3efe2, [k * .18, .33, -.04], [.06, .2, .13], 1.8, 12); line(g, [[k * .06, .1, 0], [k * .05, -.12, .01]], .022, 0xff9a2e, 1.4); oval(g, 0xff9a2e, [k * .07, -.16, .05], [.06, .025, .09], 1.4, 10); }
   line(g, [[0, .52, .03], [.02, .7, .1], [-.02, .88, .05], [0, 1.02, .06]], .062, C.white, 2.4);
+  // Kleine Fliege am langen Hals
+  add(g, band(.082, .055), C.red, [.014, .66, .084], undefined, 1.5);
+  for (const k of sides) turned(oval(g, C.red, [k * .055, .655, .159], [.065, .038, .034], 1.3, 10), 0, 0, k * .33);
+  oval(g, C.yellow, [.008, .655, .188], [.028, .03, .02], 1, 10);
   oval(g, C.white, [0, 1.06, .08], [.1, .1, .12], 2.2, 14);
   turned(add(g, new T.ConeGeometry(.06, .22, 10), 0xff9a2e, [0, 1.15, .15], [1, 1, .6], 2), .55); turned(add(g, new T.ConeGeometry(.045, .16, 10), 0xe87d1a, [0, 1.07, .22], [1, 1, .6], 1.6), 1.25);
   for (const k of sides) { oval(g, C.ink, [k * .075, 1.09, .13], [.024, .03, .022], 0, 8); turned(add(g, rbox(.07, .02, .03, .006), C.ink, [k * .065, 1.13, .15], undefined, 0), 0, 0, k * .5); }
@@ -24,7 +31,9 @@ function fish(g) { // Maul nach +z
   turned(add(g, new T.ConeGeometry(.12, .3, 4), SHARK, [0, .26, .24], [.35, 1, 1], 2.2), -.45);
   for (const k of sides) {
     turned(add(g, new T.ConeGeometry(.1, .3, 4), SHARK, [k * .23, -.06, .34], [.4, 1, 1], 2), 0, 0, k * 2); oval(g, C.ink, [k * .165, .08, .58], [.025, .035, .035], 0, 8);
-    for (let i = 0; i < 3; i++) add(g, rbox(.01, .09, .014, .003), 0x4a76a8, [k * .196, 0, .4 - i * .05], undefined, 0);
+    oval(g, C.white, [k * .185, .094, .591], [.007, .01, .011], 0, 8);
+    turned(oval(g, C.ink, [k * .148, .124, .56], [.011, .014, .064], 0, 10), .4);
+    for (let i = 0; i < 3; i++) turned(oval(g, [0x2b64c4, 0x3477d8, 0x418ce4][i], [k * .194, .014, .436 - i * .045], [.008, .047, .011], 0, 8), .29);
   }
   turned(add(g, new T.ConeGeometry(.1, .32, 4), SHARK, [0, .13, -.2], [.35, 1, 1], 2), -.8); turned(add(g, new T.ConeGeometry(.08, .22, 4), SHARK, [0, -.07, -.18], [.35, 1, 1], 2), Math.PI + .8);
   const mouth = group(g, [0, -.045, .68]); oval(mouth, 0x8d0c28, [0, 0, 0], [.14, .075, .08], 2, 14);
@@ -36,13 +45,36 @@ function luna(g, r) {
     const x = Math.sin(a) * Math.cos(b), y = Math.sin(b), z = Math.cos(a) * Math.cos(b);
     oval(g, CRATER, [x * r * .95, y * r * .95, z * r * .95], [r * s, r * s, r * .09], 0, 14).quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(x, y, z));
   }
-  for (const k of sides) oval(g, C.ink, [k * r * .28, r * .12, r * .93], [r * .085, r * .13, r * .05], 0, 10);
+  for (const k of sides) {
+    oval(g, C.ink, [k * r * .28, r * .12, r * .935], [r * .085, r * .135, r * .055], 0, 12);
+    oval(g, C.white, [k * r * .28, r * .164, r * .984], [r * .036, r * .04, r * .012], 0, 8);
+    turned(oval(g, 0xff929f, [k * r * .46, -r * .128, r * .867], [r * .124, r * .06, r * .04], 0, 12), 0, k * .5);
+  }
   line(g, [[-r * .3, -r * .22, r * .95], [0, -r * .36, r * .95], [r * .3, -r * .22, r * .95]], r * .035, C.ink);
 }
 function alley(g, r) {
-  oval(g, 0x3f57cf, [0, 0, 0], [r, r, r], 3, 24);
-  for (const [x, y] of [[-.2, .86], [.2, .86], [0, .6]]) oval(g, C.ink, [x * r, r * y, -r * Math.sqrt(.97 - x * x - y * y)], [r * .12, r * .12, r * .08], 0, 10);
-  for (const k of sides) add(g, starShape(5, r * .42), C.yellow, [k * r * .97, 0, 0], undefined, 0).rotation.y = k * Math.PI / 2;
+  oval(g, 0x4f62dc, [0, 0, 0], [r, r, r], 3, 28);
+  // Die Grifflöcher liegen tangential auf der Kugel. Für die Embleme
+  // schwenkt jede Fläche zur Normalen ihres eigenen Mittelpunkts.
+  const badge = (x, y, sign) => {
+    const z = sign * Math.sqrt(1 - x * x - y * y);
+    const face = group(g, [x * r, y * r, z * r]);
+    face.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(x, y, z));
+    face.scale.setScalar(r);
+    return face;
+  };
+  for (const [x, y] of [[-.205, .55], [.205, .55], [0, .16]]) {
+    const hole = badge(x, y, -1);
+    oval(hole, 0x8ba9ff, [0, -.018, -.01], [.147, .164, .022], 0, 12);
+    oval(hole, C.ink, [0, 0, 0], [.14, .14, .022], 0, 12);
+  }
+  for (const k of sides) {
+    const emblem = badge(k * .76, -.17, 1);
+    add(emblem, starShape(5, .41), C.yellow, [0, 0, .003], undefined, 0);
+    add(emblem, starShape(5, .215), C.coral, [0, 0, .008], undefined, 0);
+    add(badge(k * .53, .44, 1), starShape(4, .15, .33), C.white, [0, 0, .003], undefined, 0);
+  }
+  turned(oval(badge(.53, .42, -1), 0xb4d6ff, [0, 0, -.012], [.078, .19, .026], 0, 12), 0, 0, .61);
 }
 function clip(parent, s = 1) {
   const g = group(parent); g.scale.setScalar(s);
@@ -52,14 +84,22 @@ function clip(parent, s = 1) {
 export const newBuilders = {
   plunger(g) {
     turned(add(g, band(.035, 1.0), WOOD, [0, 0, .32]), Math.PI / 2); oval(g, C.yellow, [0, 0, -.19], [.05, .05, .05], 1.6, 10);
-    for (const z of [.02, .1]) turned(add(g, band(.043, .035, .01), C.teal, [0, 0, z], undefined, 1.2), Math.PI / 2);
+    turned(add(g, band(.046, .38), 0x304477, [0, 0, .017], undefined, 1.7), Math.PI / 2);
+    for (let i = 0; i < 6; i++) turned(add(g, band(.049, .042, .008), i === 5 ? C.yellow : C.teal, [0, 0, -.14 + .063 * i], undefined, 0), Math.PI / 2 + .18);
+    for (const z of [.636, .71]) turned(add(g, band(.046, .035, .008), C.yellow, [0, 0, z], undefined, 1.2), Math.PI / 2);
     cup(g, .8);
   },
   stapler(g) {
     add(g, rbox(.14, .05, .84, .02), C.ink, [0, -.07, .24], undefined, 2); add(g, rbox(.1, .05, .7, .015), C.steel, [0, .005, .28], undefined, 1.6);
     turned(add(g, rbox(.16, .13, .8, .05), 0xff5f6d, [0, .1, .24]), -.07); turned(add(g, rbox(.12, .03, .5, .01), 0xffc1c6, [0, .165, .26], undefined, 0), -.07);
     turned(add(g, band(.07, .18), 0x7f8bb0, [0, .03, -.13], undefined, 1.8), 0, 0, Math.PI / 2); clip(group(g, [0, .03, .7]), .42);
-    for (const k of sides) oval(g, C.ink, [k * .085, .13, .52], [.012, .03, .03], 0, 8);
+    for (const k of sides) {
+      oval(g, C.yellow, [k * .093, .03, -.13], [.009, .04, .04], 1.2, 12);
+      oval(g, C.white, [k * .079, .135, .52], [.015, .051, .049], 1.35, 12);
+      oval(g, C.ink, [k * .092, .132, .536], [.009, .029, .025], 0, 10);
+      for (let i = 0; i < 3; i++) turned(add(g, rbox(.009, .073, .025, .003), 0xbb2542, [k * .08, .103, -.036 + .047 * i], undefined, 0), .3);
+      add(g, starShape(4, .051, .39), C.cream, [k * .082, .117, .326], undefined, 0).rotation.y = k * Math.PI / 2;
+    }
   },
   goose: bird,
   mower(g) {
@@ -82,7 +122,14 @@ export const newBuilders = {
     add(g, new T.TorusGeometry(.13, .03, 8, 26), 0xff9a3c, [0, 0, .86], undefined, 1.8); add(g, new T.TorusGeometry(.08, .02, 8, 22), 0x2ee0c0, [0, 0, .86], undefined, 1);
     for (const k of sides) line(g, [[k * .1, 0, .88], [k * .2, 0, .98], [k * .19, 0, 1.22]], .028, 0x2ee0c0, 2);
     turned(add(g, band(.028, .3), 0x2ee0c0, [0, 0, 1.06], undefined, 2), Math.PI / 2);
-    for (const k of [-1, 0, 1]) turned(add(g, new T.ConeGeometry(.055, .2, 4), 0xd8fff6, [k * .19, 0, k ? 1.3 : 1.28], [1, 1, .5], 2), Math.PI / 2);
+    turned(add(g, band(.052, .16), 0x234b67, [0, 0, .75], undefined, 1.5), Math.PI / 2);
+    for (const z of [.66, .8]) turned(add(g, band(.061, .037, .009), C.yellow, [0, 0, z], undefined, 1), Math.PI / 2);
+    for (const k of [-1, 0, 1]) {
+      const arm = group(g, [k * .19, 0, 1.18]);
+      turned(add(arm, band(.046, .068, .008), 0xffae31, undefined, undefined, 1.6), Math.PI / 2);
+      turned(add(arm, new T.OctahedronGeometry(.066), 0xb7ffff, [0, 0, .068], [1, .72, k ? 2.2 : 3.14], 2), 0, 0, .48);
+    }
+    oval(g, C.yellow, [0, 0, .921], [.071, .073, .09], 1.4, 10);
   },
   voodoo(g) { // schaut seinen Besitzer an
     const d = group(g, [0, .1, .14]);
@@ -101,7 +148,18 @@ export const newBuilders = {
     const blade = outline([[-.07, .95], [.1, 1.12], [.36, 1.13], [.62, 1.0], [.8, .74], [.55, .9], [.32, .96], [.08, .9]]), edge = outline([[.8, .74], [.55, .9], [.32, .96], [.08, .9], [.1, .94], [.34, 1.0], [.58, .94]]);
     add(g, new T.ExtrudeGeometry(blade, { depth: .035, bevelSize: .01, bevelThickness: .012, bevelSegments: 2 }), 0x8f7bd8, [0, 0, -.018], undefined, 2.6);
     for (const k of sides) add(g, new T.ExtrudeGeometry(edge, { depth: .004, bevelEnabled: false }), 0xf0eaff, [0, 0, k * .034 - .002], undefined, 0);
-    const s = group(g, [0, 1.02, .02]); oval(s, 0xfff3d6, [0, .02, 0], [.1, .1, .1], 2, 14); add(s, rbox(.1, .06, .08, .015), 0xfff3d6, [0, -.07, .03], undefined, 1.4); for (const k of sides) oval(s, C.ink, [k * .04, .02, .085], [.026, .032, .02], 0, 8);
+    const s = group(g, [0, 1.02, 0]);
+    oval(s, C.cream, [0, .02, 0], [.113, .109, .102], 2.1, 16);
+    add(s, rbox(.112, .067, .14, .015), C.cream, [0, -.07, 0], undefined, 1.4);
+    for (const k of sides) {
+      for (const x of sides) {
+        oval(s, C.ink, [x * .044, .02, k * .087], [.031, .036, .021], 0, 10);
+        oval(s, C.red, [x * .044, .02, k * .107], [.011, .012, .006], 0, 8);
+        add(s, rbox(.01, .026, .005, .001), C.ink, [x * .017, -.089, k * .071], undefined, 0);
+      }
+      for (const [x, y, r] of [[.211, 1.044, .057], [.328, 1.072, .029]]) add(g, starShape(4, r, .34), C.white, [x, y, k * .032], undefined, 0).rotation.y = k > 0 ? 0 : Math.PI;
+    }
+    for (const y of [-.33, -.24, .599, .71, .815]) add(g, band(.048, .055, .009), y === -.33 || y === .815 ? C.yellow : C.purple, [y < 0 ? .006 : -.012, y, 0], undefined, 1.4);
   },
   moon(g) {
     add(g, band(.045, .36), 0x3b2f6b, [0, .02, 0]); for (const k of sides) add(g, band(.056, .035, .01), C.yellow, [0, .02 + k * .14, 0], undefined, 1.4);

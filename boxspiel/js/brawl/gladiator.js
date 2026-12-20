@@ -3,7 +3,7 @@ import { V, group, clamp, lerp } from '../art.js';
 import { makeBoxer, limb } from '../boxers.js';
 import { BOXERS } from '../roster.js';
 import { weapon, paw, stump } from './models.js';
-import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, swinging } from './grip.js';
+import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, swinging, present } from './grip.js';
 import { size } from './sim.js';
 import { WEAPONS } from './weapons.js';
 
@@ -16,6 +16,7 @@ export function gladiator(scene) {
   const muzzle = V(), chest = V();
 
   function outfit(skin, w) {
+    if (actor && actor === actors.get(skin) && held === arms.get(w)) return;
     if (!actors.has(skin)) {
       const a = makeBoxer(holder, skin, paw);
       a.stumps = {};
@@ -28,12 +29,14 @@ export function gladiator(scene) {
       }
       actors.set(skin, a);
     }
-    for (const [id, a] of actors) a.root.visible = id === skin;
+    // Nur die aktive Figur und ihre Waffe brauchen pro Frame Weltmatrizen.
+    held?.removeFromParent();
+    actor?.root.removeFromParent();
     actor = actors.get(skin);
+    if (!actor.root.parent) holder.add(actor.root);
     if (!arms.has(w)) arms.set(w, weapon(holder, w));
-    for (const [id, a] of arms) a.visible = id === w;
     held = arms.get(w);
-    if (held.parent !== actor.body) actor.body.add(held);
+    actor.body.add(held);
   }
 
   // Angenähter Arm einer anderen Figur
@@ -41,7 +44,7 @@ export function gladiator(scene) {
     const all = actor.grafts ??= {}, key = skin + '/' + j, { body } = actor, spec = BOXERS[skin];
     return all[key] ??= { up: limb(body, .113, .092, spec.fur), fo: limb(body, .094, .082, spec.fur), g: paw(body, spec, j) };
   }
-  function legs(f, dt, time) {
+  function legs(f, dt, time, preview) {
     const gone = [1, -1].filter(k => f.lost & LEG[k]).length, air = f.air && gone < 2;
     phase += speed * dt * (gone === 1 ? 1.5 : 1.75);
     const stride = clamp(speed / 5) * .34, hop = gone === 1 ? Math.abs(Math.sin(phase)) * .16 * clamp(speed / 2) : 0;
@@ -51,8 +54,9 @@ export function gladiator(scene) {
       const s = Math.sin(phase + (k > 0 ? 0 : Math.PI)), c = Math.cos(phase + (k > 0 ? 0 : Math.PI));
       const lift = air ? .2 + k * .06 : Math.max(0, c) * stride * .7 + hop;
       const foot = V(k * .2 + side * s * .1, .215 + lift, (air ? -.12 + k * .16 : s * stride * 1.3) + k * .04);
+      if (preview && !air) { foot.x += k * .049; foot.z += k * .055; }
       boot.position.set(foot.x, lift, foot.z);
-      boot.rotation.set(air ? .4 : -s * stride * .9, k * .16, 0);
+      boot.rotation.set(air ? .4 : -s * stride * .9, k * (preview ? .29 : .16), 0);
       const knee = V(k * .17, .56 + hop, foot.z * .4 + .05);
       shin.position.copy(foot).lerp(knee, .5);
       shin.scale.y = knee.distanceTo(foot) / .271;
@@ -63,14 +67,15 @@ export function gladiator(scene) {
   }
 
   // Lage der Waffe in Körperkoordinaten: Hand und Richtung
-  function grip(f, k, time) {
+  function grip(f, k, time, preview) {
     const id = WEAPONS[f.weapon].id, a = f.act, gun = GUNS.has(id), ch = f.ch?.kind;
     if (id === 'mower') { // Räder bleiben am Boden, egal wie sich der Körper neigt
       const tip = actor.body.rotation.x, busy = a?.kind === 'atk' || ch, shake = Math.sin(time * 90) * (busy ? .008 : .003);
       const rev = a?.kind === 'taunt' || f.cheer ? .07 * Math.abs(Math.sin(time * 9)) : 0; // Männchen machen
-      const hand = V(0, .94 + shake, .4 + (busy ? .05 : 0));
-      const pitch = rolling(actor.body.position.y + hand.y * Math.cos(tip) - hand.z * Math.sin(tip)) - tip - rev * 2;
-      return { hand, dir: V(0, -Math.sin(pitch), Math.cos(pitch)), both: true, bar: true };
+      const scale = preview ? .78 : 1;
+      const hand = V(0, (preview ? .79 : .94) + shake, (preview ? .24 : .4) + (busy ? .05 : 0));
+      const pitch = rolling((actor.body.position.y + hand.y * Math.cos(tip) - hand.z * Math.sin(tip)) / scale) - tip - rev * 2;
+      return { hand, dir: V(0, -Math.sin(pitch), Math.cos(pitch)), scale, both: true, bar: true };
     }
     if (a?.kind === 'taunt' || f.cheer) {
       const up = f.cheer ? 1 : ease(clamp(Math.min(a.t / .2, (a.time - a.t) / .2)));
@@ -128,18 +133,19 @@ export function gladiator(scene) {
     if (ch === 'blades') return { hand: V(k * .5, 1.2, .35), dir: V(k * 1.1, .05, .9) };
     if (a?.kind === 'atk' || a?.kind === 'cast') {
       const wind = a.kind === 'atk' ? a.wind : .12, q = a.t / wind;
-      // ausholen, durchziehen, zurück
-      const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
-      const back = q < 1 ? 0 : ease(clamp((a.t - wind) / (a.time - wind) * 1.5 - .5));
       if (scythe) {
+        const t = q < 1 ? -ease(clamp(q / .62)) + 2 * Math.pow(clamp((q - .62) / .38), 1.5) : 1;
         const on = swinging(a), { angle, twist } = reap(k, (t + 1) / 2, hand, dir, on);
         mow(k, angle, on, edge);
         return { hand, dir, both, edge, twist };
       }
-      const on = 1 - back, s = k * (a.n ? -1 : 1) * -t * 1.5;
-      hand.lerp(V(Math.sin(s) * .55, 1.2, Math.cos(s) * .55), on);
-      dir.normalize().lerp(V(Math.sin(s * 1.2), .12, Math.cos(s * 1.2)), on);
-      return { hand, dir };
+      // Die Klinge beschreibt den weiten Bogen. Das Handgelenk bleibt
+      // vor der eigenen Schulter, damit der Unterarm die Deckung nicht kreuzt.
+      const on = swinging(a), u = ease(clamp((q - .38) / .84));
+      const arc = (a.n ? k : -k) * (1 - 2 * u);
+      hand.lerp(V(k * .245 + arc * .22, 1.18 - .11 * u, .71 - arc * arc * .23), on);
+      dir.normalize().lerp(V(Math.sin(arc * 1.22), .22, Math.cos(arc * 1.22)), on);
+      return { hand, dir, twist: arc * .32 * on };
     }
     if (ch === 'rush') return { hand: V(k * .3, 1.15, .5), dir: V(0, .1, 1) };
     return { hand, dir, both, edge };
@@ -161,7 +167,7 @@ export function gladiator(scene) {
     speed += ((f.air ? 0 : v) - speed) * k6;
     lean += (clamp((f.vx * s + f.vz * c) / 8, -1, 1) - lean) * k6;
     side += (clamp((-f.vx * c + f.vz * s) / 8, -1, 1) - side) * k6;
-    const bob = legs(f, dt, time), act = f.act, ch = f.ch?.kind, k0 = f.lost & 2 ? 1 : -1;
+    const bob = legs(f, dt, time, o.preview), act = f.act, ch = f.ch?.kind, k0 = f.lost & 2 ? 1 : -1;
 
     // Rolle um die Körpermitte
     const roll = act?.kind === 'dodge' ? ease(clamp(act.t / act.time)) * Math.PI * 2 * act.dir : 0;
@@ -174,8 +180,8 @@ export function gladiator(scene) {
     pivot.position.set(0, 1.627, .013);
     pivot.rotation.set(-crouch * .95 - (f.pitch ?? 0) * .4 - hurt * .35, Math.sin(time * 1.7) * .04, Math.sin(time * 13) * wild * .3);
     if (o.preview) {
-      pivot.rotation.y -= Math.sin(yaw) * .57; pivot.rotation.x -= .08;
-      if (o.gaze) { pivot.rotation.y += o.gaze.x * .42; pivot.rotation.x += o.gaze.y * .24; }
+      pivot.rotation.y -= Math.sin(yaw) * .7; pivot.rotation.x -= .09;
+      if (o.gaze) { pivot.rotation.y += o.gaze.x * .28; pivot.rotation.x += o.gaze.y * .16; }
       // Atmen und Gewicht verlagern
       body.position.y += Math.sin(time * 2.6) * .014; body.rotation.y += Math.sin(time * 1.1) * .045; body.rotation.z += Math.sin(time * 1.3 + 1) * .016;
     }
@@ -191,20 +197,15 @@ export function gladiator(scene) {
     }
 
     // Arme und Waffe
-    const teeth = (f.lost & 3) === 3, k = k0, g = grip(f, k, time), id = WEAPONS[f.weapon].id;
+    const teeth = (f.lost & 3) === 3, k = k0, g = grip(f, k, time, o.preview), id = WEAPONS[f.weapon].id;
+    if (o.preview) present(g, id, k, act, time);
     if (g.twist && !teeth) { body.rotation.y += g.twist; pivot.rotation.y -= g.twist * .85; } // der Blick bleibt vorne
     if (teeth) { // ohne Arme im Maul, geschlagen wird mit dem ganzen Körper
       held.scale.setScalar(1); held.position.set(0, 1.52, .42); held.rotation.set(0, 0, Math.PI / 2 * .96);
       if (GUNS.has(id)) held.rotation.set(id === 'mower' ? rolling(1.52) : -(f.pitch ?? 0), 0, 0);
       if (act?.kind === 'atk') body.rotation.y += Math.sin(clamp(act.t / act.time) * Math.PI * 2) * (GUNS.has(id) ? .12 : 1.3);
     } else {
-      if (o.preview && g.cheer && id !== 'pistol' && id !== 'shield') {
-        g.hand.y -= .32 * g.cheer;
-        g.dir.x += k * .3 * g.cheer;
-      }
-      if (o.preview && id === 'laser') g.hand.y -= .08;
-      if (o.preview && id === 'guitar' && !g.cheer) g.dir.y += .33;
-      hold(held, id, g.hand, g.dir, GUNS.has(id) ? 1 : 1.1, id === 'guitar' ? -k * 1.1 : g.tilt, 0, g.edge);
+      hold(held, id, g.hand, g.dir, g.scale ?? (GUNS.has(id) ? 1 : 1.1), id === 'guitar' ? -k * 1.1 : g.tilt, g.turn, g.edge, k);
     }
     for (const a of Object.values(actor.grafts ?? {})) a.up.root.visible = a.fo.root.visible = a.g.visible = false;
     for (const own of actor.arms) {
@@ -218,12 +219,16 @@ export function gladiator(scene) {
       if (o.undead) at.set(j * .2, 1.3 + .08 * Math.sin(time * 5 + j), .62); // greift nach vorne
       else if (g.bar && !o.unarmed) support(held, id, at, j);
       else if (j !== k) {
-        if (g.both && !o.unarmed) { support(held, id, at, j); if (g.jab !== undefined) at.x += j * .13 * (1 - g.jab); }
+        if (g.both && !o.unarmed) {
+          support(held, id, at, g.flipped ? -j : j);
+          if (g.jab !== undefined) at.x += j * .13 * (1 - g.jab);
+        }
+        else if (o.preview) at.set(j * .36, 1.14 + g.cheer * .73 + Math.sin(time * 2.6) * .014, .345);
         else at.set(j * .4, 1.04 + (g.cheer ?? 0) * .78 + Math.sin(phase) * .05 * j, .28 + Math.sin(phase) * .2 * clamp(speed / 5));
       }
       const shoulder = V(j * .284, 1.265, .039), d = Math.min(.74, shoulder.distanceTo(at)), axis = at.clone().sub(shoulder).normalize();
-      const out = V(j * .8, -1, -.2); out.addScaledVector(axis, -out.dot(axis)).normalize();
-      const elbow = shoulder.clone().lerp(at, .5).addScaledVector(out, Math.sqrt(Math.max(.0004, .142 - d * d / 4)));
+      const out = V(j * .66, -1, -.24); out.addScaledVector(axis, -out.dot(axis)).normalize();
+      const elbow = shoulder.clone().lerp(at, .5).addScaledVector(out, Math.sqrt(Math.max(.003, .142 - d * d / 4)));
       up(shoulder, elbow); fo(elbow, at);
       hand.position.copy(at); hand.quaternion.setFromUnitVectors(Z, at.clone().sub(elbow).normalize());
     }

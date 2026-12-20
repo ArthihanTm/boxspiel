@@ -48,35 +48,73 @@
 </svg>
     </h1>
     <nav>
-      <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#target"/></svg>Vs bots<svg><use href="assets/icons.svg#right"/></svg></button>
+      <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#bot"/></svg>Vs bots<svg><use href="assets/icons.svg#right"/></svg></button>
       <button class="btn teal big" id="multi"><svg><use href="assets/icons.svg#duel"/></svg>Online<svg><use href="assets/icons.svg#right"/></svg></button>
     </nav>
-    <div id="extras"><button class="btn" id="practice"><svg><use href="assets/icons.svg#target"/></svg>Test weapons</button></div>
+    <div id="extras"><button class="btn" id="practice"><svg><use href="assets/icons.svg#practice"/></svg>Test weapons</button></div>
   </section>
-  <div id="stage" aria-hidden="true"></div>
+  <button id="stage" aria-label="Taunt with your fighter. Drag to rotate.">
+    <span><svg><use href="assets/icons.svg#rotate"/></svg>Drag to rotate · Tap to taunt</span>
+  </button>
   <section class="picker" aria-label="Your fighter">
     <button class="btn round" id="prev" aria-label="Previous fighter"><svg><use href="assets/icons.svg#left"/></svg></button>
-    <div class="identity" aria-live="polite"><strong id="fighterName">Rocko</strong><div id="choices" aria-hidden="true"></div></div>
+    <div class="identity">
+      <button id="fighterBio" aria-haspopup="dialog"><strong id="fighterName" aria-live="polite">Rocko</strong><svg><use href="assets/icons.svg#info"/></svg></button>
+      <div id="choices" role="group" aria-label="Choose a fighter"></div>
+    </div>
     <button class="btn round" id="next" aria-label="Next fighter"><svg><use href="assets/icons.svg#right"/></svg></button>
   </section>
   <section id="stats" aria-label="Fighter stats"><div id="statBars"></div><p><b id="statKind"></b> <span id="statTrait"></span></p></section>
   <section id="armory" aria-label="Your weapon">
-    <div id="card" aria-live="polite">
-      <div class="weaponState"><span id="cardTier" class="tier"></span>
-        <span id="equipped"><svg><use href="assets/icons.svg#check"/></svg><b id="equippedText"></b></span>
-        <span id="cardLock" hidden><svg><use href="assets/icons.svg#lock"/></svg>Preview</span>
+    <div id="card">
+      <button id="inspectWeapon" class="portrait" aria-haspopup="dialog">
+        <img alt=""><svg><use href="assets/icons.svg#info"/></svg>
+      </button>
+      <div class="cardTitle" aria-live="polite" aria-atomic="true">
+        <div class="weaponState"><span id="cardTier" class="tier"></span>
+          <span id="equipped"><svg><use href="assets/icons.svg#check"/></svg><b id="equippedText"></b></span>
+          <span id="cardLock" hidden><svg><use href="assets/icons.svg#lock"/></svg>Preview</span>
+        </div>
+        <h2 id="cardName"></h2><p id="cardTag"></p>
       </div>
       <button id="perkSlot" type="button"><img alt=""><span></span></button>
-      <h2 id="cardName"></h2><p id="cardTag"></p>
-      <dl>
+      <button id="findWeapon" aria-label="Unlock weapons in Slots" aria-haspopup="dialog" hidden><svg><use href="assets/icons.svg#coin"/></svg>Slots</button>
+      <dl class="moves">
         <div><dt><svg><use href="assets/icons.svg#star"/></svg><span id="cardAbi"></span><small id="cardPassive" hidden>Passive</small></dt><dd id="cardAbiText"></dd></div>
         <div><dt><svg><use href="assets/icons.svg#bolt"/></svg><span id="cardUlt"></span></dt><dd id="cardUltText"></dd></div>
       </dl>
     </div>
-    <div class="armoryTitle"><span>Pick 3<small id="weaponCount"></small></span><div id="kit" role="group" aria-label="Your three weapons"></div></div>
-    <div id="weapons"></div>
+    <div class="armoryTitle">
+      <div>Loadout<small id="nextSlot"></small></div>
+      <div id="kit" role="group" aria-label="Choose a slot to replace"></div>
+    </div>
+    <div id="filters">
+      <div id="weaponTypes" role="group" aria-label="Filter weapons">
+        <button data-filter="all" aria-pressed="true">All <span id="totalWeapons"></span></button>
+        <button data-filter="owned" aria-pressed="false">Owned <span id="weaponCount"></span></button>
+        <button data-filter="melee" aria-pressed="false">Melee</button>
+        <button data-filter="ranged" aria-pressed="false">Ranged</button>
+      </div>
+      <input type="search" id="weaponSearch" aria-label="Search all weapons" placeholder="Find a weapon…" maxlength="40" autocomplete="off" hidden>
+      <button id="toggleSearch" aria-controls="weaponSearch" aria-expanded="false" aria-label="Search weapons" aria-keyshortcuts="/"><svg><use href="assets/icons.svg#search"/></svg></button>
+    </div>
+    <div id="rack">
+      <div id="weapons" role="group" aria-label="Weapon collection"></div>
+      <i id="scrollMarker" aria-hidden="true" hidden></i>
+      <span id="weaponTip" aria-hidden="true" hidden></span>
+      <p id="noWeapons" hidden role="status">No weapons found</p>
+    </div>
   </section>
 </main>
+
+<dialog id="details" aria-labelledby="detailsName">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <div class="portrait"><img id="detailsImage" alt=""></div>
+  <span class="tier" id="detailsKind"></span>
+  <h2 id="detailsName"></h2><p id="detailsTag"></p>
+  <dl id="detailsList"></dl>
+  <button id="detailsTry" class="btn yellow wide"><svg><use href="assets/icons.svg#practice"/></svg>Test this weapon</button>
+</dialog>
 
 <div id="game" hidden>
   <div id="pain"></div><div id="splat"></div><div id="blindL" class="blind"></div><div id="blindR" class="blind right"></div><div id="suction" hidden></div><div id="frost" hidden></div><div id="haze" hidden></div><div id="pouch" hidden></div>
@@ -105,9 +143,13 @@
     <div id="look"></div>
     <div id="stick"><i></i></div>
     <div id="pads">
-      <button data-do="dodgeL">Roll<br>left</button><button data-do="dodgeR">Roll<br>right</button><button data-do="lock">Target</button>
-      <button data-do="ability">Ability</button><button data-do="ult">Ultimate</button><button data-do="jump">Jump</button>
-      <button data-do="attack" class="main">Attack</button>
+      <button data-do="dodgeL"><svg aria-hidden="true"><use href="assets/icons.svg#roll"/></svg>Roll left</button>
+      <button data-do="dodgeR"><svg aria-hidden="true"><use href="assets/icons.svg#roll"/></svg>Roll right</button>
+      <button id="touchLock" data-do="lock"><svg aria-hidden="true"><use href="assets/icons.svg#practice"/></svg>Target</button>
+      <button id="touchAbility" data-do="ability"><b></b><svg aria-hidden="true"><use href="assets/icons.svg#star"/></svg><span>Ability</span></button>
+      <button id="touchUlt" data-do="ult"><b></b><svg aria-hidden="true"><use href="assets/icons.svg#bolt"/></svg>Ultimate</button>
+      <button data-do="jump"><svg aria-hidden="true"><use href="assets/icons.svg#jump"/></svg>Jump</button>
+      <button data-do="attack" class="main"><img id="touchWeapon" alt="">Attack</button>
     </div>
   </div>
   <section id="replay" role="status" hidden><b>Highlight</b><strong id="replayWho"></strong><span id="replayWhat"></span><small id="replaySkip"></small></section>
@@ -116,10 +158,14 @@
 
 <dialog id="setup" class="roomy" aria-labelledby="setupTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
-  <h2 id="setupTitle">Vs bots</h2>
-  <div id="soloOptions"></div>
-  <button class="setting" id="chaos"><span>Random events<small>Storms, ice, saws, meteors and more</small></span><i></i></button>
-  <button class="setting noMouse"><span>Play without a mouse<small>Aims for you. J attack, K ability, L ultimate</small></span><i></i></button>
+  <h2 id="setupTitle"><svg><use href="assets/icons.svg#bot"/></svg>Vs bots</h2>
+  <div class="setupBody">
+    <div id="soloOptions"></div>
+    <div class="setupSwitches">
+      <button class="setting" id="chaos"><span>Random events<small>Storms, ice, saws and more</small></span><i></i></button>
+      <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim with J, K and L</small></span><i></i></button>
+    </div>
+  </div>
   <button class="btn yellow wide" id="start">Enter the arena<svg><use href="assets/icons.svg#play"/></svg></button>
 </dialog>
 
@@ -162,18 +208,23 @@
 
 <dialog id="perkBox" class="roomy" aria-labelledby="perkTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
-  <h2 id="perkTitle"></h2>
-  <p id="perkHelp"></p>
-  <div id="perkGrid"></div>
+  <div id="perkHeading">
+    <img id="perkWeapon" alt="">
+    <div><small id="perkCount"></small><h2 id="perkTitle"></h2></div>
+  </div>
+  <p id="perkHelp">Pick one perk for this weapon. Swap it any time.</p>
+  <div id="perkGrid" role="group" aria-label="Perk collection"></div>
   <div id="perkInfo" aria-live="polite"><img alt=""><div><strong id="perkName"></strong><span id="perkTier"></span><p id="perkText"></p><small id="perkWhere"></small></div></div>
-  <button class="btn yellow wide" id="perkPut"></button>
-  <button class="btn wide" id="perkSlots"><svg><use href="assets/icons.svg#coin"/></svg>Perk Slots</button>
+  <div id="perkActions">
+    <button class="btn yellow" id="perkPut"></button>
+    <button class="btn" id="perkSlots"><svg aria-hidden="true"><use href="assets/icons.svg#coin"/></svg>Perk Slots</button>
+  </div>
 </dialog>
 
 <dialog id="online" class="roomy" aria-labelledby="onlineTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <section id="lobby">
-    <h2 id="onlineTitle">Online</h2>
+    <h2 id="onlineTitle"><svg><use href="assets/icons.svg#duel"/></svg>Online</h2>
     <label class="field">Your name<input type="text" id="name" maxlength="14" autocomplete="nickname" placeholder="Nameless" spellcheck="false"></label>
     <button class="btn yellow wide" id="quick"><svg><use href="assets/icons.svg#search"/></svg>Quick match</button>
     <button class="btn teal wide" id="host"><svg><use href="assets/icons.svg#plus"/></svg>Create room</button>
@@ -181,13 +232,20 @@
     <p id="netError" class="error" role="alert" hidden></p>
   </section>
   <section id="room" hidden>
-    <h2 id="roomTitle"></h2>
-    <div id="invite"><strong id="roomCode"></strong><button id="copy" class="btn teal"><svg><use href="assets/icons.svg#copy"/></svg><span>Copy link</span></button><input id="copyFallback" readonly aria-label="Invite link" hidden></div>
-    <div id="seats"></div>
-    <p id="roomText" role="status"></p>
-    <div id="roomOptions"></div>
-    <button class="btn yellow wide" id="beginRoom">Start match<svg><use href="assets/icons.svg#play"/></svg></button>
-    <button class="btn wide" id="leaveRoom">Leave room</button>
+    <header>
+      <h2 id="roomTitle"></h2>
+      <div id="invite"><strong id="roomCode"></strong><button id="copy" class="btn teal"><svg aria-hidden="true"><use href="assets/icons.svg#copy"/></svg><span aria-live="polite">Copy link</span></button></div>
+      <input id="copyFallback" readonly aria-label="Invite link" hidden>
+    </header>
+    <div class="setupBody">
+      <div id="seats"></div>
+      <p id="roomText" role="status"></p>
+      <div id="roomOptions"></div>
+    </div>
+    <footer>
+      <button class="btn" id="leaveRoom">Leave room</button>
+      <button class="btn yellow" id="beginRoom">Start match<svg aria-hidden="true"><use href="assets/icons.svg#play"/></svg></button>
+    </footer>
   </section>
 </dialog>
 
@@ -195,45 +253,89 @@
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <h2 id="settingsTitle">Settings</h2>
   <button class="setting audio"><span>Sound and crowd</span><i></i></button>
-  <button class="setting" id="shake"><span>Camera shake<small>Turn off for calmer motion</small></span><i></i></button>
-  <button class="setting" id="blood"><span>Blood and organs<small>Turn off for colourful confetti instead of guts</small></span><i></i></button>
-  <button class="setting" id="touchMode"><span>Touch controls<small>Show buttons on the screen</small></span><i></i></button>
-  <button class="setting noMouse"><span>Play without a mouse<small>Aims for you. J attack, K ability, L ultimate</small></span><i></i></button>
-  <label class="field">Mouse speed<input type="range" id="speed" min=".3" max="2.5" step=".1"></label>
+  <button class="setting" id="shake"><span>Camera shake<small>Turn off for calmer menus and fights</small></span><i></i></button>
+  <button class="setting" id="blood"><span>Blood and organs<small>Turn off for confetti</small></span><i></i></button>
+  <button class="setting" id="touchMode"><span>Touch controls<small>Show on-screen buttons</small></span><i></i></button>
+  <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim at nearby enemies</small></span><i></i></button>
+  <label class="field">Aim speed<input type="range" id="speed" min=".3" max="2.5" step=".1"><output id="speedText" for="speed"></output></label>
   <button class="btn yellow wide" data-close>Done</button>
 </dialog>
 
 <dialog id="help" aria-labelledby="helpTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <h2 id="helpTitle">Controls</h2>
-  <dl>
-    <div><dt>Move / sprint</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>Shift</kbd></dd></div>
-    <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
-    <div><dt>Dodge roll</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
-    <div><dt>Look around</dt><dd>Mouse or arrow keys</dd></div>
-    <div><dt>Attack</dt><dd>Left click <kbd>J</kbd></dd></div>
-    <div><dt>Ability</dt><dd><kbd>C</kbd> <kbd>K</kbd> Right click</dd></div>
-    <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>L</kbd></dd></div>
-    <div><dt>Lock on to enemy</dt><dd><kbd>Tab</kbd></dd></div>
-    <div><dt>Hype the crowd</dt><dd><kbd>G</kbd></dd></div>
-    <div><dt>Weapon for your next life</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, while dead also <kbd>A</kbd> <kbd>D</kbd> or scroll</dd></div>
-    <div><dt>Switch weapon in the practice arena</dt><dd><kbd>V</kbd> <kbd>B</kbd> or scroll</dd></div>
-  </dl>
-  <p>No room for a mouse? Turn on <b>Play without a mouse</b> in the settings. It always aims at the nearest enemy, and Tab switches targets.</p>
-  <p>Each kill earns one coin, a win earns a lot, and second and third place earn a few. Spend them at the slot machine in the menu to win new weapons. You can’t buy weapons directly. The second machine has perks: put one on each weapon in the menu, and win it again to make it stronger.</p>
-  <p>Hits and time charge your ultimate. Kills heal you. Severed parts stay gone until you die: with one arm you swing slower, on one leg you limp, and with no arms you hold the weapon in your teeth.</p>
+  <div id="helpTabs" role="group" aria-label="Control guides">
+    <button aria-controls="keysGuide" aria-pressed="true">Keyboard</button>
+    <button aria-controls="touchGuide" aria-pressed="false">Touch</button>
+    <button aria-controls="tipsGuide" aria-pressed="false">Arena tips</button>
+  </div>
+  <div class="setupBody">
+    <section id="keysGuide">
+      <dl>
+        <div><dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dd></div>
+        <div><dt>Sprint</dt><dd>Forward + <kbd>Shift</kbd></dd></div>
+        <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
+        <div><dt>Roll left or right</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
+        <div><dt>Aim</dt><dd>Mouse or arrow keys</dd></div>
+        <div><dt>Lock on</dt><dd><kbd>Tab</kbd></dd></div>
+        <div><dt>Attack</dt><dd>Left click or <kbd>J</kbd></dd></div>
+        <div><dt>Ability</dt><dd>Right click or <kbd>C</kbd> <kbd>K</kbd></dd></div>
+        <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>R</kbd> <kbd>L</kbd></dd></div>
+        <div><dt>Taunt</dt><dd><kbd>G</kbd></dd></div>
+        <div><dt>Next life</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dd></div>
+        <div><dt>Training weapons</dt><dd>Scroll or <kbd>V</kbd> <kbd>B</kbd></dd></div>
+        <div><dt>Search the collection</dt><dd><kbd>/</kbd></dd></div>
+        <div><dt>Pause or resume</dt><dd><kbd>P</kbd> <kbd>Esc</kbd></dd></div>
+      </dl>
+      <p>For auto-aim, turn on <b>Play without a mouse</b> in Settings. Press <kbd>Tab</kbd> to switch targets.</p>
+    </section>
+    <section id="touchGuide" hidden>
+      <dl>
+        <div><dt>Move</dt><dd>Drag the left stick</dd></div>
+        <div><dt>Sprint</dt><dd>Push the stick all the way up</dd></div>
+        <div><dt>Aim</dt><dd>Swipe on the right</dd></div>
+        <div><dt>Lock on</dt><dd>Tap Target</dd></div>
+        <div><dt>Attack</dt><dd>Hold Attack</dd></div>
+        <div><dt>Dodge</dt><dd>Tap Roll left or Roll right</dd></div>
+        <div><dt>Ability</dt><dd>Tap when the timer clears</dd></div>
+        <div><dt>Ultimate</dt><dd>Tap the gold lightning bolt</dd></div>
+        <div><dt>Next life</dt><dd>Tap a weapon after a KO</dd></div>
+        <div><dt>Training gear</dt><dd>Tap pause to change gear</dd></div>
+      </dl>
+      <p>Drag the fighter in the lobby to rotate. Tap to taunt. Tap a weapon twice to see its attack.</p>
+    </section>
+    <section id="tipsGuide" hidden>
+      <h3><svg aria-hidden="true"><use href="assets/icons.svg#shield"/></svg>Bring three weapons</h3>
+      <p>Start with slot 1. After a KO, pick your next weapon before you respawn. Try any weapon or perk for free in <b>Test weapons</b>.</p>
+      <h3><svg aria-hidden="true"><use href="assets/icons.svg#bolt"/></svg>Keep swinging</h3>
+      <p>Hits and time charge your ultimate. Kills restore health. Lose an arm and you swing slower. Lose both and you fight with your teeth. You get your limbs back when you respawn.</p>
+      <h3><svg aria-hidden="true"><use href="assets/icons.svg#coin"/></svg>Spend your winnings</h3>
+      <p>Earn a coin for each kill and a bonus for finishing in the top three. Spin for weapons or perks. Each weapon holds one perk. Duplicates can upgrade a perk to level three.</p>
+    </section>
+  </div>
   <button class="btn yellow wide" data-close>Got it</button>
 </dialog>
 
 <dialog id="pause" aria-labelledby="pauseTitle">
   <h2 id="pauseTitle">Paused</h2>
   <p id="pauseNote" hidden>The online match keeps going.</p>
-  <div id="trials" hidden></div>
-  <div id="perkTrials" hidden><h3>Try a perk</h3><div></div><p></p></div>
-  <button id="resume" class="btn yellow wide">Continue</button>
-  <button id="pauseControls" class="btn wide">Controls</button>
-  <button id="pauseSettings" class="btn wide">Settings</button>
-  <button id="quit" class="btn wide">Main menu</button>
+  <button id="resume" class="btn yellow wide" autofocus><svg aria-hidden="true"><use href="assets/icons.svg#play"/></svg>Continue</button>
+  <div id="practiceBody" hidden>
+    <section>
+      <h3>Weapons <span id="trialName" aria-live="polite"></span></h3>
+      <div id="trials" role="group" aria-label="Training weapon" hidden></div>
+      <p id="trialMoves">
+        <span><svg aria-hidden="true"><use href="assets/icons.svg#star"/></svg><b id="trialAbility"></b></span>
+        <span><svg aria-hidden="true"><use href="assets/icons.svg#bolt"/></svg><b id="trialUlt"></b></span>
+      </p>
+    </section>
+    <section id="perkTrials" hidden><h3>Try a perk <span id="trialPerk"></span></h3><div role="group" aria-label="Training perk"></div><p aria-live="polite"></p></section>
+  </div>
+  <div id="pauseActions">
+    <button id="pauseControls" class="btn"><svg aria-hidden="true"><use href="assets/icons.svg#help"/></svg>Controls</button>
+    <button id="pauseSettings" class="btn"><svg aria-hidden="true"><use href="assets/icons.svg#gear"/></svg>Settings</button>
+    <button id="quit" class="btn">Main menu</button>
+  </div>
 </dialog>
 <dialog id="end" class="roomy" aria-labelledby="endTitle">
   <h2 id="endTitle"></h2><p id="endText"></p><p id="prize" hidden><svg><use href="assets/icons.svg#coin"/></svg><b>+<span id="prizeSum"></span></b><span id="prizeNote"></span></p><div id="endCards"></div><p id="endNote" role="status"></p>

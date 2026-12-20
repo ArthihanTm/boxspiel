@@ -14,39 +14,149 @@ const grips = {
   hammer: { palm: [0, .2, 0], brace: [0, -.12, 0] },
   saw:    { palm: [0, -.015, -.18], brace: [.184, .055, .21], tip: [0, 0, 1.37] },
   flame:  { palm: [0, -.19, -.09], brace: [0, -.15, .28], tip: [0, .04, .97] },
-  laser:  { palm: [0, -.145, .18], brace: [0, .01, .45], tip: [0, .15, .69] },
+  laser:  { palm: [0, -.17, .18], brace: [0, -.063, .48], tip: [0, .15, .69] },
   duck:   { palm: [0, -.07, .17], tip: [0, .26, .63] },
-  bone:   { palm: [0, -.15, -.02], brace: [0, -.045, .35], tip: [0, .035, .92] },
+  bone:   { palm: [0, -.175, -.02], brace: [0, -.085, .4], tip: [0, .035, .92] },
   pistol: { palm: [0, -.1, -.01], tip: [0, .08, .5] },
   nailer: { palm: [0, -.14, .02], brace: [0, -.14, .3], tip: [0, .05, .76] },
-  bees:   { palm: [0, -.14, 0], brace: [0, -.065, .32], tip: [0, .09, .5] },
+  bees:   { palm: [0, -.16, 0], brace: [0, -.13, .32], tip: [0, .09, .5] },
   guitar: { palm: [0, -.045, .04], brace: [0, .015, .47], tip: [0, .055, 1.065] },
   tesla:  { palm: [0, 0, -.035], tip: [0, 0, 1.04] },
-  gnome:  { palm: [0, -.16, .08], brace: [0, -.085, .51], tip: [0, .05, .74] },
+  gnome:  { palm: [0, -.19, .08], brace: [0, -.14, .49], tip: [0, .05, .74] },
   lance:  { palm: [0, 0, 0], tip: [0, 0, 1.45] },
   plunger: { palm: [0, 0, .06], tip: [0, 0, .98] },
   trident: { palm: [0, 0, .01], tip: [0, 0, 1.36] },
   shark:   { palm: [0, .02, -.1], brace: [.07, -.13, .5], tip: [0, 0, 1.2] },
   stapler: { palm: [0, -.1, .07], tip: [0, .03, .72] },
-  bowling: { palm: [0, -.14, .17], brace: [.21, -.03, .3], tip: [0, .1, .52] },
+  bowling: { palm: [-.14, -.135, .19], brace: [.14, -.135, .31], tip: [0, .1, .52] },
   voodoo:  { palm: [0, -.06, .13], brace: [.2, .1, .06], tip: [0, .16, .22] },
   mower:   { palm: [0, 0, 0], brace: [.2, 0, 0], tip: [0, -.56, 1.36] },
   goose:   { palm: [0, -.05, .01] },
-  moon:    { palm: [0, .11, 0], brace: [0, -.09, 0] },
+  moon:    { palm: [0, .144, 0], brace: [0, -.128, 0] },
   baguette: { palm: [0, .02, 0] },
   cactus:  { palm: [0, .02, 0] },
   magnet:  { palm: [0, -.02, 0] },
   zombie:  { palm: [0, .12, 0] },
   mirror:  { palm: [0, .12, 0] },
   blowgun: { palm: [0, -.05, .2], brace: [0, -.06, .5], tip: [0, 0, 1.02] },
-  jack:    { palm: [0, -.19, .08], brace: [.2, -.08, .16], tip: [0, 0, .8] },
-  roo:     { palm: [0, -.14, -.1], brace: [.14, -.22, .06], tip: [0, .11, .7] },
+  jack:    { palm: [0, -.24, .015], brace: [.18, -.16, .26], tip: [0, 0, .8] },
+  roo:     { palm: [0, -.16, -.1], brace: [.14, -.22, .16], tip: [0, .11, .7] },
   snow:    { palm: [0, -.2, .02], brace: [0, -.15, .42], tip: [0, .02, .7] },
-  icecream: { palm: [0, -.16, .12], brace: [0, -.16, .48], tip: [0, .08, .82] },
+  icecream: { palm: [0, -.18, .055], brace: [0, -.18, .54], tip: [0, .08, .82] },
   scythe:  { palm: [.02, .3, 0], brace: [0, -.16, 0] },
 };
 export const GUNS = new Set(Object.keys(grips).filter(id => grips[id].tip));
 export const braced = id => !!grips[id]?.brace;
+
+// Grundhaltung auf dem Podest. Griffhöhe und Abstand sind in Körperkoordinaten,
+// alle Kontaktpunkte bleiben im lokalen Raum der jeweiligen Waffe.
+//                        Seite  Höhe  Vorne  Größe  Drehung um den Stiel
+const upright = {
+  wood:    [.29, 1.25, .545, 1.09, -.51],
+  axe:     [.37, 1.18, .65, .91, -.24],
+  hammer:  [.328, 1.15, .62, .975, -.29],
+  scythe:  [.277, 1.25, .54, .94, 0],
+  moon:    [.342, 1.15, .59, .91, .49],
+  shield:  [.38, 1.02, .49, 1, .17],
+  pizza:   [.49, .86, .4, 1, .24],
+  hook:    [.47, 1.03, .39, 1.03, -.38],
+  goose:   [.52, .98, .39, .9, -.17],
+  machete: [.505, 1.065, .41, 1, .21],
+  pan:     [.475, 1.08, .39, 1.04, .3],
+  cactus:  [.55, 1.04, .39, .94, .24],
+  mirror:  [.51, 1.02, .39, .99, .32],
+};
+// Zweihändig vor der Brust oder mit dem Lauf nach oben neben der Schulter.
+//                     Seite  Höhe  Vorne  Größe  Richtung (horizontal, vertikal)
+const carry = {
+  pistol:  [.425, 1.15, .45, 1.13, -.35, .46],
+  stapler: [.42, 1.04, .34, .98, -.16, .27],
+  plunger: [.39, 1.04, .34, .94, -.16, 1.16],
+  lance:   [.44, .93, .36, .92, .025, 1.47],
+  trident: [.42, .94, .36, .94, .025, 1.43],
+  tesla:   [.41, 1.05, .34, .97, -.14, 1.17],
+  duck:    [.5, .93, .41, 1, -.09, .04],
+  bowling: [.19, .94, .45, 1, .26, .03],
+  voodoo:  [.204, .94, .47, 1.09, .15, .01],
+  shark:   [.31, .98, .39, .93, 1.07, .2],
+  jack:    [.25, .89, .4, .9, .78, .05],
+  roo:     [.22, .78, .47, .82, .8, 0],
+  icecream:[.104, .739, .525, .736, 1.54, -.01],
+  blowgun: [.31, 1.06, .42, 1, 1.55, .52],
+  guitar:  [.32, .94, .43, 1.02, 1.48, .59],
+  laser:   [.3, .86, .45, .94, 1.23, .08],
+  snow:    [.31, .88, .44, .96, 1.19, .1],
+  bees:    [.27, .879, .46, .99, 1.15, .08],
+  gnome:   [.3, .91, .43, .98, 1.02, .1],
+  flame:   [.31, .93, .43, 1, 1.23, .19],
+  saw:     [.32, .94, .41, .9, .83, .5],
+};
+export function restingAngle(id) {
+  if (id === 'mower') return .69;
+  if (id === 'scythe') return -.36;
+  if (id === 'voodoo' || id === 'bowling') return .18;
+  if (id === 'axe' || id === 'hammer' || id === 'moon') return -.75;
+  if (GUNS.has(id) && braced(id)) return id === 'saw' ? .22 : .38;
+  if (id === 'shield' || id === 'pizza') return -.44;
+  return -.59;
+}
+
+const ready = V(), aim = V();
+export function present(g, id, k, a, time) {
+  if (id === 'mower') return;
+  const gun = GUNS.has(id), both = braced(id);
+  const [x, y, z, scale, turn, lift] = gun
+    ? carry[id] ?? [.28, .96, .42, 1, 1.22, .2]
+    : upright[id] ?? [.475, 1.07, .4, 1.03, .15];
+  const taunt = a?.kind === 'taunt' ? ease(clamp(Math.min(a.t, a.time - a.t) / .28)) : 0;
+  const attack = swinging(a), wave = taunt * Math.sin(time * 11);
+  ready.set(k * x, y, z);
+  if (gun) {
+    aim.set(-k * turn, lift, 1);
+    if (id === 'icecream' || id === 'voodoo' || id === 'roo' || id === 'duck') {
+      ready.x -= k * .11 * taunt;
+      ready.y += wave * .04;
+      aim.y += wave * .19;
+    } else if (both) {
+      ready.y += taunt * .09 + wave * .047;
+      aim.y += taunt * .26 + wave * .14;
+    } else {
+      ready.x += k * .09 * taunt;
+      ready.y += .2 * taunt;
+      aim.y += taunt * 1.24 + wave * .3;
+    }
+    if (id === 'trident' || id === 'tesla') g.tilt = -k * .55 * (1 - attack);
+    // Die Puppe blickt auf dem Podest ins Publikum, im Kampf zum Besitzer.
+    if (id === 'voodoo') { g.turn = Math.PI; g.flipped = true; g.jab ??= 0; }
+  } else {
+    const long = LONG.has(id) || both, guard = id === 'shield';
+    const rise = long ? .14 : guard || id === 'pizza' ? .17 : .15;
+    ready.y += taunt * rise + wave * .04;
+    ready.z += guard ? taunt * .1 + wave * .07 : 0;
+    const sway = guard ? 0 : long ? .042 : .072;
+    aim.set(k * ((long || guard ? 0 : .055) + wave * sway), 1, 0);
+    g.turn = -k * turn * (1 - attack);
+    if (id === 'scythe' && g.twist) g.twist *= .34;
+    if (id === 'moon') g.twist = k * attack * .19;
+  }
+  // Beim Wechsel kurz anheben und am Ende etwas nachfedern. Beide Pfoten
+  // folgen dem Griff, auch während sich die Figur auf dem Podest dreht.
+  if (a?.kind === 'equip') {
+    const t = clamp(a.t / a.time), lift = (1 - t) ** 2 * (1 - 5 * t);
+    ready.y -= lift * .17;
+    ready.z += lift * .035;
+    if (gun) aim.y -= lift * .23;
+  }
+  // Auch beim Jubeln bleiben beide Hände am Griff. Vor dem Treffer gleitet
+  // das Modell in die Kampfpose und nach dem Durchziehen wieder zurück.
+  g.both = both;
+  g.cheer = taunt * (id === 'pistol' ? .28 : .425);
+  g.hand.lerp(ready, 1 - attack);
+  if (id === 'icecream' || id === 'roo') g.hand.y = ready.y + .046 * attack;
+  const point = id === 'blowgun' ? .64 : 1;
+  g.dir.normalize().lerp(aim.normalize(), 1 - attack * point);
+  g.scale = scale;
+}
 
 // Schildstoß und Lanzenstich beschleunigen bis zum Treffer, statt von
 // einem Bild zum nächsten aus der Deckung nach vorne zu springen.
@@ -99,7 +209,7 @@ export function reap(k, u, hand, dir, on) {
 
 // Die Fläche am Hammer und beide Axtschneiden sind entlang +X modelliert.
 // Erst um den Stiel drehen, dann mit dem Stiel durch den Schlagbogen führen.
-export function hold(model, id, hand, dir, scale, tilt = 0, turn = 0, edge = null) {
+export function hold(model, id, hand, dir, scale, tilt = 0, turn = 0, edge = null, paw = -1) {
   const gun = GUNS.has(id), palm = grips[id]?.palm;
   model.scale.setScalar(scale);
   model.quaternion.setFromUnitVectors(gun ? Z : Y, dir.normalize());
@@ -111,7 +221,11 @@ export function hold(model, id, hand, dir, scale, tilt = 0, turn = 0, edge = nul
   if (turn) model.rotateY(turn);
   if (tilt) model.rotateZ(tilt);
   model.position.copy(hand);
-  if (palm) model.position.sub(offset.fromArray(palm).multiplyScalar(scale).applyQuaternion(model.quaternion));
+  if (palm) {
+    offset.fromArray(palm);
+    if (id === 'bowling') offset.x *= -paw;
+    model.position.sub(offset.multiplyScalar(scale).applyQuaternion(model.quaternion));
+  }
 }
 
 export function support(model, id, out, side) {

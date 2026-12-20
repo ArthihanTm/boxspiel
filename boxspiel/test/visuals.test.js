@@ -4,6 +4,10 @@ import { T, V } from '../js/art.js';
 import { BOXERS } from '../js/roster.js';
 import { gladiator } from '../js/brawl/gladiator.js';
 import { makeHands } from '../js/brawl/hands.js';
+import { restingAngle } from '../js/brawl/grip.js';
+import { iconModel } from '../js/brawl/models.js';
+import { PERKS } from '../js/brawl/perks.js';
+import { perkModel } from '../js/brawl/perk-icons.js';
 import { indexOf, WEAPONS } from '../js/brawl/weapons.js';
 
 const fighter = id => ({ skin: 0, weapon: indexOf(id), hp: 100, alive: true, yaw: 0, pitch: 0, lost: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 });
@@ -15,6 +19,63 @@ function visible(root, name) {
 }
 const position = (root, name) => visible(root, name).getWorldPosition(V());
 const attack = (f, t) => ({ ...WEAPONS[f.weapon].atk, kind: 'atk', t, n: 1 });
+
+test('Weapon and perk thumbnails share a centered, padded frame', () => {
+  function check(id, build) {
+    const cell = new T.Group();
+    build(cell);
+    const box = new T.Box3().setFromObject(cell, true), size = box.getSize(V());
+    assert.ok(!box.isEmpty() && box.getCenter(V()).length() < 1e-5, id + ' center');
+    assert.ok(Math.abs(Math.max(size.x, size.y) - .92) < 1e-4, id + ' margins');
+  }
+  WEAPONS.forEach(({ id }, i) => check(id, cell => iconModel(cell, i)));
+  for (const { id } of PERKS) check(id, cell => perkModel(cell, id));
+});
+
+test('Lobby grips stay attached, apart on screen and continuous through each preview', () => {
+  const actor = gladiator(new T.Scene()), view = V(0, .162, 1).normalize();
+  for (const { id, atk } of WEAPONS) {
+    const f = fighter(id);
+    let grip;
+    for (const act of [{ kind: 'equip', time: .32 }, { kind: 'taunt', time: 1.3 }, { kind: 'atk', time: Math.max(.55, atk.time), wind: Math.max(.18, atk.wind), n: 1 }]) {
+      let prev;
+      for (let frame = 0; frame <= 40; frame++) {
+        const t = act.t = act.time * frame / 40;
+        actor.update({ ...f, act, yaw: restingAngle(id) + .043 * Math.sin(t * .83) }, 1 / 60, t, { exact: true, preview: true });
+        const l = position(actor.holder, 'pawL'), r = position(actor.holder, 'pawR');
+        const at = visible(actor.holder, id).worldToLocal(r.clone());
+        const tag = `${id} ${act.kind} frame ${frame}`, gap = V().subVectors(l, r);
+        grip ??= at;
+        assert.ok(grip.distanceTo(at) < 1e-5, tag + ' grip');
+        assert.ok(gap.length() > .22 && gap.addScaledVector(view, -gap.dot(view)).length() > .14, tag + ' paws overlap');
+        if (prev) assert.ok(Math.max(prev.l.distanceTo(l), prev.r.distanceTo(r)) < .24, tag + ' sudden jump');
+        prev = { l, r };
+      }
+    }
+  }
+});
+
+test('First-person idle weapons leave the crosshair clear on portrait and landscape screens', () => {
+  const hands = makeHands(), p = V();
+  for (const [w, h] of [[1366, 768], [568, 320], [390, 844], [360, 800], [320, 568], [768, 1024]]) {
+    for (const { id } of WEAPONS) {
+      hands.update(fighter(id), 1, 0, w / h);
+      hands.render({ clearDepth() {}, render(scene, cam) {
+        scene.updateMatrixWorld(true); cam.updateMatrixWorld(true);
+        let distance = Infinity;
+        visible(scene, id).traverseVisible(mesh => {
+          if (!mesh.isMesh) return;
+          const points = mesh.geometry.attributes.position;
+          for (let i = 0; i < points.count; i++) {
+            p.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld).project(cam);
+            distance = Math.min(distance, Math.hypot(p.x * w, p.y * h) / 2);
+          }
+        });
+        assert.ok(Number.isFinite(distance) && distance > 18, `${id} at ${w} × ${h}`);
+      } });
+    }
+  }
+});
 
 test('Pistol and shield keep the free paw clear in both preview animations', () => {
   const actor = gladiator(new T.Scene());
