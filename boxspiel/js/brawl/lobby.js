@@ -57,7 +57,8 @@ function shelf(grid) {
     if (!width || !height) return;
     const gap = parseFloat(getComputedStyle(grid).rowGap);
     const cols = Math.max(3, Math.round((width + gap) / Math.max(51, Math.min(70, (width + gap) / 6))));
-    const target = Math.min((width + gap) / cols, 60);
+    // Im Hochformat zählt der Überblick: lieber eine Reihe mehr als größere Kacheln
+    const target = Math.min((width + gap) / cols, innerHeight > innerWidth && height < 300 ? 51 : 60);
     const rows = Math.max(1, Math.min(Math.floor((height + gap) / (37.5 + gap)), Math.round((height + gap) / target)));
     grid.style.setProperty('--cols', cols);
     grid.style.setProperty('--rows', rows);

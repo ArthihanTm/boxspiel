@@ -283,6 +283,12 @@ try {
 
   // Hochformat mit Touch
   const c = await page({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }); await c.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await c.reload();
+  // Auch mit sichtbarer Browserleiste stehen genug Waffen zur Wahl
+  for (const [height, rows] of [[780, 4], [664, 4], [553, 3]]) {
+    await c.setViewportSize({ width: 390, height });
+    await until(c, n => Number(document.getElementById('weapons').style.getPropertyValue('--rows')) >= n, rows);
+  }
+  await c.setViewportSize({ width: 390, height: 780 });
   await c.locator('#controls').tap(); assert(await c.locator('#touchGuide').isVisible()); await c.locator('#help .close').tap();
   await shot(c, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(c, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(c, 'touch');
   assert(await c.locator('#stick').isVisible(), 'Touch-Knöpfe sichtbar');
