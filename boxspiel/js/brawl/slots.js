@@ -4,7 +4,6 @@ import { $, showDialog } from '../menu.js';
 import { WEAPONS, RARITY, SORTED } from './weapons.js';
 import { COST, draw, owns, perkLevel } from './collection.js';
 import { PERKS, PERK_COST, REFUND, LEVELS, drawPerk, perkText } from './perks.js';
-import { perkIcon } from './perk-icons.js';
 import { slotSound } from './sounds.js';
 import { slotEffects } from './slot-effects.js';
 
@@ -12,8 +11,8 @@ export function slotMachine({ view, state, spin, done }) {
   const KINDS = {
     weapon: { cost: COST, name: 'Weapon', draw, list: SORTED, item: i => WEAPONS[i], image: i => view.weapon(i), has: owns, idle: 'Spin for a weapon', once: 'One weapon per spin. Duplicates possible.', use: 'Equip',
       news: r => r.fresh ? 'New unlock!' : 'Already owned', rules: 'Each spin gives you one weapon. Every weapon in the same tier has an equal chance to drop. You can get duplicates.' },
-    perk: { cost: PERK_COST, name: 'Perk', draw: drawPerk, list: [...PERKS.keys()], item: i => PERKS[i], image: i => perkIcon(PERKS[i].id), has: perkLevel, idle: 'Spin for a perk', once: 'One perk per spin. Duplicates make it stronger.', use: 'Put on a weapon',
-      news: r => r.refund ? `Already maxed, ${r.refund} coins back` : r.fresh ? 'New perk!' : `Now level ${r.level}`, rules: `Each spin gives you one perk. Every perk in the same tier has an equal chance to drop. Duplicates raise its level up to ${LEVELS}. After that you get ${REFUND} coins back.` },
+    perk: { cost: PERK_COST, name: 'Perk', draw: drawPerk, list: [...PERKS.keys()], item: i => PERKS[i], image: view.perk, has: perkLevel, idle: 'Spin for a perk', once: 'One perk per spin. Duplicates make it stronger.', use: 'Use perk',
+      news: r => r.refund ? `Max level · +${r.refund} coins` : r.fresh ? 'New perk!' : `Now level ${r.level}`, rules: `Each spin gives you one perk. Every perk in the same tier has an equal chance to drop. Duplicates raise its level up to ${LEVELS}. After that you get ${REFUND} coins back.` },
   };
   let kind = KINDS.weapon;
   const dialog = $('slots'), fx = slotEffects($('slotFX'));

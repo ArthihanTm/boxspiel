@@ -1,43 +1,393 @@
-// Gezeichnete Symbole der Perks, 64 × 64, im Stil der Waffenbilder: dicke Kontur, flache Farben.
-const drop = (x, y, s, c = '#ff3b52') => `<path fill="${c}" d="M${x} ${y}c${4 * s} ${6 * s} ${6 * s} ${9 * s} ${6 * s} ${13 * s}a${6 * s} ${6 * s} 0 0 1-${12 * s} 0c0-${4 * s} ${2 * s}-${7 * s} ${6 * s}-${13 * s}Z"/>`;
-const bone = (x, y, a, s = 1) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})"><path fill="#fff6e3" d="M-14-4a6 6 0 1 1 3-7 6 6 0 0 1 3 7h16a6 6 0 1 1 3-4 6 6 0 1 1 0 8 6 6 0 1 1-3 4H-8a6 6 0 1 1-6-1 6 6 0 0 1 0-7Z"/></g>`;
-const heart = (x, y, s, c = '#ff3b52') => `<path transform="translate(${x} ${y}) scale(${s})" fill="${c}" d="M0 14C-13 5-15-1-14-6c1-8 11-9 14-1 3-8 13-7 14 1 1 5-1 11-14 20Z"/>`;
-const bomb = (x, y, r, c = '#3a3560') => `<path fill="none" d="M${x + r * .6} ${y - r * .7}q${r * .3}-${r * .8} ${r * .9}-${r * .6}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><path fill="none" stroke="#fff" stroke-width="3" d="M${x - r * .55} ${y - r * .1}q0-${r * .4} ${r * .4}-${r * .45}"/><circle cx="${x + r * 1.5}" cy="${y - r * 1.25}" r="${r * .28}" fill="#ffc93d"/>`;
-const burst = (c, k = 1) => `<path fill="${c}" transform="translate(32 32) scale(${k})" d="m0-28 7 13 14-8-3 15 12 6-12 8 5 14-15-4-8 13-7-14-15 5 5-14-13-8 13-7-5-14 15 6Z"/>`;
-const bolt = (x, y, s, c = '#ffc93d') => `<path transform="translate(${x} ${y}) scale(${s})" fill="${c}" d="M4-20-12 4h9l-5 16L13-5H3Z"/>`;
-const eyes = (x, y, g, r = 3.4) => `<g fill="#1b1f3b" stroke="none"><circle cx="${x - g}" cy="${y}" r="${r}"/><circle cx="${x + g}" cy="${y}" r="${r}"/></g>`;
+// Die Perks sind kleine Requisiten mit derselben Beleuchtung, Kontur und
+// Kamera wie die Waffen. Eine Aufnahme pro Modell reicht für alle Menüs.
+import { T, C, group, add, oval, rbox, band, tube, line, bake, starShape } from '../art.js';
+import { fitIcon } from '../props.js';
 
-const ICONS = {
-  sharp: '<path fill="#dfe6ff" d="M50 8c2 18-8 30-24 38l-8-8C26 24 36 14 50 8Z"/><path fill="#b0703c" d="m15 35 14 14-5 5-14-14Z"/><path fill="#8a4f2a" d="m12 43 9 9-7 7-9-9Z"/><path stroke="#fff" fill="none" d="M43 18c-3 8-8 14-15 19"/>',
-  light: '<path fill="#fff6e3" d="M54 8C30 8 14 22 14 42c22 4 40-8 40-34Z"/><path fill="none" d="M44 18 8 56M30 33l-1-11M24 39l14-1"/>',
-  quick: '<circle cx="34" cy="36" r="20" fill="#fff6e3"/><path fill="#ff6a3d" d="M28 8h12v7H28Z"/><path fill="none" d="M34 36V24M34 36l8 5M4 26h8M2 36h8M4 46h8"/>',
-  vampire: '<path fill="#ff8fa0" d="M8 20c10-9 18-8 24-3 6-5 14-6 24 3-4 14-14 20-24 20S12 34 8 20Z"/><path fill="#fff" d="M19 25h9l-4 14ZM36 25h9l-5 14Z"/>' + drop(24, 42, .75) + drop(41, 40, 1),
-  heavy: '<path fill="#8fa4d8" d="M12 12h30v22H12Z"/><path fill="#b0703c" d="M23 34h8v23h-8Z"/><path fill="none" d="M48 13l10-4M49 23h11M48 33l10 4"/>',
-  bonesaw: bone(34, 46, -14, 1.1) + '<path fill="#dfe6ff" d="M6 14h40v10l-4 5-4-5-4 5-4-5-4 5-4-5-4 5-4-5-4 5-4-5Z"/><path fill="#ff6a3d" d="M46 9h12v20H46Z"/>',
-  slip: '<path fill="#e2203f" d="M6 50c0-7 12-9 26-9s27 2 27 9-12 8-27 8S6 57 6 50Z"/><path fill="#ffc93d" d="M16 12c2 16 12 25 32 22 4 0 5 6 1 8C28 48 11 36 10 14c0-4 6-5 6-2Z"/><path fill="none" d="M34 12q6-4 10 2M42 22q6-4 10 2"/>',
-  sauce: '<path fill="#e2203f" d="M22 24h20c4 5 5 10 5 16v14c0 3-2 5-5 5H22c-3 0-5-2-5-5V40c0-6 1-11 5-16Z"/><path fill="#5fd35f" d="M26 6h12v18H26Z"/><path fill="#ffc93d" d="M32 33c7 6 8 10 8 13a8 8 0 0 1-16 0c0-4 3-5 3-8 2 1 3 2 4 4 1-3 2-5 1-9Z"/>',
-  adrenaline: heart(30, 33, 1.65) + '<path fill="none" stroke="#fff" d="M10 32h11l4-9 7 18 5-9h12"/><path fill="none" d="M55 18l5-6M58 28h5"/>',
-  hype: '<path fill="#ffc93d" d="M10 26 44 10v40L10 38Z"/><path fill="#ff6a3d" d="M6 24h10v16H6Z"/><path fill="#fff6e3" d="M17 40h9l3 15h-8Z"/><path fill="none" d="M51 20l8-5M53 30h9M51 40l8 5"/>',
-  parts: '<path fill="#57c65a" d="M8 12c9-5 15-2 18 5l8 15-11 7-11-17c-4 2-9-4-4-10Z"/><path fill="#b5653a" d="m38 26 13 17c6-2 11 4 8 10-6 7-15 6-19 0L28 35Z"/><path stroke="#fff6e3" stroke-width="3" fill="none" d="m24 41 4 4M29 36l5 6M35 32l5 5"/>',
-  sender: '<path fill="#57c65a" d="M30 22h12V10c0-5 7-5 7 0v9c8-2 12 4 11 12-2 11-11 16-21 14l-9-2Z"/><path fill="#e2203f" d="M24 21h7v24h-7Z"/><path fill="none" d="M4 24h12M2 33h14M4 42h12"/>',
-  chicken: '<path fill="#e2203f" d="M25 14c-2-8 6-9 7-3 3-6 11-2 7 4Z"/><path fill="#fff6e3" d="M20 24c0-16 24-16 24 0 8 4 10 28-12 28S12 28 20 24Z"/><path fill="#ffb32a" d="M27 29h10l-5 8Z"/><path fill="none" d="M27 52v7M37 52v7"/><path stroke="none" fill="#6ec8ff" d="M50 12c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10Z"/>' + eyes(32, 23, 5, 2.6),
-  loan: '<path fill="#4f8fe0" d="M6 42C10 18 34 8 38 8c-2 8 0 14 8 22 6 4 12 8 12 12Z"/><path fill="#fff6e3" d="M14 42h36c-2 6-9 9-18 9s-16-3-18-9Z"/><circle cx="47" cy="47" r="11" fill="#ffc93d"/><path fill="none" d="M50 43c-5-3-9 3-3 4s3 7-3 4M47 39v16"/>',
-  corpse: burst('#ffb22e') + '<path fill="#fff6e3" d="M20 30c0-17 24-17 24 0 0 5-2 7-5 8v7H25v-7c-3-1-5-3-5-8Z"/>' + eyes(32, 30, 5, 3.6) + '<path fill="none" d="M29 45v-4M35 45v-4"/>',
-  meat: '<path fill="#8fa4d8" d="M32 5c8 5 15 7 23 7 1 24-6 38-23 47C15 50 8 36 9 12c8 0 15-2 23-7Z"/><path fill="#e0526a" d="M22 24c7-8 23-3 22 9-1 9-13 14-20 7-5-5-6-11-2-16Z"/><circle cx="33" cy="32" r="5" fill="#fff6e3"/>',
-  grudge: '<circle cx="32" cy="33" r="25" fill="#ff5a4a"/><path fill="none" d="m14 22 13 7M50 22l-13 7M21 48q11-9 22 0"/><path fill="none" stroke="#fff" stroke-width="3" d="M15 41q1 5 4 8"/>' + eyes(32, 33, 10, 3.6),
-  pinata: '<path fill="none" d="M32 3v10"/><path fill="#ff5fa8" d="m32 10 8 12 14-1-7 12 7 12-14-1-8 13-8-13-14 1 7-12-7-12 14 1Z"/><circle cx="32" cy="33" r="9" fill="#ffc93d"/><path fill="#35d0c8" d="m8 50 6 3-3 6-6-3ZM52 54l6-3 3 6-6 3Z"/>',
-  rope: '<path fill="none" stroke-width="11" d="M4 42c8-18 14 12 22-2s12 14 20-2 10 2 14-4"/><path fill="none" stroke="#ff8fa0" stroke-width="5" d="M4 42c8-18 14 12 22-2s12 14 20-2 10 2 14-4"/><path fill="#b0703c" d="M8 20h7v38H8ZM49 14h7v42h-7Z"/>',
-  crowd: '<path fill="#e2203f" d="M12 28h40v28H12Z"/><path fill="#ff6b76" d="M8 19h48v11H8Z"/><path fill="#ffc93d" d="M28 19h8v37h-8Z"/><path fill="#ffc93d" d="M32 19C22 21 14 14 20 8s12 3 12 11c0-8 6-17 12-11s-2 13-12 11Z"/>',
-  potato: '<path fill="#c98a4b" d="M12 30c2-14 18-20 30-14s14 22 8 32-22 12-31 5-9-13-7-23Z"/><path stroke-width="3" fill="none" d="M24 46q8 5 15-2M44 26l3 3"/>' + eyes(31, 34, 8, 3.4) + '<path fill="none" d="M40 15q2-8 9-7"/><circle cx="52" cy="8" r="5" fill="#ffc93d"/>',
-  laugh: bomb(27, 37, 19) + '<path fill="#ff5a6e" d="M16 41h22c-2 8-6 11-11 11s-9-3-11-11Z"/><path stroke="#fff" fill="none" stroke-width="3" d="m18 32 4-4 4 4M30 32l4-4 4 4"/>',
-  encore: '<path fill="#b17bff" d="M32 8a24 24 0 1 1-22 14l9 4a14 14 0 1 0 13-8v8L17 13 32 1Z"/>' + bolt(33, 33, .62),
-  nine: '<path fill="#f3a04a" d="M10 10 23 18h18l13-8v28c0 12-10 19-22 19S10 50 10 38Z"/><path fill="none" d="M4 36h10M50 36h10M6 45l9-2M49 43l9 2M27 44q5 5 10 0"/><path fill="#ff8fa0" d="M28 37h8l-4 5Z"/>' + eyes(32, 31, 9, 3.6),
-  headless: '<path fill="#fff6e3" d="M14 38c0-9 8-12 18-12s18 3 18 12c0 13-8 18-18 18s-18-5-18-18Z"/><path fill="#e2203f" d="M23 27c0-5 18-5 18 0 0 4-18 4-18 0Z"/><path fill="none" d="M26 56v6M38 56v6"/><path fill="none" d="M15 37 6 31M49 37l9-6"/>' + drop(24, 4, .8) + drop(34, 1, 1.1) + drop(44, 6, .7),
-  final: burst('#ff6a3d') + '<path fill="#fff6e3" d="M17 27C9 22 9 13 13 8c2 6 6 9 13 10ZM47 27c8-5 8-14 4-19-2 6-6 9-13 10Z"/><path fill="#5fd35f" d="M16 31c0-18 32-18 32 0v10c0 7-7 11-16 11s-16-4-16-11Z"/><path fill="#7d0c24" d="M23 38h18c0 11-18 11-18 0Z"/><path fill="#fff" stroke-width="2" d="M25 38h5l-2 5ZM34 38h5l-3 5Z"/><path fill="none" d="m21 24 8 4M43 24l-8 4"/>' + eyes(32, 31, 7, 2.8),
-};
-const made = new Map();
-export function perkIcon(id) {
-  if (!made.has(id)) made.set(id, 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g stroke="#1b1f3b" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">${ICONS[id]}</g></svg>`));
-  return made.get(id);
+const sides = [-1, 1], TAU = 2 * Math.PI;
+const { red, yellow, teal, white, ink, cream, steel, pink, purple, blue, coral } = C;
+const plum = 0x4a3875, navy = 0x465484, ruby = 0xb5183e, mint = 0x92fff1, green = 0x83cf52;
+const box = (g, color, pos, w, h, d, r = .02, stroke = 2) => add(g, rbox(w, h, d, r), color, pos, undefined, stroke);
+const bead = (g, c, pos, r, stroke = 1.5) => oval(g, c, pos, [r, r, r], stroke, 12);
+function disc(g, c, pos, r, depth, stroke = 2) {
+  const o = add(g, band(r, depth, .018), c, pos, undefined, stroke);
+  o.rotation.x = Math.PI / 2;
+  return o;
 }
-export const drawn = Object.keys(ICONS);
+function plate(g, color, points, z = 0, depth = .1, stroke = 2.7) {
+  const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
+  const geo = depth ? new T.ExtrudeGeometry(shape, { depth, bevelSize: .012, bevelThickness: .014, bevelSegments: 2 })
+    : new T.ShapeGeometry(shape);
+  return add(g, geo, color, [0, 0, z - depth / 2], undefined, stroke);
+}
+const paint = (g, color, points, z) => plate(g, color, points, z, 0, 0);
+const shine = (g, p, r = .07) => add(g, starShape(4, r, .35), white, p, undefined, 0);
+function look(g, x, y, z, size = 1, angry = false) {
+  for (const k of sides) {
+    const eye = group(g, [x * k, y, z]);
+    eye.scale.setScalar(size);
+    oval(eye, ink, [0, 0, 0], [.046, .068, .036], 0, 12);
+    bead(eye, white, [-.01, .023, .031], .016, 0);
+    if (angry) box(eye, ink, [0, .069, .021], .181, .043, .034, .014, 0).rotation.z = k * .43;
+  }
+}
+function rays(g, x, y, direction, c = yellow) {
+  for (const k of [-1, 0, 1]) {
+    const w = k ? .139 : .217;
+    box(g, c, [x + direction * w / 2, y + k * .136, .012], w, .043, .049, .02, 1.3).rotation.z = direction * k * .26;
+  }
+}
+function spark(g, p) {
+  const s = group(g, p);
+  add(s, starShape(7, .146, .51), coral, undefined, undefined, 2);
+  add(s, starShape(6, .107, .55), yellow, [0, 0, .01], undefined, 0);
+  bead(s, white, [0, 0, .026], .044, 0);
+}
+function fuse(g, y) {
+  const stem = group(g, [.108, y, 0]);
+  stem.rotation.z = -.39;
+  add(stem, band(.093, .106), navy);
+  line(stem, [[0, .051, 0], [.051, .201, 0], [.188, .19, 0]], .025, 0xdfa05c, 1.6);
+  spark(stem, [.188, .19, 0]);
+}
+function drop(g, p, r, c = red) {
+  const d = group(g, p);
+  d.scale.setScalar(r);
+  oval(d, c, [0, 0, 0], [1, 1, .9], 1.7, 14);
+  add(d, tube(.035, 1.86, .918, 16), c, [0, 1.33, 0], undefined, 1.65);
+  oval(d, white, [-.34, .33, .78], [.16, .31, .09], 0, 10);
+}
+function chicken(g) {
+  oval(g, cream, [0, -.097, 0], [.31, .268, .221], 2.8, 20);
+  for (const k of sides) {
+    box(g, 0xff8c29, [k * .105, -.361, .014], .053, .123, .052);
+    oval(g, 0xffad30, [k * .132, -.432, .059], [.085, .038, .085], 1.9, 12);
+    oval(g, white, [k * .293, -.067, 0], [.091, .169, .114], 2.1, 14).rotation.z = -k * .92;
+  }
+}
+
+const models = {
+  sharp(g) {
+    plate(g, navy, [[-.115, -.11], [-.115, .32], [.026, .594], [.125, .31], [.101, -.11]]);
+    paint(g, 0xb2defb, [[-.108, -.088], [-.109, .317], [.022, .57], [.013, .298], [.008, -.088]], .066);
+    paint(g, white, [[.022, .58], [.126, .313], [.097, -.1], [.052, -.1], [.081, .302]], .066);
+    add(g, band(.068, .389), ruby, [0, -.311, 0]);
+    for (const y of [-.424, -.343, -.262, -.181]) add(g, band(.074, .05), coral, [0, y, 0], undefined, 0).rotation.z = -.22;
+    box(g, yellow, [0, -.111, 0], .48, .085, .169, .026, 2.6);
+    add(g, band(.091, .072), yellow, [0, -.5, 0]);
+    bead(g, teal, [0, -.111, .084], .06);
+    shine(g, [.137, .243, .086], .099);
+    g.rotation.set(.09, -.27, -.64, 'ZYX');
+  },
+  light(g) {
+    const plume = [[0, -.35], [-.14, -.22], [-.205, -.025], [-.132, -.047], [-.216, .052], [-.214, .187], [-.1, .391], [.112, .59], [.196, .363], [.176, .269], [.096, .204], [.181, .213], [.16, .026], [.07, -.046], [.148, -.03], [.091, -.217]];
+    plate(g, 0x88dafa, plume, 0, .055);
+    paint(g, white, [[-.019, -.278], [-.139, -.206], [-.19, -.047], [-.107, -.075], [-.204, .061], [-.203, .178], [-.094, .372], [.108, .58], [.001, .211]], .046);
+    line(g, [[-.05, -.514, .048], [0, -.038, .049], [.05, .282, .047]], .023, plum, 0);
+    box(g, yellow, [-.042, -.442, .05], .082, .164, .067).rotation.z = -.12;
+    g.rotation.set(.08, -.17, -.54);
+    shine(g, [.32, .305, .05], .091);
+  },
+  quick(g) {
+    const dial = group(g); dial.rotation.z = -.17;
+    add(dial, band(.069, .154), navy, [0, .382, 0]);
+    add(dial, band(.107, .094), red, [0, .467, 0]);
+    disc(dial, navy, [0, 0, 0], .354, .145, 3);
+    disc(dial, yellow, [0, 0, .084], .343, .076);
+    disc(dial, cream, [0, 0, .13], .277, .041, 1.7);
+    for (let j = 0; j < 8; j++) {
+      const a = TAU * j / 8;
+      box(dial, navy, [.235 * Math.sin(a), .235 * Math.cos(a), .153], .029, .052, .016, .006, 0).rotation.z = -a;
+    }
+    box(dial, red, [.045, .078, .17], .037, .21, .02, .008, 0).rotation.z = -.51;
+    box(dial, ink, [-.062, .008, .17], .142, .043, .02, .008, 0);
+    bead(dial, ink, [0, 0, .191], .039, 0);
+    rays(g, -.39, 0, -1, teal);
+    g.rotation.set(.16, .35, .02);
+  },
+  vampire(g) {
+    plate(g, ruby, [[-.475, .112], [-.314, .218], [-.16, .242], [0, .184], [.16, .242], [.314, .218], [.475, .112], [.304, -.119], [.136, -.183], [-.136, -.183], [-.304, -.119]]);
+    oval(g, ink, [0, .031, .074], [.409, .16, .047], 1.75, 20);
+    line(g, [[-.411, .104, .111], [-.213, .163, .12], [0, .109, .133], [.213, .163, .12], [.411, .104, .111]], .062, red, 1.55);
+    for (const k of sides) {
+      add(g, tube(.087, .309, .004, 12), cream, [k * .204, -.05, .151], undefined, 2).rotation.z = -k * .13;
+      box(g, white, [k * .052, .068, .127], .098, .082, .037, .014, 1.4);
+      drop(g, [k * .182, k > 0 ? -.371 : -.314, .14], k > 0 ? .067 : .047);
+    }
+    g.rotation.set(.18, -.204, .105);
+  },
+  heavy(g) {
+    add(g, band(.076, .59), 0x9c4d38, [0, -.175, 0]);
+    for (const y of [-.467, -.39, -.31, .03]) add(g, band(.087, .049), yellow, [0, y, 0], undefined, 1.4);
+    box(g, navy, [0, .221, 0], .565, .385, .353, .046, 2.7);
+    for (const k of sides) box(g, steel, [k * .282, .221, 0], .129, .453, .427, .034, 2.3);
+    box(g, red, [0, .218, .177], .336, .258, .023, .011, 1.4);
+    add(g, starShape(5, .117), yellow, [0, .218, .195], undefined, 0);
+    rays(g, .415, .212, 1);
+    g.rotation.set(.28, -.39, -.39, 'ZYX');
+  },
+  bonesaw(g) {
+    const saw = group(g, [0, .133, 0]); saw.rotation.z = -.28;
+    box(saw, steel, [-.059, 0, 0], .727, .189, .082);
+    for (let j = 0; j < 7; j++) add(saw, new T.ConeGeometry(.052, .096, 4), white, [-.364 + .096 * j, -.123, 0], undefined, 1.65).rotation.z = 3.26;
+    box(saw, white, [-.066, .042, .044], .585, .034, .012, .005, 0);
+    box(saw, red, [.345, 0, 0], .21, .31, .164, .046, 2.45);
+    bead(saw, yellow, [.341, 0, .084], .037);
+    const bone = group(g, [0, -.203, .102]); bone.rotation.z = .16;
+    box(bone, cream, [0, 0, 0], .519, .083, .087, .033);
+    for (const k of sides) for (const y of sides) bead(bone, cream, [k * .258, y * .046, 0], .075, 1.95);
+    g.rotation.set(.19, .19, .08);
+  },
+  slip(g) {
+    oval(g, ruby, [0, -.23, 0], [.461, .062, .267], 2.7, 18);
+    oval(g, red, [-.1, -.213, .066], [.29, .058, .187], 0, 14);
+    for (const a of [-1.3, .14, 1.36]) {
+      const peel = group(g); peel.rotation.y = a;
+      line(peel, [[0, .055, 0], [0, .01, .15], [0, -.119, .29], [0, -.09, .418]], .065, yellow, 2.45);
+      line(peel, [[0, .112, 0], [0, .064, .15], [0, -.062, .297], [0, -.029, .418]], .031, cream, 0);
+      bead(peel, 0x8b532b, [0, -.089, .418], .064, 1.6);
+    }
+    line(g, [[0, 0, 0], [.033, .169, 0], [-.059, .31, 0]], .067, yellow, 2.5);
+    box(g, 0x784529, [-.066, .319, 0], .12, .082, .135).rotation.z = .5;
+    for (const x of [-.31, .295]) drop(g, [x, .07, 0], .052);
+    g.rotation.set(.29, .16, -.09);
+  },
+  sauce(g) {
+    add(g, band(.193, .493, .059), red, [0, -.129, 0], undefined, 3);
+    add(g, tube(.096, .159, .187, 20), red, [0, .172, 0], undefined, 1.5);
+    add(g, band(.103, .226), ruby, [0, .28, 0]);
+    add(g, band(.127, .127, .021), green, [0, .412, 0]);
+    add(g, band(.106, .037), cream, [0, .338, 0], undefined, 0);
+    box(g, cream, [0, -.119, .164], .312, .327, .062, .025);
+    const flame = [[-.081, -.219], [-.117, -.142], [-.079, -.051], [-.044, -.112], [.012, .019], [.117, -.128], [.087, -.208], [.012, -.243]];
+    paint(g, red, flame, .197);
+    paint(g, yellow, [[-.053, -.199], [.014, -.099], [.06, -.192], [.01, -.232]], .201);
+    shine(g, [.131, .118, .151], .06);
+    g.rotation.set(.18, .24, -.265);
+  },
+  adrenaline(g) {
+    const shape = new T.Shape();
+    shape.moveTo(0, -.398);
+    shape.bezierCurveTo(-.765, .116, -.266, .639, 0, .261);
+    shape.bezierCurveTo(.266, .639, .765, .116, 0, -.398);
+    add(g, new T.ExtrudeGeometry(shape, { depth:.142, bevelSize:.045, bevelThickness:.051, bevelSegments:3, curveSegments:15 }), red, [0, 0, -.071], undefined, 3);
+    const pulse = [[-.454, .024], [-.205, .024], [-.103, .214], [.021, -.109], [.089, .078], [.166, .024], [.439, .024]];
+    for (let j = 1; j < pulse.length; j++) {
+      const [x, y] = pulse[j-1], [a, b] = pulse[j];
+      box(g, white, [(x+a)*.5, (y+b)*.5, .143], Math.hypot(a-x, b-y)+.026, .051, .021, .008, 0).rotation.z = Math.atan2(b-y, a-x);
+    }
+    shine(g, [-.265, .252, .138], .083);
+    g.rotation.set(.13, -.311, .155);
+  },
+  hype(g) {
+    const horn = group(g, [0, .072, 0]); horn.rotation.z = -Math.PI / 2;
+    add(horn, tube(.333, .558, .126, 24), yellow);
+    add(horn, band(.352, .086), red, [0, .28, 0]);
+    add(horn, band(.291, .026), ruby, [0, .319, 0]);
+    add(horn, band(.152, .183), navy, [0, -.307, 0]);
+    add(horn, band(.113, .073), red, [0, -.402, 0]);
+    box(g, blue, [-.186, -.171, 0], .125, .35, .161, .033).rotation.z = .267;
+    add(g, starShape(5, .102), red, [.018, .058, .291], undefined, 0);
+    rays(g, .55, .077, 1, teal);
+    g.rotation.set(.19, -.435, .26, 'ZYX');
+  },
+  parts(g) {
+    add(g, band(.147, .476, .033), green, [0, .072, 0]);
+    add(g, band(.158, .295, .04), 0xce8443, [0, -.24, 0]);
+    for (const k of sides) {
+      box(g, cream, [0, k * .424, 0], .095, .165, .093, .025, 1.8);
+      for (const x of sides) bead(g, cream, [x * .062, k * .504, 0], .067, 1.8);
+    }
+    add(g, band(.167, .079), plum, [0, -.112, 0], undefined, 1.75);
+    for (let i = -1; i <= 1; i++) box(g, yellow, [.094 * i, -.112, .148 + (i === 0 ? .02 : 0)], .023, .126, .025, .009, 0).rotation.z = -.329;
+    drop(g, [.26, -.19, .02], .058);
+    g.rotation.set(.03, -.199, -.73);
+  },
+  sender(g) {
+    const hand = group(g, [.067, -.043, 0]);
+    box(hand, green, [0, 0, 0], .298, .261, .136, .058, 2.6);
+    for (let i = 0; i < 4; i++) {
+      const a = (i-1.5)*.102;
+      oval(hand, green, [.199, a, .014], [.152 - Math.abs(a)*.321, .062, .068], 1.7, 12).rotation.z = a * .97;
+    }
+    oval(hand, green, [-.015, .166, .012], [.068, .155, .079], 2, 14).rotation.z = .418;
+    box(hand, red, [-.149, 0, 0], .119, .332, .183, .033);
+    box(hand, yellow, [-.191, 0, 0], .043, .35, .2, .012, 1.5);
+    rays(g, -.198, -.046, -1, teal);
+    g.rotation.set(.17, -.36, .267);
+  },
+  chicken(g) {
+    chicken(g);
+    for (const x of [-.073, 0, .073]) oval(g, red, [x, .361-Math.abs(x)*.45, 0], [.057, .096, .075], 2, 12).rotation.z = -x * 5;
+    oval(g, white, [0, .164, 0], [.219, .213, .193], 2.6, 18);
+    look(g, .09, .194, .164, .81);
+    oval(g, 0xffac1a, [0, .094, .191], [.105, .049, .094], 1.7, 14);
+    oval(g, ruby, [0, .045, .176], [.077, .036, .063], 1.4, 12);
+    drop(g, [.291, .249, .01], .053, 0x60cbff);
+    g.rotation.set(.125, -.23, -.133);
+  },
+  loan(g) {
+    plate(g, blue, [[-.417, -.143], [-.321, .171], [-.176, .34], [.076, .462], [.044, .261], [.188, .041], [.372, -.112], [.302, -.243], [-.21, -.228]]);
+    paint(g, 0x95e1ff, [[-.403, -.132], [-.304, .147], [-.18, .33], [.063, .447], [-.133, .222], [-.252, -.078]], .066);
+    oval(g, white, [0, -.161, 0], [.455, .119, .164], 2, 18);
+    const coin = group(g, [.211, -.162, .193]);
+    disc(coin, 0xec8523, [0, 0, 0], .223, .071, 2.6);
+    disc(coin, yellow, [0, 0, .038], .187, .032, 1.4);
+    add(coin, starShape(5, .154), cream, [0, 0, .057], undefined, 0);
+    shine(g, [.246, .224, .01], .091);
+    g.rotation.set(.16, .28, .076);
+  },
+  corpse(g) {
+    add(g, starShape(9, .536, .585), 0xff8d37, undefined, undefined, 2.65);
+    add(g, starShape(9, .441, .651), yellow, [0, 0, .018], undefined, 0);
+    oval(g, cream, [0, .069, .142], [.264, .229, .18], 2.5, 18);
+    box(g, cream, [0, -.117, .158], .308, .227, .204, .037, 2.2);
+    for (const k of sides) {
+      oval(g, ink, [k * .109, .077, .294], [.073, .087, .041], 0, 12).rotation.z = -k * .43;
+      box(g, ink, [k * .046, -.193, .26], .024, .076, .017, .007, 0);
+    }
+    oval(g, ink, [0, -.044, .266], [.033, .043, .021], 0, 12);
+    g.rotation.set(.151, .272, -.126);
+  },
+  meat(g) {
+    const crest = [[0, -.48], [-.268, -.255], [-.364, -.008], [-.394, .298], [-.194, .344], [0, .443], [.194, .344], [.394, .298], [.364, -.008], [.268, -.255]];
+    plate(g, navy, crest, 0, .126);
+    const inset = n => crest.map(([x, y]) => [x * n, y * n]);
+    paint(g, steel, inset(.96), .08);
+    paint(g, plum, inset(.797), .082);
+    for (const k of sides) bead(g, yellow, [k * .304, .237, .085], .036, 1.1);
+    const steak = group(g, [0, .019, .099]); steak.rotation.z = .39;
+    oval(steak, cream, [0, 0, 0], [.229, .178, .075], 1.9, 18);
+    oval(steak, red, [0, 0, .041], [.207, .145, .065], 0, 16);
+    disc(steak, cream, [.057, .014, .109], .066, .032, 1.4);
+    disc(steak, ruby, [.057, .014, .131], .033, .014, 0);
+    g.rotation.set(.132, -.378, -.178);
+  },
+  grudge(g) {
+    oval(g, 0xff514e, [0, 0, 0], [.384, .38, .305], 3, 24);
+    look(g, .144, .021, .282, 1.24, true);
+    line(g, [[-.131, -.187, .246], [0, -.137, .283], [.131, -.187, .246]], .025, ink, 0);
+    const mark = group(g, [-.152, .236, .219]); mark.rotation.set(-.53, -.45, .24);
+    box(mark, cream, [0, 0, .012], .138, .033, .016, .007, 0);
+    box(mark, cream, [0, 0, .012], .033, .117, .017, .007, 0);
+    for (const [x, y, r] of [[-.341, .263, .062], [-.391, .353, .083], [.374, .18, .057]]) bead(g, white, [x, y, 0], r, 1.65);
+    g.rotation.set(.074, .257, -.101);
+  },
+  pinata(g) {
+    add(g, band(.019, .211), plum, [0, .414, 0], undefined, 1.5);
+    for (let i = 0; i < 6; i++) {
+      const a = i * TAU / 6, spike = group(g);
+      spike.rotation.z = a;
+      add(spike, tube(.014, .261, .11, 8), [teal, pink, yellow][i%3], [0, .302, 0], undefined, 2);
+      add(spike, band(.077, .043), cream, [0, .296, 0], undefined, 0);
+      bead(spike, [pink, teal, red][i%3], [0, .439, 0], .039, 1.3);
+    }
+    disc(g, purple, [0, 0, .016], .256, .158, 2.5);
+    disc(g, pink, [0, 0, .098], .226, .066, 1.75);
+    disc(g, yellow, [0, 0, .142], .164, .045, 1.2);
+    add(g, starShape(5, .141), cream, [0, 0, .171], undefined, 0);
+    g.rotation.set(.18, .278, -.124);
+  },
+  rope(g) {
+    for (const k of sides) {
+      const post = group(g, [k * .338, 0, 0]); post.rotation.z = -k * .128;
+      add(post, band(.061, .561), 0xab5936);
+      add(post, band(.075, .061), yellow, [0, .211, 0], undefined, 1.6);
+      add(post, band(.077, .076), ruby, [0, -.003, 0], undefined, 1.9);
+    }
+    const knots = [[-.378, .051, .069], [-.277, -.053, .115], [-.151, .071, .117], [-.035, -.071, .117], [.094, .053, .117], [.213, -.093, .12], [.342, .019, .114], [.386, -.078, .084]];
+    line(g, knots, .057, 0xf16b87, 2.7);
+    line(g, knots.map(([x, y, z]) => [x, y + .027, z + .042]), .014, 0xffafba, 0);
+    drop(g, [.214, -.274, .077], .052);
+    g.rotation.set(.162, -.161, .236);
+  },
+  crowd(g) {
+    box(g, red, [0, -.107, 0], .613, .464, .484, .039, 2.7);
+    box(g, pink, [0, .139, 0], .669, .145, .534, .03, 2.65);
+    box(g, yellow, [0, -.055, 0], .129, .577, .554, .021, 1.6);
+    box(g, yellow, [0, -.055, 0], .68, .575, .111, .021, 1.3);
+    for (const k of sides) {
+      const loop = add(g, new T.TorusGeometry(.108, .044, 8, 20), yellow, [k * .127, .291, 0], [1.18, .707, 1], 1.8);
+      loop.rotation.z = k * .574;
+    }
+    bead(g, 0xffa529, [0, .249, .024], .076);
+    shine(g, [-.178, -.091, .247]);
+    g.rotation.set(.257, -.457, -.088, 'ZYX');
+  },
+  potato(g) {
+    fuse(g, .287);
+    oval(g, 0xd99042, [0, -.023, 0], [.309, .363, .259], 3, 22).rotation.z = -.436;
+    look(g, .119, .013, .237);
+    for (const [x, y] of [[-.083, .215], [-.211, -.093], [.189, -.137], [.213, .142], [-.052, -.242]]) {
+      oval(g, 0x9e582f, [x, y, .143], [.031, .023, .055], 0, 10);
+    }
+    line(g, [[-.072, -.084, .247], [0, -.135, .239], [.09, -.083, .242]], .019, ink, 0);
+    g.rotation.set(.11, -.188, -.128);
+  },
+  laugh(g) {
+    fuse(g, .326);
+    oval(g, 0x433875, [0, 0, 0], [.347, .347, .347], 2.8, 24);
+    for (const k of sides) {
+      const x = k * .131;
+      line(g, [[x - .071, .043, .279], [x, .112, .313], [x + .071, .04, .294]], .026, white, 0);
+    }
+    oval(g, ink, [0, -.101, .269], [.192, .128, .083], 0, 16);
+    oval(g, red, [.005, -.155, .315], [.111, .053, .034], 0, 12);
+    box(g, white, [0, -.035, .334], .262, .05, .04, .014, 0);
+    shine(g, [-.159, .192, .247], .079);
+    g.rotation.set(.089, .179, .188);
+  },
+  encore(g) {
+    const arc = new T.TorusGeometry(.331, .071, 10, 35, TAU * .84);
+    add(g, arc, purple, undefined, undefined, 2.8).rotation.z = 2.505;
+    plate(g, teal, [[.111, .491], [-.153, .324], [.111, .17]], .021, .145, 2.2);
+    const bolt = [[.017, .228], [-.154, -.048], [-.023, -.043], [-.08, -.237], [.158, .054], [.032, .058], [.112, .228]];
+    plate(g, yellow, bolt, .079, .062, 2);
+    shine(g, [.325, -.137, .072], .082);
+    g.rotation.set(.147, .225, -.067);
+  },
+  nine(g) {
+    for (const k of sides) {
+      const ear = group(g, [k * .235, .192, 0]); ear.rotation.z = -k * .427;
+      add(ear, new T.ConeGeometry(.161, .31, 4), 0xffa22f, [0, .056, 0], [1, 1, .75], 2.4);
+      add(ear, new T.ConeGeometry(.093, .197, 4), pink, [0, .051, .057], [1, 1, .669], 0);
+    }
+    oval(g, 0xffa83f, [0, -.027, 0], [.351, .282, .248], 2.9, 20);
+    for (const k of sides) {
+      oval(g, cream, [k * .088, -.128, .215], [.115, .077, .048], 0, 14);
+      for (const y of [-.048, -.133]) box(g, ink, [k * .321, y, .177], .168, .021, .023, .007, 0).rotation.z = k * (y + .092)*5;
+      oval(g, 0xd66c2a, [k * .065, .178, .153], [.024, .061, .03], 0, 10).rotation.z = k * .249;
+    }
+    look(g, .128, .003, .217, 1.08);
+    oval(g, pink, [0, -.092, .268], [.042, .032, .022], 1.1, 10);
+    add(g, new T.TorusGeometry(.128, .021, 6, 20), yellow, [0, .329, .027], [1.322, .376, 1], 1.45);
+    g.rotation.set(.124, -.227, .114);
+  },
+  headless(g) {
+    chicken(g);
+    add(g, band(.181, .042), ruby, [0, .149, 0], undefined, 2);
+    oval(g, red, [0, .161, 0], [.151, .029, .144], 0, 14);
+    for (const k of [-1, 0, 1]) drop(g, [k * .13, .312 - Math.abs(k)*.064, 0], k ? .043 : .057);
+    g.rotation.set(.232, .31, -.134);
+  },
+  final(g) {
+    add(g, starShape(11, .528, .693), coral, undefined, undefined, 2.43);
+    add(g, starShape(11, .467, .706), yellow, [0, 0, .015], undefined, 0);
+    oval(g, green, [0, -.021, .187], [.314, .272, .172], 2.8, 20);
+    for (const k of sides) {
+      const horn = group(g, [k * .207, .124, .184]);
+      horn.scale.x = k;
+      plate(horn, cream, [[-.057, .045], [.077, .127], [.15, .265], [.192, .128], [.143, -.017], [.055, -.075]], 0, .098, 2.1);
+    }
+    look(g, .127, .011, .346, 1.056, true);
+    oval(g, ink, [0, -.122, .312], [.152, .078, .053], 0, 14);
+    oval(g, red, [0, -.165, .352], [.072, .031, .018], 0, 10);
+    for (const k of sides) add(g, tube(.039, .083, .002, 8), cream, [k * .076, -.116, .366], undefined, 0);
+    g.rotation.set(.046, -.233, -.105);
+  },
+};
+
+export function perkModel(scene, id) {
+  const model = group(scene);
+  models[id](model);
+  return fitIcon(bake(model));
+}

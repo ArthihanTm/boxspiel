@@ -26,7 +26,11 @@ export function controls({ playing, pause, practice, pick, leaf: page, browsing,
   let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0;
 
   const capture = () => { if (!touch && !noMouse && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
-  const reset = () => { held.clear(); taps.clear(); stick = [0, 0]; $('stick').firstElementChild.style.transform = ''; for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed'); };
+  const reset = () => {
+    held.clear(); taps.clear(); lookId = stickId = null; stick = [0, 0];
+    s.firstElementChild.style.transform = '';
+    for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed');
+  };
   const tap = a => taps.set(a, .14); // kurz merken, damit Eingaben während eines Schlags nicht verloren gehen
   const turn = (dx, dy, k) => { if (target !== null && !touch) return; yaw -= dx * k * speed; pitch = clamp(pitch - dy * k * speed, -1.25, 1.15); };
 
@@ -72,17 +76,30 @@ export function controls({ playing, pause, practice, pick, leaf: page, browsing,
   const zone = $('look'), s = $('stick'); let lookId = null, stickId = null, lx = 0, ly = 0;
   zone.addEventListener('pointerdown', e => { if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; zone.setPointerCapture(lookId); } });
   zone.addEventListener('pointermove', e => { if (e.pointerId === lookId) { turn(e.clientX - lx, e.clientY - ly, .0062); lx = e.clientX; ly = e.clientY; } });
-  const drag = e => { const b = s.getBoundingClientRect(), x = (e.clientX - b.x) / b.width * 2 - 1, y = (e.clientY - b.y) / b.height * 2 - 1, n = Math.max(1, Math.hypot(x, y)); stick = [x / n, -y / n]; s.firstElementChild.style.transform = `translate(${x / n * 34}px,${y / n * 34}px)`; };
-  s.addEventListener('pointerdown', e => { stickId = e.pointerId; s.setPointerCapture(stickId); drag(e); });
+  const drag = e => {
+    const b = s.getBoundingClientRect(), x = (e.clientX - b.x) / b.width * 2 - 1, y = (e.clientY - b.y) / b.height * 2 - 1;
+    const length = Math.hypot(x, y), scale = length < .08 ? 0 : Math.min(1, (length - .08) / .78) / length;
+    stick = [x * scale, -y * scale];
+    const range = (s.clientWidth - s.firstElementChild.offsetWidth) / 2;
+    s.firstElementChild.style.transform = `translate(${stick[0] * range}px,${-stick[1] * range}px)`;
+  };
+  s.addEventListener('pointerdown', e => { if (stickId !== null) return; stickId = e.pointerId; s.setPointerCapture(stickId); drag(e); });
   s.addEventListener('pointermove', e => { if (e.pointerId === stickId) drag(e); });
-  for (const t of ['pointerup', 'pointercancel']) {
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     zone.addEventListener(t, e => { if (e.pointerId === lookId) lookId = null; });
     s.addEventListener(t, e => { if (e.pointerId === stickId) { stickId = null; stick = [0, 0]; s.firstElementChild.style.transform = ''; } });
   }
   for (const b of document.querySelectorAll('#touch [data-do]')) {
     const a = b.dataset.do;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('pressed'); if (a === 'attack') held.add(a); else if (a === 'lock') lockOn(); else tap(a); });
-    for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { b.classList.remove('pressed'); held.delete(a); });
+    const pointers = new Set();
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.add(e.pointerId); b.classList.add('pressed');
+      if (a === 'attack') held.add(a); else if (a === 'lock') lockOn(); else tap(a);
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, e => {
+      if (!pointers.delete(e.pointerId) || pointers.size) return;
+      b.classList.remove('pressed'); held.delete(a);
+    });
   }
 
   return {

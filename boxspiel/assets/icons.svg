@@ -1,4 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" fill="none">
+  <symbol id="roll" viewBox="0 0 32 32">
+    <path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" d="M15 19a4 4 0 1 0 3-7c-8-2-11 10-2 13S32 15 24 8C17 2 6 6 5 15m-3-6 2.5 7.5L12 14"/>
+  </symbol>
+  <symbol id="jump" viewBox="0 0 32 32">
+    <path d="M5 20 16 9l11 11m-18 6 7-7 7 7" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="bot" viewBox="0 0 36 36">
+    <path d="M18 10V6m-15 12v6m30-6v6" stroke="currentColor" stroke-linecap="round" stroke-width="3.5"/>
+    <circle fill="currentColor" cx="18" cy="5" r="3.2"/>
+    <path fill="currentColor" fill-rule="evenodd" d="M6 15q0-5.5 6-5.5h12q6 0 6 5.5v10q0 6-6 6H12q-6 0-6-6Zm4 1 6 2-.7 3.9Q10 22 10 16Zm16 0-6 2 .7 3.9Q26 22 26 16ZM13 25v2.5h10V25Z"/>
+  </symbol>
+  <symbol id="practice" viewBox="0 0 32 32">
+    <g stroke="currentColor" stroke-width="3.3" fill="none" stroke-linecap="round">
+      <circle cx="16" cy="16" r="10.5"/><path d="M16 2v5m0 18v5M2 16h5m18 0h5"/>
+    </g>
+    <circle cx="16" cy="16" r="4" fill="currentColor"/>
+  </symbol>
+  <symbol id="info" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10.5" fill="currentColor"/>
+    <path d="M12 11.25v5.5m0-10v.2" fill="none" stroke="var(--info, #fff6e3)" stroke-linecap="round" stroke-width="3"/>
+  </symbol>
+  <symbol id="rotate" viewBox="0 0 32 32">
+    <path d="M10 9C-3 12 1 23 16 23s19-11 6-14m-4 10-4 4 4 4" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="crown" viewBox="0 0 32 32">
+    <path d="m3 9 7 5 6-9 6 9 7-5-3 13H6ZM7 25h18v3H7Z" fill="currentColor"/>
+    <g fill="currentColor"><circle cx="3.5" cy="8.5" r="2"/><circle cx="16" cy="5" r="2.5"/><circle cx="28.5" cy="8.5" r="2"/></g>
+  </symbol>
   <symbol id="sound" viewBox="0 0 32 32">
     <path fill="currentColor" d="M3 11q0-1.5 1.5-1.5H9l7-5.2Q19 2 19 6v20q0 3-3 1.5l-7-5H4.5Q3 22.5 3 21Z"/>
     <path d="M23 11q4 5 0 10M27 7q7 9 0 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>
