@@ -6,11 +6,11 @@ import { networkInterfaces } from 'node:os';
 import { WebSocketServer } from 'ws';
 import { createArena } from './server/brawl.js';
 
-const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', woff2: 'font/woff2', txt: 'text/plain' };
+const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html', png: 'image/png', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', woff2: 'font/woff2', txt: 'text/plain' };
 async function serve(req, res) {
   const path = req.url.split('?')[0];
   const url = path === '/' ? '/index.html' : path;
-  if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:index\.html|style\.css|arena\.css|(?:assets|js|js\/brawl|vendor)\/[\w.-]+\.(?:js|svg|woff2|txt))$/.test(url)) {
+  if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:index\.html|manifest\.webmanifest|style\.css|arena\.css|(?:assets|js|js\/brawl|vendor)\/[\w.-]+\.(?:js|svg|png|woff2|txt))$/.test(url)) {
     res.writeHead(404).end(); return;
   }
   try {

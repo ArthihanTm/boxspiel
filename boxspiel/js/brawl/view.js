@@ -10,7 +10,7 @@ import { prepare, weapon, iconModel, crown, meteor, sawblade, boneShot, giantDuc
 import { OVERHEAD } from './grip.js';
 import { makeHands } from './hands.js';
 import { makeStage } from './stage.js';
-import { WEAPONS, indexOf } from './weapons.js';
+import { WEAPONS, SORTED, indexOf } from './weapons.js';
 import { arsenalView } from './arsenal-view.js';
 import { larderView } from './larder-view.js';
 import { perkView } from './perk-view.js';
@@ -33,13 +33,28 @@ function portrait(spec, id) {
   };
 }
 
-export function createView(canvas) {
+// first: Waffen, deren Bilder zuerst gebraucht werden
+export function createView(canvas, first = []) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  const images = photos(renderer, [
+  const builders = [
     ...WEAPONS.map((_, i) => s => iconModel(s, i)),
     ...BOXERS.map(portrait),
     ...PERKS.map(p => s => perkModel(s, p.id)),
-  ]);
+  ];
+  // Das Menü wartet nicht auf die 70 Vorschaubilder. Bis eines fertig ist, steht
+  // ein leeres Bild mit eigener Nummer an seiner Stelle und wird dann ersetzt.
+  const images = builders.map((_, i) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E#${i}`);
+  const faces = BOXERS.map((_, i) => WEAPONS.length + i);
+  const order = [...new Set([...first, ...faces, ...SORTED, ...builders.keys()])];
+  let shots = photos(renderer, builders, order, (i, url) => {
+    for (const img of document.querySelectorAll(`img[src="${images[i]}"]`)) img.src = url;
+    images[i] = url;
+  });
+  // Je Bild ein kleiner Schritt, auf schnellen Geräten mehrere
+  function develop(budget = 5) {
+    const end = performance.now() + budget;
+    while (shots && performance.now() < end) if (shots.next().done) shots = null;
+  }
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1.5, .08, 150), target = stains();
   const world = makeWorld(scene, target.texture), gore = makeGore(scene, target);
   const actors = Array.from({ length: SEATS }, () => gladiator(scene)), corpses = [];
@@ -375,15 +390,22 @@ export function createView(canvas) {
     still = stage.draw(renderer, dt, pick, pose, cam.aspect, calm) ? { ...pick, ...pose } : null;
   }
 
-  let mean = 1 / 60, slow = 0, fast = 0;
+  let mean = 1 / 60, slow = 0, fast = 0, full = null;
   function watchSpeed(dt) { // anhaltend niedrige Bildraten senken die Auflösung
     mean += (dt - mean) * .05; slow = mean > .023 ? slow + dt : 0; fast = mean < .0178 ? fast + dt : 0; const r = renderer.getPixelRatio();
-    if (slow > 1.6 && r > .7) { sharp = Math.max(.7, r - .2); slow = 0; resize(); }
+    if (slow > 1.6 && r > .7 && full?.fixed !== true) {
+      full ??= { mean, r }; slow = 0;
+      // Handys im Stromsparmodus zeichnen fest mit 30 Bildern. Hilft weniger
+      // Auflösung nicht, kommt die scharfe Darstellung zurück.
+      full.fixed = r <= 1.01 && mean > full.mean * .93;
+      sharp = full.fixed ? full.r : Math.max(.7, r - .2); resize();
+    }
+    if (fast > 8) full = null;
     if (fast > 8 && r < Math.min(density, 1.6, pixelLimit(false))) { sharp = Math.min(1.6, r + .15); fast = 0; resize(); }
   }
   const screen = V();
   return {
-    draw, menu, needsResize, onEvent, watchSpeed, renderer, eye, cam,
+    draw, menu, develop, needsResize, onEvent, watchSpeed, renderer, eye, cam,
     taunt() { still = null; stage.taunt(); }, swing: i => stage.swing(i, calm), whenHit: stage.whenHit,
     reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),

@@ -10,6 +10,7 @@ import { createBot, botNames, LEVELS } from './bots.js';
 import { createView } from './view.js';
 import { restingAngle } from './grip.js';
 import { controls } from './input.js';
+import { device } from './device.js';
 import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
@@ -20,7 +21,7 @@ import { armBots, PERKS } from './perks.js';
 import { perkMenu, perkTrials } from './perk-menu.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
-const DT = 1 / 60, view = createView($('c'));
+const DT = 1 / 60;
 let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false, paid = false, prize = null;
 const tape = recorder(); let replay = null, filmed = false;
 let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false;
@@ -30,8 +31,10 @@ const stash = collection(storage.get('arena-wallet'));
 const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
 const kit = loadout(stash, storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
 const mine = () => match?.practice ? SORTED : kit; // beim Üben gehören einem alle
+const view = createView($('c'), kit);
 
-const input = controls({ playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
+const phone = device({ playing, busy: () => mode === 'play' || mode === 'pause' || !!room, pause });
+const input = controls({ touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
@@ -98,6 +101,8 @@ const gazeAt = r => pointer && time - seenAt < 4 ? { x: (pointer.clientX - r.x -
 // Das Logo zuckt mit, wenn auf der Bühne etwas zerplatzt
 view.whenHit(() => document.querySelector('.logo').animate([{ transform: 'none' }, { transform: 'scale(1.035) rotate(-1.2deg)' }, { transform: 'scale(.99) rotate(.6deg)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.23,1,.32,1)' }));
 
+// Auf dem Handy öffnet die Einladung das Teilen-Menü, sonst landet sie in der Zwischenablage
+const copyText = () => input.touch && phone.can.share ? 'Invite' : 'Copy link';
 function setting(id, key, def, apply) {
   const all = [...document.querySelectorAll(id)]; let value = !!storage.get(key, def);
   const set = () => { for (const b of all) b.setAttribute('aria-pressed', value); apply(value); };
@@ -106,7 +111,11 @@ function setting(id, key, def, apply) {
 setting('.audio', 'sound', true, v => { setSound(v); $('sound').querySelector('use').setAttribute('href', 'assets/icons.svg#' + (v ? 'sound' : 'mute')); });
 setting('#shake', 'shake', !matchMedia('(prefers-reduced-motion: reduce)').matches, v => { view.setShake(v); document.body.classList.toggle('calm', !v); });
 setting('#blood', 'blood', true, v => { view.setBlood(v); document.body.classList.toggle('noBlood', !v); });
-setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = v; document.body.classList.toggle('touch', v); });
+for (const [id, ok] of [['#fullMode', phone.can.full], ['#buzzMode', phone.can.buzz]]) document.querySelector(id).hidden = !ok;
+setting('#fullMode', 'full', true, v => { phone.full = v; });
+setting('#buzzMode', 'buzz', true, v => { phone.buzzing = v; phone.buzz(25); });
+setting('#aimMode', 'assist', true, v => { input.assist = v; });
+setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = phone.touch = v; $('copy').lastElementChild.textContent = copyText(); document.body.classList.toggle('touch', v); });
 setting('.noMouse', 'keys', false, v => { input.noMouse = v; $('abi').querySelector('kbd').textContent = v ? 'K' : 'C'; $('ult').querySelector('kbd').textContent = v ? 'L' : 'F'; });
 function updateSpeed() {
   input.speed = $('speed').valueAsNumber;
@@ -183,12 +192,14 @@ $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () =
 function screen(next) {
   if (next === 'menu') { seen = pick.weapon = kit[0]; show(); }
   stopReplay(); closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
-  if (next === 'play') { document.activeElement?.blur(); input.capture(); } else input.release();
+  if (next === 'play') { document.activeElement?.blur(); input.capture(); phone.begin(); } else { input.release(); phone.awake(); }
 }
+let lesson = 3; // die ersten drei Kämpfe auf dem Handy erklären kurz die Daumen
 function begin(m, seat, net = false) {
   tape.reset(); filmed = false;
   match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
   view.reset(); hud.reset(); input.face(m.fighters[me].yaw); startAudio(); screen('play');
+  lesson = input.touch ? storage.get('lessons', 0) : 3; if (lesson < 3) storage.set('lessons', lesson + 1);
 }
 function solo() {
   pick.weapon = kit[0];
@@ -235,7 +246,7 @@ function showTrials() {
   panel.scrollTop = 0;
 }
 function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showTrials(); showDialog('pause'); }
-function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); }
+function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); phone.begin(); }
 function leave() { if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
 $('pause').addEventListener('keydown', e => {
@@ -347,7 +358,7 @@ function showLobby() {
 }
 const exitRoom = () => { net.stop(); room = null; showLobby(); history.replaceState(null, '', location.pathname); };
 $('leaveRoom').onclick = exitRoom; $('online').addEventListener('close', () => { if (room && mode === 'menu' && !online) exitRoom(); });
-$('copy').onclick = async () => { const link = `${location.origin}${location.pathname}?room=${room.code}`; try { await navigator.clipboard.writeText(link); $('copy').lastElementChild.textContent = 'Copied!'; } catch { $('copyFallback').hidden = false; $('copyFallback').value = link; $('copyFallback').select(); } setTimeout(() => { $('copy').lastElementChild.textContent = 'Copy link'; }, 1600); };
+$('copy').onclick = async () => { const link = `${location.origin}${location.pathname}?room=${room.code}`; if (input.touch && phone.can.share) { try { await navigator.share({ title: 'Rampaws', text: `Join my Rampaws room ${room.code}`, url: link }); } catch { /* Teilen abgebrochen */ } return; } try { await navigator.clipboard.writeText(link); $('copy').lastElementChild.textContent = 'Copied!'; } catch { $('copyFallback').hidden = false; $('copyFallback').value = link; $('copyFallback').select(); } setTimeout(() => { $('copy').lastElementChild.textContent = copyText(); }, 1600); };
 
 // --- Automaten für Waffen und Perks ---
 const slots = slotMachine({
@@ -381,13 +392,15 @@ $('resume').onclick = resume; $('quit').onclick = $('toMenu').onclick = $('exitN
 $('end').addEventListener('cancel', e => e.preventDefault()); $('connection').addEventListener('cancel', e => e.preventDefault());
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 document.addEventListener('click', e => { if (e.target.closest('.btn:not(.audio),label')) uiSound('click'); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && !online) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !online) pause(); else if (!document.hidden && mode === 'play') startAudio(); });
 
 // --- Bildschleife ---
 function emit(e) {
   const f = match.fighters[e.who], p = e.type === 'boom' || e.type === 'squeak' ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
   view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
+  if (e.type === 'kill' && e.who === me) phone.buzz(190); else if (e.type === 'kill' && e.by === me) phone.buzz([35, 45, 70]);
+  else if (e.type === 'hit' && e.who === me) phone.buzz(Math.min(70, 18 + e.dmg), 110); else if (e.type === 'hit' && e.by === me) phone.buzz(14, 110);
   if (e.type === 'spawn' && e.who === me) { input.face(e.yaw); snapView = true; }
   if (e.type === 'blink' && e.who === me) { snapView = true; if (e.yaw !== undefined && !input.noMouse) input.face(e.yaw); }
   if (e.type === 'kill' && e.who === me) killer = e.by;
@@ -401,7 +414,7 @@ function smooth(m, dt) { // Serverkorrekturen weich einblenden
 let manual = false; // Tests treiben die Uhr selbst an
 let menuWidth = 0, menuHeight = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const real = Math.min(.1, (now - last) / 1000 || DT); last = now; if (!manual) advance(real, now);
+  requestAnimationFrame(frame); const real = Math.min(.1, (now - last) / 1000 || DT); last = now; if (!manual) advance(real, now); view.develop(mode === 'play' ? 2 : 6);
 }
 function advance(real, now) {
   time += real;
@@ -426,7 +439,7 @@ function advance(real, now) {
   const f = match.fighters[me], foe = () => { const t = match.fighters[input.target]; return t?.alive ? t : null; };
   if (input.target !== null && !foe()) input.target = null;
   if (input.noMouse && f.alive && match.phase !== 'end') autoTarget(real);
-  input.track(f, foe(), real); let aim = input.aim(f, foe());
+  input.track(f, foe(), real, f.alive && match.phase === 'fight' ? enemies(match, f) : [], active(match) === 'dark' ? 11 : 22); let aim = input.aim(f, foe());
   if (online) {
     const d = input.read(aim, real, f, foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
     const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(3)), p: Number(d.p.toFixed(3)), b: bits }); sentAt = now; sentBits = bits; sentMove = mv; }
@@ -442,8 +455,8 @@ function advance(real, now) {
 }
 function hint() {
   const p = match.fighters[me]; if (p.alive && p.potato && match.phase === 'fight') return `Bomb goes off in ${Math.max(1, Math.ceil(p.potato.t))}. Touch someone to pass it on!`;
-  if (input.touch || match.phase === 'end') return '';
-  if (match.phase === 'intro') return '';
+  if (match.phase !== 'fight') return '';
+  if (input.touch) return !p.alive || match.t > 16 ? '' : match.practice ? 'Tap pause for all weapons and perks' : lesson < 3 ? 'Left thumb moves · Swipe right to look · Hold Attack and drag to aim' : '';
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
   if (match.practice) return 'Scroll or V / B to switch · P for weapons and perks';

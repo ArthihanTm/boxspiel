@@ -1,5 +1,5 @@
 // Waffenmodelle und Vorschaubilder.
-import { T, C, add, oval, rbox, band, group, bake, starShape, res } from './art.js';
+import { T, C, add, oval, rbox, band, group, bake, starShape, res, mood } from './art.js';
 
 function badge(g,xyz,size,color) {
   return add(g,starShape(5,size),color,xyz,undefined,0);
@@ -139,58 +139,65 @@ export function fitIcon(model, padding = .04) {
 
 // Kleine Bildbögen statt eines synchronen GPU-Lesevorgangs je Symbol.
 // Ein Bogen enthält maximal 4 × 4 Kacheln, auch auf einem Mobilgerät.
-export function photos(renderer, builders) {
+// Als Generator: Zwischen zwei Modellen darf das Menü weiterlaufen. done(i, url)
+// meldet jedes fertige Bild, order legt fest, welche zuerst kommen.
+export function* photos(renderer, builders, order, done) {
   const edge = 4, size = 192, width = edge * size;
-  const target = new T.WebGLRenderTarget(width, width, { samples: 4 });
   const cam = new T.OrthographicCamera(0, edge, edge, 0, .02, 10);
   cam.position.z = 3;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d'), tile = ctx.createImageData(size, size);
-  const pixels = new Uint8Array(width * width * 4), images = [];
-  const old = res.value.clone(), color = renderer.getClearColor(new T.Color());
-  const previous = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
-  try {
-    renderer.setClearColor(0, 0);
-    res.value.set(width, width);
-    for (let start = 0; start < builders.length; start += edge * edge) {
-      const page = builders.slice(start, start + edge * edge), scene = new T.Scene();
-      page.forEach((build, i) => {
-        const cell = group(scene);
-        build(cell);
-        cell.position.set(.5 + i % edge, .5 + Math.floor(i / edge), 0);
-      });
-      // Nach dem Auslesen den Multisample-Puffer für den nächsten Bogen
-      // erneut binden. Andernfalls bleibt der aufgelöste Lesepuffer aktiv.
+  const pixels = new Uint8Array(width * width * 4), color = new T.Color();
+  for (let start = 0; start < order.length; start += edge * edge) {
+    const page = order.slice(start, start + edge * edge), scene = new T.Scene();
+    for (const [i, id] of page.entries()) {
+      const cell = group(scene);
+      builders[id](cell);
+      cell.position.set(.5 + i % edge, .5 + Math.floor(i / edge), 0);
+      yield;
+    }
+    shoot(scene, Math.ceil(page.length / edge) * size);
+    yield;
+    for (const [i, id] of page.entries()) { done(id, cut(i)); yield; }
+  }
+
+  function shoot(scene, height) {
+    // Menü oder Kampf zeichnen zwischendurch mit eigenen Werten weiter.
+    const old = res.value.clone(), dim = mood.dim.value, tint = mood.tint.value.clone();
+    const previous = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
+    const target = new T.WebGLRenderTarget(width, width, { samples: 4 });
+    renderer.getClearColor(color);
+    try {
+      renderer.setClearColor(0, 0);
+      res.value.set(width, width); mood.dim.value = 0; mood.tint.value.set(1, 1, 1);
       renderer.setRenderTarget(target);
       renderer.render(scene, cam);
       renderer.setRenderTarget(null);
-      const height = Math.ceil(page.length / edge) * size;
       renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
-      for (let i = 0; i < page.length; i++) {
-        const x = i % edge * size, y = Math.floor(i / edge) * size;
-        for (let row = 0; row < size; row++) {
-          const at = ((y + row) * width + x) * 4;
-          tile.data.set(pixels.subarray(at, at + size * 4), (size - row - 1) * size * 4);
-        }
-        // Aufgelöste MSAA-Kanten sind vormultipliziert, ImageData erwartet RGB ohne Alpha.
-        for (let j = 3; j < tile.data.length; j += 4) {
-          const a = tile.data[j];
-          if (a && a < 255) {
-            tile.data[j - 3] *= 255 / a;
-            tile.data[j - 2] *= 255 / a;
-            tile.data[j - 1] *= 255 / a;
-          }
-        }
-        ctx.putImageData(tile, 0, 0);
-        images.push(canvas.toDataURL());
+    } finally {
+      renderer.setRenderTarget(previous);
+      renderer.setClearColor(color, alpha);
+      res.value.copy(old); mood.dim.value = dim; mood.tint.value.copy(tint);
+      target.dispose();
+    }
+  }
+  function cut(i) {
+    const x = i % edge * size, y = Math.floor(i / edge) * size;
+    for (let row = 0; row < size; row++) {
+      const at = ((y + row) * width + x) * 4;
+      tile.data.set(pixels.subarray(at, at + size * 4), (size - row - 1) * size * 4);
+    }
+    // Aufgelöste MSAA-Kanten sind vormultipliziert, ImageData erwartet RGB ohne Alpha.
+    for (let j = 3; j < tile.data.length; j += 4) {
+      const a = tile.data[j];
+      if (a && a < 255) {
+        tile.data[j - 3] *= 255 / a;
+        tile.data[j - 2] *= 255 / a;
+        tile.data[j - 1] *= 255 / a;
       }
     }
-  } finally {
-    renderer.setRenderTarget(previous);
-    renderer.setClearColor(color, alpha);
-    res.value.copy(old);
-    target.dispose();
+    ctx.putImageData(tile, 0, 0);
+    return canvas.toDataURL();
   }
-  return images;
 }
