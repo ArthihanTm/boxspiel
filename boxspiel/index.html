@@ -2,11 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#2b1b59">
   <meta name="description" content="Rampaws: Raging Rampage – bloody cartoon carnage for up to four fighters with chainsaw, laser salmon and quantum duck. Online or against bots.">
   <title>Rampaws: Raging Rampage</title>
   <link rel="icon" href="assets/skull.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rampaws">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preload" href="assets/arena-night.svg" as="image">
   <link rel="preload" href="vendor/fredoka.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/titan.woff2" as="font" type="font/woff2" crossorigin>
@@ -140,14 +146,14 @@
   <div id="hintLine" hidden></div>
   <section id="dead" hidden><h2 id="deadBy"></h2><p id="deadIn"></p><div id="picks"></div><div id="pagesBox"><div id="pages"><button id="pagePrev" aria-label="Previous page"><svg><use href="assets/icons.svg#left"/></svg><kbd>Q</kbd></button><span id="pageText"></span><button id="pageNext" aria-label="Next page"><kbd>E</kbd><svg><use href="assets/icons.svg#right"/></svg></button></div></div><b id="pickName"></b><small id="pickHint"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, <kbd>A</kbd> <kbd>D</kbd> or scroll to choose</small></section>
   <div id="touch">
+    <div id="move"></div>
     <div id="look"></div>
     <div id="stick"><i></i></div>
     <div id="pads">
-      <button data-do="dodgeL"><svg aria-hidden="true"><use href="assets/icons.svg#roll"/></svg>Roll left</button>
-      <button data-do="dodgeR"><svg aria-hidden="true"><use href="assets/icons.svg#roll"/></svg>Roll right</button>
+      <button data-do="roll"><svg aria-hidden="true"><use href="assets/icons.svg#roll"/></svg>Roll</button>
       <button id="touchLock" data-do="lock"><svg aria-hidden="true"><use href="assets/icons.svg#practice"/></svg>Target</button>
       <button id="touchAbility" data-do="ability"><b></b><svg aria-hidden="true"><use href="assets/icons.svg#star"/></svg><span>Ability</span></button>
-      <button id="touchUlt" data-do="ult"><b></b><svg aria-hidden="true"><use href="assets/icons.svg#bolt"/></svg>Ultimate</button>
+      <button id="touchUlt" data-do="ult"><b></b><svg aria-hidden="true"><use href="assets/icons.svg#bolt"/></svg>Ult</button>
       <button data-do="jump"><svg aria-hidden="true"><use href="assets/icons.svg#jump"/></svg>Jump</button>
       <button data-do="attack" class="main"><img id="touchWeapon" alt="">Attack</button>
     </div>
@@ -256,6 +262,9 @@
   <button class="setting" id="shake"><span>Camera shake<small>Turn off for calmer menus and fights</small></span><i></i></button>
   <button class="setting" id="blood"><span>Blood and organs<small>Turn off for confetti</small></span><i></i></button>
   <button class="setting" id="touchMode"><span>Touch controls<small>Show on-screen buttons</small></span><i></i></button>
+  <button class="setting touchOnly" id="aimMode"><span>Aim assist<small>Gently pulls toward enemies you aim at</small></span><i></i></button>
+  <button class="setting touchOnly" id="buzzMode"><span>Vibration<small>Feel hits and kills</small></span><i></i></button>
+  <button class="setting touchOnly" id="fullMode"><span>Full screen<small>Hides the browser during fights</small></span><i></i></button>
   <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim at nearby enemies</small></span><i></i></button>
   <label class="field">Aim speed<input type="range" id="speed" min=".3" max="2.5" step=".1"><output id="speedText" for="speed"></output></label>
   <button class="btn yellow wide" data-close>Done</button>
@@ -291,18 +300,19 @@
     </section>
     <section id="touchGuide" hidden>
       <dl>
-        <div><dt>Move</dt><dd>Drag the left stick</dd></div>
-        <div><dt>Sprint</dt><dd>Push the stick all the way up</dd></div>
+        <div><dt>Move</dt><dd>Drag anywhere on the left</dd></div>
+        <div><dt>Sprint</dt><dd>Push all the way up</dd></div>
         <div><dt>Aim</dt><dd>Swipe on the right</dd></div>
         <div><dt>Lock on</dt><dd>Tap Target</dd></div>
-        <div><dt>Attack</dt><dd>Hold Attack</dd></div>
-        <div><dt>Dodge</dt><dd>Tap Roll left or Roll right</dd></div>
+        <div><dt>Attack and aim</dt><dd>Hold Attack and drag</dd></div>
+        <div><dt>Dodge</dt><dd>Tap Roll while moving sideways</dd></div>
         <div><dt>Ability</dt><dd>Tap when the timer clears</dd></div>
         <div><dt>Ultimate</dt><dd>Tap the gold lightning bolt</dd></div>
         <div><dt>Next life</dt><dd>Tap a weapon after a KO</dd></div>
         <div><dt>Training gear</dt><dd>Tap pause to change gear</dd></div>
       </dl>
       <p>Drag the fighter in the lobby to rotate. Tap to taunt. Tap a weapon twice to see its attack.</p>
+      <p>To play in full screen on an iPhone, tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>.</p>
     </section>
     <section id="tipsGuide" hidden>
       <h3><svg aria-hidden="true"><use href="assets/icons.svg#shield"/></svg>Bring three weapons</h3>

@@ -21,14 +21,31 @@ export function pathAssist(f, yaw, move, foe) {
   return { move: [Math.sin(a) * n, Math.cos(a) * n], jump };
 }
 
-export function controls({ playing, pause, practice, pick, leaf: page, browsing, browse, lockOn }) {
+// Auf dem Handy zieht ein Gegner nahe am Fadenkreuz den Blick sanft an. near sagt,
+// wie mittig er schon steht. Durch Säulen hindurch zieht nichts.
+export function aimPull(f, yaw, pitch, foes, reach) {
+  let best = null;
+  for (const o of foes) {
+    const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - yaw;
+    if (d > reach || d < .2) continue;
+    const off = Math.atan2(Math.sin(a), Math.cos(a)), near = 1 - Math.abs(off) / Math.min(.55, .13 + 1.15 / d);
+    if (near <= (best?.near ?? 0)) continue;
+    const hidden = BLOCKS.some(b => {
+      const t = ((b.x - f.x) * dx + (b.z - f.z) * dz) / (d * d);
+      return b.h > 2 && t > 0 && t < 1 && Math.hypot(f.x + dx * t - b.x, f.z + dz * t - b.z) < b.r;
+    });
+    if (!hidden) best = { near, off, lift: clamp(Math.atan2(o.y + 1.15 - f.y - EYE, Math.max(1, d)), -.7, .7) - pitch };
+  }
+  return best;
+}
+
+export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn }) {
   const canvas = $('c'), held = new Set(), taps = new Map();
-  let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0;
+  let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0, assist = true, near = 0, looked = -9;
 
   const capture = () => { if (!touch && !noMouse && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
   const reset = () => {
-    held.clear(); taps.clear(); lookId = stickId = null; stick = [0, 0];
-    s.firstElementChild.style.transform = '';
+    held.clear(); taps.clear(); lookId = null; release();
     for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed');
   };
   const tap = a => taps.set(a, .14); // kurz merken, damit Eingaben während eines Schlags nicht verloren gehen
@@ -72,29 +89,48 @@ export function controls({ playing, pause, practice, pick, leaf: page, browsing,
     captured = now; document.body.classList.toggle('captured', now);
   });
 
-  // Touch: links laufen, rechts umsehen
-  const zone = $('look'), s = $('stick'); let lookId = null, stickId = null, lx = 0, ly = 0;
+  // Touch: links laufen, rechts umsehen. Der Stick kommt dorthin, wo der Daumen aufsetzt.
+  const zone = $('look'), lane = $('move'), s = $('stick'), knob = s.firstElementChild;
+  let lookId = null, stickId = null, lx = 0, ly = 0, cx = 0, cy = 0;
+  const swipe = (dx, dy) => { looked = performance.now(); turn(dx, dy, .0062 * (1 - .38 * near)); };
   zone.addEventListener('pointerdown', e => { if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; zone.setPointerCapture(lookId); } });
-  zone.addEventListener('pointermove', e => { if (e.pointerId === lookId) { turn(e.clientX - lx, e.clientY - ly, .0062); lx = e.clientX; ly = e.clientY; } });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === lookId) { swipe(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; } });
+  function release() {
+    stickId = null; stick = [0, 0]; knob.style.transform = s.style.translate = ''; s.classList.remove('pressed');
+  }
   const drag = e => {
-    const b = s.getBoundingClientRect(), x = (e.clientX - b.x) / b.width * 2 - 1, y = (e.clientY - b.y) / b.height * 2 - 1;
-    const length = Math.hypot(x, y), scale = length < .08 ? 0 : Math.min(1, (length - .08) / .78) / length;
+    const r = s.offsetWidth / 2, far = Math.hypot(e.clientX - cx, e.clientY - cy);
+    // Rutscht der Daumen über den Rand, kommt der Stick mit. So greift jeder Richtungswechsel sofort.
+    if (far > r) { cx += (e.clientX - cx) * (1 - r / far); cy += (e.clientY - cy) * (1 - r / far); }
+    s.style.translate = `${cx - s.offsetLeft - r}px ${cy - s.offsetTop - r}px`;
+    const x = (e.clientX - cx) / r, y = (e.clientY - cy) / r, length = Math.hypot(x, y), scale = length < .08 ? 0 : Math.min(1, (length - .08) / .78) / length;
     stick = [x * scale, -y * scale];
-    const range = (s.clientWidth - s.firstElementChild.offsetWidth) / 2;
-    s.firstElementChild.style.transform = `translate(${stick[0] * range}px,${-stick[1] * range}px)`;
+    const range = (s.clientWidth - knob.offsetWidth) / 2;
+    knob.style.transform = `translate(${stick[0] * range}px,${-stick[1] * range}px)`;
   };
-  s.addEventListener('pointerdown', e => { if (stickId !== null) return; stickId = e.pointerId; s.setPointerCapture(stickId); drag(e); });
-  s.addEventListener('pointermove', e => { if (e.pointerId === stickId) drag(e); });
+  lane.addEventListener('pointerdown', e => {
+    if (stickId !== null) return;
+    stickId = e.pointerId; lane.setPointerCapture(stickId); s.classList.add('pressed');
+    const r = s.offsetWidth / 2; cx = Math.max(r * .8, e.clientX); cy = Math.min(innerHeight - r * .8, e.clientY);
+    drag(e);
+  });
+  lane.addEventListener('pointermove', e => { if (e.pointerId === stickId) drag(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     zone.addEventListener(t, e => { if (e.pointerId === lookId) lookId = null; });
-    s.addEventListener(t, e => { if (e.pointerId === stickId) { stickId = null; stick = [0, 0]; s.firstElementChild.style.transform = ''; } });
+    lane.addEventListener(t, e => { if (e.pointerId === stickId) release(); });
   }
   for (const b of document.querySelectorAll('#touch [data-do]')) {
     const a = b.dataset.do;
-    const pointers = new Set();
+    const pointers = new Map();
     b.addEventListener('pointerdown', e => {
-      e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.add(e.pointerId); b.classList.add('pressed');
-      if (a === 'attack') held.add(a); else if (a === 'lock') lockOn(); else tap(a);
+      e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); b.classList.add('pressed'); touched();
+      if (a === 'attack') held.add(a); else if (a === 'lock') lockOn();
+      else tap(a === 'roll' ? stick[0] < -.15 ? 'dodgeL' : 'dodgeR' : a);
+    });
+    // Der Daumen bleibt auf dem Knopf und zielt beim Ziehen weiter.
+    b.addEventListener('pointermove', e => {
+      const at = pointers.get(e.pointerId);
+      if (at) { swipe(e.clientX - at[0], e.clientY - at[1]); pointers.set(e.pointerId, [e.clientX, e.clientY]); }
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, e => {
       if (!pointers.delete(e.pointerId) || pointers.size) return;
@@ -105,17 +141,23 @@ export function controls({ playing, pause, practice, pick, leaf: page, browsing,
   return {
     capture, reset,
     release() { captured = false; if (document.pointerLockElement) document.exitPointerLock(); },
-    set touch(v) { touch = v; reset(); }, get touch() { return touch; }, set speed(v) { speed = v; },
+    set touch(v) { touch = v; reset(); }, get touch() { return touch; }, set assist(v) { assist = v; }, set speed(v) { speed = v; },
     set noMouse(v) { noMouse = v; target = null; if (v && document.pointerLockElement) { captured = false; document.exitPointerLock(); } }, get noMouse() { return noMouse; },
     face(y) { yaw = y; pitch = 0; target = null; },
     set target(t) { target = t; }, get target() { return target; },
     // Blick nachführen, wenn ein Gegner anvisiert ist
-    track(f, foe, dt) {
+    track(f, foe, dt, foes = [], reach = 22) {
       // Pfeiltasten drehen die Kamera, erst langsam zum Zielen, dann schneller
       const side = (held.has('lookR') ? 1 : 0) - (held.has('lookL') ? 1 : 0), lift = (held.has('lookU') ? 1 : 0) - (held.has('lookD') ? 1 : 0);
       spin = side || lift ? Math.min(1, spin + dt * 3) : 0;
       if (!foe && playing()) { yaw -= side * (.9 + 2.3 * spin) * dt; pitch = clamp(pitch + lift * (.6 + 1 * spin) * dt, -1.25, 1.15); }
-      if (!foe) return;
+      near = 0;
+      if (!foe) {
+        const pull = touch && assist && aimPull(f, yaw, pitch, foes, reach); if (!pull) return;
+        near = pull.near; // nur mitziehen, solange die Daumen auch etwas tun
+        const rate = held.has('attack') ? 5.5 : performance.now() - looked < 250 || Math.hypot(...stick) > .3 ? 1.7 : 0, k = near * (1 - Math.exp(-rate * dt));
+        yaw += pull.off * k; pitch += pull.lift * k * .7; return;
+      }
       const dx = foe.x - f.x, dz = foe.z - f.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), k = 1 - Math.exp(-11 * dt);
       yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * k;
       pitch += (clamp(Math.atan2(foe.y + 1.15 - f.y - EYE, Math.max(1, d)), -.7, .7) - pitch) * k;

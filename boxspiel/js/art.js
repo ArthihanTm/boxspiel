@@ -209,6 +209,25 @@ function strokeNormals(g) {
   return result;
 }
 
+// Punkte und Richtungen direkt in den Zahlenfeldern umrechnen. Über Vektorobjekte
+// dauert derselbe Schritt beim Start auf einem Handy spürbar länger.
+function place(from, m, to, at, n) {
+  for (let i = 0; i < n * 3; i += 3) {
+    const x = from[i], y = from[i+1], z = from[i+2];
+    to[at+i] = m[0]*x + m[4]*y + m[8]*z + m[12];
+    to[at+i+1] = m[1]*x + m[5]*y + m[9]*z + m[13];
+    to[at+i+2] = m[2]*x + m[6]*y + m[10]*z + m[14];
+  }
+}
+function aim(from, m, to, at, n) {
+  for (let i = 0; i < n * 3; i += 3) {
+    const a = from[i], b = from[i+1], c = from[i+2];
+    const x = m[0]*a + m[3]*b + m[6]*c, y = m[1]*a + m[4]*b + m[7]*c, z = m[2]*a + m[5]*b + m[8]*c;
+    const l = Math.sqrt(x*x + y*y + z*z) || 1;
+    to[at+i] = x / l; to[at+i+1] = y / l; to[at+i+2] = z / l;
+  }
+}
+
 // Unbewegliche Teile eines Modells teilen sich nach dem Aufbau zwei Drawcalls
 // (Farbe und Kontur). Nur Geometrie zusammenfassen, die sich gemeinsam bewegt.
 export function bake(root) {
@@ -226,20 +245,21 @@ export function bake(root) {
   });
   const pos = new Float32Array(count * 3), normals = new Float32Array(count * 3), tint = new Float32Array(count * 3), width = new Float32Array(count);
   const indices = count < 65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount);
-  const v = V();
   let offset = 0, index = 0, stroke = null;
   for (const part of parts) {
     const mat = inverse.clone().multiply(part.matrixWorld), normal = new T.Matrix3().getNormalMatrix(mat);
     const g = part.geometry, color = part.material.uniforms.uColor.value, n = g.attributes.position.count;
     const edge = part.userData.width || g.attributes.lineWidth ? strokeNormals(g) : g.attributes.normal;
     if (edge !== g.attributes.normal && !stroke) stroke = normals.slice();
-    for (let i = 0; i < n; i++) {
-      v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mat).toArray(pos, (offset+i)*3);
-      v.fromBufferAttribute(g.attributes.normal, i).applyNormalMatrix(normal).toArray(normals, (offset+i)*3);
-      if (stroke) v.fromBufferAttribute(edge, i).applyNormalMatrix(normal).toArray(stroke, (offset+i)*3);
-      // Bereits gebündelte Teile bringen Farbe und Konturbreite je Punkt mit
-      if (g.attributes.tint) { v.fromBufferAttribute(g.attributes.tint, i).toArray(tint, (offset+i)*3); width[offset+i] = g.attributes.lineWidth.getX(i); }
-      else { color.toArray(tint, (offset+i)*3); width[offset+i] = part.userData.width; }
+    const at = offset * 3;
+    place(g.attributes.position.array, mat.elements, pos, at, n);
+    aim(g.attributes.normal.array, normal.elements, normals, at, n);
+    if (stroke) aim(edge.array, normal.elements, stroke, at, n);
+    // Bereits gebündelte Teile bringen Farbe und Konturbreite je Punkt mit
+    if (g.attributes.tint) { tint.set(g.attributes.tint.array, at); width.set(g.attributes.lineWidth.array, offset); }
+    else {
+      for (let i = at; i < at + n * 3; i += 3) { tint[i] = color.r; tint[i+1] = color.g; tint[i+2] = color.b; }
+      width.fill(part.userData.width, offset, offset + n);
     }
     const mirrored = mat.determinant()<0;
     for (let i = 0; i < (g.index?.count ?? n); i++) {

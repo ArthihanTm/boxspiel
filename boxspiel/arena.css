@@ -468,6 +468,11 @@ dialog.roomy { width: min(600px,calc(100vw - 28px)); }
   #helpTitle, #settingsTitle { margin-bottom: 17px; font-size: 1.4rem; }
   :is(#help,#settingsBox) .btn.close { top: 9px; width: 34px; }
   #helpTabs button { min-height: 35px; }
+  #settingsBox { width: min(760px,calc(100vw - 24px)); }
+  #settingsBox[open] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 26px; align-items: center; }
+  #settingsBox h2 { grid-column: 1/-1; margin-bottom: 8px; }
+  #settingsBox .setting { padding-block: 5px; }
+  #settingsBox .setting small { font-size: .78rem; margin-top: 0; }
   #help .btn.wide, #settingsBox .btn.wide { min-height: 39px; font-size: 1rem; padding-block: 8px 10px; margin-top: 8px; }
 }
 #setup, #online:has(#room:not([hidden])) { width: min(790px,calc(100vw - 26px)); }
@@ -867,58 +872,82 @@ body[data-mode=play].captured #c { cursor: none; }
 .touch #touch { display: block; }
 .touch #arms { display: none; }
 #touch > div { position: absolute; }
-#look { inset: 0 0 0 42%; pointer-events: auto; touch-action: none; }
+#game { touch-action: none; }
+#move, #look { inset: 0 0 0 42%; pointer-events: auto; touch-action: none; }
+#move { inset: 0 58% 0 0; }
+/* --u ist ein Bildpunkt, der mit dem Gerät wächst */
+#touch { --u: clamp(.82px,.26vmin,1.3px); }
 #touch #stick {
-  left: max(18px,env(safe-area-inset-left)); bottom: 120px; width: 124px; height: 124px;
+  left: max(18px,env(safe-area-inset-left)); bottom: calc(max(18px,env(safe-area-inset-bottom)) + 92px); width: calc(120*var(--u)); height: calc(120*var(--u));
   display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--ink);
   background: #2d1b5261; box-shadow: inset 0 0 0 3px #fff6e392, inset 0 2px 12px #150c4159;
-  pointer-events: auto; touch-action: none;
+  pointer-events: none; opacity: .72; transition: opacity 160ms;
 }
+#stick.pressed { opacity: 1; }
 #stick i {
   width: 44%; height: 44%; background: var(--paper); border-radius: 50%; border: 3px solid var(--ink);
-  pointer-events: none; box-shadow: inset 0 -5px #d0c3e1,0 3px var(--ink);
+  box-shadow: inset 0 -5px #d0c3e1,0 3px var(--ink);
 }
-#stick:active i { background: #74eddf; box-shadow: inset 0 -5px #31c1bb,0 3px var(--ink); }
+#stick.pressed i { background: #74eddf; box-shadow: inset 0 -5px #31c1bb,0 3px var(--ink); }
+/* Die Knöpfe liegen im Bogen um den Angriff, so weit der Daumen reicht. --x und --y
+   zählen vom unteren rechten Rand bis zur Mitte des Knopfs. */
 #touch #pads {
   right: max(12px,env(safe-area-inset-right)); bottom: max(14px,env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(3,74px); gap: 8px 6px;
+  width: 0; height: 0;
 }
 #pads button {
-  --pad: var(--paper); --shade: #d1bfd8;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font: 700 12px/1 Fredoka,sans-serif; min-height: 54px; padding: 4px 1px 7px;
-  background: var(--pad); color: var(--ink); border: 2px solid var(--ink); border-radius: 16px;
+  --pad: var(--paper); --shade: #d1bfd8; --d: 58;
+  position: absolute; right: calc((var(--x) - var(--d)/2)*var(--u)); bottom: calc((var(--y) - var(--d)/2)*var(--u));
+  width: calc(var(--d)*var(--u)); height: calc(var(--d)*var(--u));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  font: 700 max(10px,calc(11.5*var(--u)))/1 Fredoka,sans-serif; padding: 0 0 calc(4*var(--u));
+  background: var(--pad); color: var(--ink); border: 2px solid var(--ink); border-radius: 50%;
   box-shadow: inset 0 -4px var(--shade),0 3px var(--ink); touch-action: none;
   transition: transform 100ms var(--ease-out);
 }
+/* Die Fläche zum Tippen ist etwas größer als der Knopf */
+#pads button::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+#pads .main { --x: 48; --y: 48; --d: 92; }
+#pads [data-do=jump] { --x: 143; --y: 32; }
+#pads [data-do=roll] { --x: 126; --y: 100; }
+#pads #touchAbility { --x: 57; --y: 142; }
+#pads #touchUlt { --x: 120; --y: 168; --d: 64; }
+#pads #touchLock { --x: 188; --y: 78; --d: 48; }
 #pads button > * { pointer-events: none; }
-#pads svg { width: 21px; height: 21px; }
-#pads [data-do=dodgeR] svg { transform: scaleX(-1); }
+#pads svg { width: calc(22*var(--u)); height: calc(22*var(--u)); }
 #pads [data-do=jump], #touchLock[aria-pressed=true] { --pad: #68e5d5; --shade: #27b7b3; }
 #pads #touchAbility.ready { --pad: #cbb8ff; --shade: #a187e9; }
 #pads #touchUlt.ready { --pad: var(--yellow); --shade: #f4a831; }
-#pads b { font: 400 15px/21px Titan,sans-serif; }
+#pads b { font: 400 calc(16*var(--u))/calc(22*var(--u)) Titan,sans-serif; }
 #pads b:empty, #pads b:not(:empty) + svg { display: none; }
 #pads .main {
-  grid-column: 1/-1; min-height: 62px; flex-direction: row; gap: 9px; font: 400 19px/1 Titan,sans-serif;
+  font: 400 calc(15*var(--u))/1 Titan,sans-serif;
   --pad: #ff8575; --shade: #e0514b;
 }
-#pads img { width: 37px; height: 37px; }
+#pads img { width: calc(45*var(--u)); height: calc(45*var(--u)); }
 #pads button.pressed { transform: translateY(3px) scale(.97); box-shadow: inset 0 3px #31164f24; }
 #pads button:disabled { opacity: .72; pointer-events: none; }
-.touch #pauseKey { display: grid; place-items: center; top: 92px; left: 16px; right: auto; bottom: auto; }
-.touch #scores { top: 12px; left: 12px; }
+.touch #pauseKey { display: grid; place-items: center; top: calc(12px + var(--notch)); left: calc(50% + 100px); right: auto; bottom: auto; }
+/* --notch: was eine Kamera oben über den normalen Abstand hinaus braucht */
+#game { --notch: max(0px,calc(env(safe-area-inset-top) - 14px)); }
+.touch #scores { top: calc(12px + var(--notch)); left: max(12px,env(safe-area-inset-left)); }
+.touch #vitals { left: max(14px,env(safe-area-inset-left)); }
+.touch #feed { right: max(12px,env(safe-area-inset-right)); }
+.touch #hintLine { top: calc(128px + var(--notch)); bottom: auto; text-wrap: balance; }
+.touch #game:has(#event:not([hidden])) #hintLine { display: none; }
 
 @media (max-height: 655px) and (orientation: landscape) {
   .row { font-size: 13px; } .row img { width: 24px; height: 24px; } .row b { font-size: 15px; } #scores { gap: 3px; } #timer { padding: 3px 14px 5px; } #timer small { font-size: 11px; } #event { top: 82px; padding: 4px 14px 9px; } #event b { font-size: 16px; } #event span { font-size: 12px; }
-  #body { width: 45px; height: 62px; } .gauge { height: 26px; } .gauge b { font-size: 15px; line-height: 20px; } .touch #stick { bottom: 92px; } #touch #pads { grid-template-columns: repeat(3,64px); } #pads .main { min-height: 50px; }
-  .touch #pauseKey { top: 12px; left: calc(50% + 100px); }
+  #body { width: 45px; height: 62px; } .gauge { height: 26px; } .gauge b { font-size: 15px; line-height: 20px; }
+  .touch #pauseKey { top: calc(12px + var(--notch)); left: calc(50% + 100px); }
 }
 @media (max-aspect-ratio: 11/10) and (min-height: 500px) {
   body[data-mode="menu"] { background-size: auto 60%; background-position: top center; }
   #backdrop { inset: 0 auto auto 50%; width: calc(60dvh * 16 / 9); height: 60dvh; translate: -50% 0; }
   #scores { width: 34vw; } .row { font-size: 12px; } .row img { width: 22px; height: 22px; } .row b { font-size: 14px; } #feed { top: 96px; right: 8px; font-size: 12px; } #feed img { width: 24px; height: 24px; } #timer { left: auto; right: 10px; transform: none; padding: 4px 12px; } #event { top: 150px; width: 84%; } #arms { font-size: 12px; } #vitals { bottom: 14px; left: 12px; }
-  .touch #vitals { bottom: auto; top: 148px; } .touch #event { top: 245px; } .touch #body { width: 40px; height: 56px; } .touch #pauseKey { top: 98px; left: auto; right: 12px; } .touch #stick { bottom: 60px; } #touch #pads { grid-template-columns: repeat(3,62px); }
+  .touch #vitals { bottom: auto; top: calc(148px + var(--notch)); } .touch #event { top: calc(245px + var(--notch)); } .touch #hintLine { top: calc(220px + var(--notch)); } .touch #body { width: 40px; height: 56px; } .touch #pauseKey { top: calc(98px + var(--notch)); left: auto; right: 12px; }
+  #touch #stick { bottom: calc(max(40px,env(safe-area-inset-bottom)) + 14px); } .touch #say { top: max(31%,calc(296px + var(--notch))); }
+  @media (min-width: 521px) { .touch #pauseKey { top: calc(112px + var(--notch)); } .touch #feed { top: calc(168px + var(--notch)); } }
 }
 @media (max-width: 520px) { #seats { grid-template-columns: 1fr; } #picks button { width: 52px; height: 52px; } }
 #feed { max-width: 29vw; pointer-events: none; }
@@ -929,29 +958,20 @@ body[data-mode=play].captured #c { cursor: none; }
 #end td:first-child { overflow-wrap: anywhere; }
 #game:has(#dead:not([hidden])) #hintLine { display: none; }
 @media (max-width: 520px) {
-  #touch #stick { left: 9px; width: clamp(86px,26vw,112px); height: auto; aspect-ratio: 1; bottom: 48px; }
-  #stick i { width: 42%; height: 42%; }
-  #touch #pads { right: 9px; grid-template-columns: repeat(3,min(18vw,68px)); gap: 8px 5px; }
-  #pads button:not(.main) { font-size: clamp(10px,3vw,12px); }
-  .touch #event { top: 218px; }
-  #feed { max-width: 48vw; top: 145px; }
+  .touch #event { top: calc(218px + var(--notch)); }
+  #feed { max-width: 48vw; top: calc(145px + var(--notch)); }
   #feed div:nth-last-child(n+3) { display: none; }
   #hintLine { bottom: 118px; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  #touch #pads { grid-template-columns: repeat(3,clamp(51px,7.6vw,63px)); gap: 6px 4px; }
-  #pads button:not(.main) { font-size: 10.5px; min-height: 43px; gap: 1px; padding-block: 3px 6px; border-radius: 13px; }
-  #pads .main { min-height: 45px; font-size: 16px; }
-  #pads img { width: 28px; height: 28px; }
-  #pads svg { height: 17px; width: 17px; }
-  #pads b { font-size: 13px; line-height: 17px; }
-  #touch #stick { bottom: 73px; width: 93px; height: 93px; }
-  #stick i { width: 39px; height: 39px; }
-  .touch #vitals { bottom: 9px; }
-  #feed { top: 58px; font-size: 12px; }
+  #touch #stick { bottom: calc(max(9px,env(safe-area-inset-bottom)) + 66px); }
+  .touch #vitals { bottom: max(9px,env(safe-area-inset-bottom)); }
+  #feed { top: calc(12px + var(--notch)); font-size: 12px; }
   #feed div:nth-last-child(n+3) { display: none; }
   #feed img { width: 24px; height: 24px; }
   #event span { display: none; }
+  .touch #hintLine { top: calc(84px + var(--notch)); font-size: 13.5px; max-width: 42vw; }
+  .touch #feed { max-width: calc(50vw - 160px - env(safe-area-inset-right)); }
   #say { top: 38%; }
 }
 /* Im Training scrollt nur die Sammlung. Weiterspielen bleibt erreichbar. */
@@ -1112,3 +1132,6 @@ body[data-mode=play].captured #c { cursor: none; }
 #frost { background: radial-gradient(circle at 50% 50%,#c9efff33 0 30%,#bfe9ffaa 62%,#f4fbff 100%); }
 #haze { background: radial-gradient(circle at 42% 46%,#0000 0 8%,#b06ad94d 26%,#4c7a2ab3 60%,#2c1740e6 100%); backdrop-filter: blur(3px); }
 #pouch { background: radial-gradient(ellipse 60% 30% at 50% 42%,#0000 0 70%,#c27840 72% 78%,#8a4f26 80%); }
+body:not(.touch) .touchOnly { display: none; }
+/* Auf dem kleinen Bild zählt nach dem KO die Waffenwahl */
+.touch #game:has(#dead:not([hidden])) #say { display: none; }

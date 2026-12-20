@@ -11,14 +11,16 @@
   --ease-out: cubic-bezier(.23,1,.32,1);
   --edge: clamp(14px, 2.15vw, 36px);
 }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #34205e; }
 body {
-  color: var(--ink); user-select: none; font: 600 18px/1.25 Fredoka, system-ui, sans-serif;
+  color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font: 600 18px/1.25 Fredoka, system-ui, sans-serif;
   overscroll-behavior: none; touch-action: manipulation;
 }
 button, input { color: inherit; font: inherit; }
+input { -webkit-user-select: text; user-select: text; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
 button:disabled { cursor: default; opacity: .62; }
 button, label, a { touch-action: manipulation; }
@@ -73,6 +75,8 @@ dialog {
 }
 dialog[open] { transition: opacity 200ms var(--ease-out),transform 200ms var(--ease-out); }
 dialog::backdrop { background: #190d44a3; backdrop-filter: blur(4px); }
+/* Der Weichzeichner kostet auf Handys in jedem Bild Leistung */
+@media (pointer: coarse) { dialog::backdrop { background: #190d44cc; backdrop-filter: none; } }
 @starting-style { dialog[open] {opacity: 0; transform: scale(.955);} }
 dialog h2 {
   margin: 0 0 23px; padding-right: 36px; color: var(--ink); font: 400 clamp(24px,5.5vw,31px)/1.1 Titan, sans-serif;

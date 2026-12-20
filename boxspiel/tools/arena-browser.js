@@ -26,6 +26,8 @@ const me = (p, key) => p.evaluate(k => { const f = arena.match.fighters[arena.me
 const calm = p => p.evaluate(() => { arena.setBots(arena.match.fighters.map((f, i) => i ? () => ({ move: [0, 0], yaw: f.yaw, pitch: 0 }) : null)); });
 
 async function checkLobby(p) {
+  // Die Vorschaubilder entstehen nach und nach, während das Menü schon läuft
+  await until(p, () => !document.querySelector('img[src^="data:image/svg"]'));
   const atlas = await p.evaluate(async () => {
     const tiles = [...document.querySelectorAll('#weapons img,#choices img,#perkGrid img')];
     const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -285,6 +287,25 @@ try {
   await shot(c, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(c, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(c, 'touch');
   assert(await c.locator('#stick').isVisible(), 'Touch-Knöpfe sichtbar');
   assert(await c.locator('#touchWeapon').evaluate(img => img.naturalWidth >= 128));
+  await calm(c); await until(c, () => document.getElementById('touchWeapon').src.startsWith('data:image/png'));
+  // Echte Finger: Stick unter dem Daumen, mit dem Angriffsknopf zielen, beides gleichzeitig
+  const cdp = await c.context().newCDPSession(c), touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+  const state = () => c.evaluate(() => { const f = arena.match.fighters[arena.me]; return { x: f.x, z: f.z, yaw: arena.input.aim(f).yaw }; });
+  const box = await c.locator('#touch .main').boundingBox(), ax = box.x + box.width / 2, ay = box.y + box.height / 2, from = await state();
+  await touch('touchStart', [1, 70, 420]); await touch('touchMove', [1, 70, 365]); await c.waitForTimeout(500);
+  const moved = await state(); assert(Math.hypot(moved.x - from.x, moved.z - from.z) > .8, 'Der Stick greift überall links');
+  const stick = await c.locator('#stick').boundingBox(); assert(Math.abs(stick.x + stick.width / 2 - 70) < 6, 'Der Stick sitzt unter dem Daumen');
+  await touch('touchStart', [1, 70, 365], [2, ax, ay]);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [1, 70, 365], [2, ax - i * 20, ay]);
+  assert(await c.evaluate(() => arena.input.read(arena.input.aim(arena.match.fighters[0]), 0).b & 1), 'Angriff bleibt beim Ziehen gedrückt');
+  assert((await state()).yaw - moved.yaw > .3, 'Ziehen auf Angriff dreht den Blick');
+  await touch('touchEnd'); assert.equal(await c.locator('#touch .pressed').count(), 0);
+  await touch('touchStart', [3, 70, 420]); await touch('touchMove', [3, 20, 420]);
+  const roll = await c.locator('#touch [data-do=roll]').boundingBox(); await touch('touchStart', [3, 20, 420], [4, roll.x + roll.width / 2, roll.y + roll.height / 2]);
+  await until(c, () => arena.match.fighters[0].act?.kind === 'dodge' && arena.match.fighters[0].act.dir === -1); await touch('touchEnd');
+  // Zurück pausiert, statt das Spiel zu verlassen
+  await c.evaluate(() => history.back()); await c.waitForSelector('#pause[open]'); assert.equal(await c.evaluate(() => arena.mode), 'pause');
+  await c.locator('#resume').tap(); await until(c, () => arena.mode === 'play');
   await c.locator('#touchLock').tap(); await until(c, () => arena.input.target !== null);
   await c.locator('#pauseKey').tap(); await c.waitForSelector('#pause[open]'); await c.locator('#resume').tap();
   // Tot eine Waffe antippen, auch wenn darunter die Fläche zum Umsehen liegt

@@ -63,6 +63,14 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 - Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people, or choose two to four fighters including bots. The host sets the mode, the time (1 to 20 minutes) or the goal (any number, such as 7 kills), bot strength, random events, own or random weapons, health (normal, double or triple of each fighter's own), respawn time and how fast ultimates charge. Prizes shrink for matches shorter than two minutes or with a goal below the smallest preset. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
 - The settings can replace blood and organs with confetti and turn off camera shake.
 
+## On a phone
+
+- Put your left thumb anywhere on the left half to move, and swipe on the right to look. Push all the way up to sprint. Dragging while you hold Attack, Ability or Ult also turns the camera. Roll goes the way you are moving.
+- **Aim assist** gently pulls towards an enemy near the crosshair, never through a pillar. **Vibration** and **Full screen** only show up where the browser supports them. All three can be turned off in the settings.
+- The back gesture pauses a fight instead of leaving the page, and the screen stays on while you play. Invite opens the share menu of the phone.
+- Rampaws can be installed from the browser menu. Safari on the iPhone has no full screen for websites, so there the way is Share, then Add to Home Screen.
+- The picture gets less sharp when the phone can't keep up, and sharper again once it can.
+
 ## Running and testing
 
 - `npm test` checks rules, collection and server. `npm run test:browser` uses Chromium to check the interface and two separate online players. Set `CHROME_PATH` to your Chrome file if needed.
