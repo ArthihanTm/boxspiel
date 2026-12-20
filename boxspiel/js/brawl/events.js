@@ -40,10 +40,10 @@ export function stepEvent(m, dt, emit) {
   switch (e.kind) {
     case 'storm':
       e.dir += dt * .35;
-      if (every(.5)) put(m, 'strikes', { kind: 'bolt', ...spot(.6), r: 1.7, t: 0, time: 1.15, dmg: 125, by: -1 });
+      if (every(.5)) put(m, 'strikes', { kind: 'bolt', ...spot(.6), r: 1.7, t: 0, time: 1.15, dmg: 250, by: -1 });
       break;
     case 'meteor':
-      if (every(.3)) put(m, 'strikes', { kind: 'meteor', ...spot(.45), r: 2.3, t: 0, time: 1.5, dmg: 140, by: -1 });
+      if (every(.3)) put(m, 'strikes', { kind: 'meteor', ...spot(.45), r: 2.3, t: 0, time: 1.5, dmg: 280, by: -1 });
       break;
     case 'saws':
       if (every(.8)) {

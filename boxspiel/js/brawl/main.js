@@ -14,7 +14,7 @@ import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
-import { FIGHTERS, bars } from './fighters.js';
+import { FIGHTERS, bars, BASE } from './fighters.js';
 import { dummyBot, practicePlayers, swap, tryPerk } from './practice.js';
 import { armBots, PERKS } from './perks.js';
 import { perkMenu, perkTrials } from './perk-menu.js';
@@ -136,7 +136,8 @@ function options(root, value, change) {
   if ('fill' in value) list.unshift(radio('Empty spots', 'fill', [[true, 'Fill with bots', 'You choose how many fighters.'], [false, 'No bots', 'Only the people in the room.']]));
   if (value.fill !== false) list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
   if (value.fill && value.mode !== 'team') list.splice(1, 0, radio('Fighters including bots', 'size', [2, 3, 4].map(n => [n, n])));
-  if ('fill' in value) for (const [k, r] of Object.entries(RULES)) if (k !== 'random' && k !== 'perks' || value.mode !== 'ladder') list.push(radio(r.name, k, r.list));
+  // Beim Leben steht dabei, wie viel die eigene Figur damit wirklich hat
+  if ('fill' in value) for (const [k, r] of Object.entries(RULES)) if (k !== 'random' && k !== 'perks' || value.mode !== 'ladder') list.push(radio(r.name, k, k === 'health' ? r.list.map(([v, l]) => [v, l, `${Math.round(BASE * FIGHTERS[pick.skin].hp * v)} for ${BOXERS[pick.skin].name}`]) : r.list));
   const keep = root.contains(document.activeElement) ? [...root.querySelectorAll('input')].indexOf(document.activeElement) : -1;
   const typed = keep >= 0 && document.activeElement.type === 'number' ? document.activeElement.value : null; // Tippen übersteht, wenn jemand anderes etwas ändert
   root.replaceChildren(...list); const again = keep >= 0 ? root.querySelectorAll('input')[keep] : null; again?.focus({ preventScroll: true }); if (typed !== null && again?.type === 'number') again.value = typed;

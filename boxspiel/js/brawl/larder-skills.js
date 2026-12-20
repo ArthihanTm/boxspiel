@@ -22,7 +22,7 @@ export function fireLarder(m, f, a, emit) {
 
 export function abilityLarder(m, f, emit) {
   switch (idOf(f)) {
-    case 'baguette': cast(f, .5); f.hp = Math.min(full(f), f.hp + 20); emit('snack', { who: f.id }); break;
+    case 'baguette': cast(f, .5); f.hp = Math.min(full(f), f.hp + 40); emit('snack', { who: f.id }); break;
     case 'cactus': cast(f, .35); for (let i = 0; i < 14; i++) { const a = f.yaw + i / 14 * SPIN; shoot(m, f, 'needle', { x: Math.sin(a), y: 0, z: Math.cos(a) }, { speed: 21, dmg: 24, life: .5, r: .28, gore: .5 }); } break;
     case 'jack': {
       const mine = m.zones.filter(z => z.kind === 'box' && z.by === f.id && !z.pop); if (mine.length > 2) m.zones.splice(m.zones.indexOf(mine[0]), 1);
@@ -132,7 +132,10 @@ export function tickLarder(m, f, dt, emit) {
   for (const [key, dps] of [['thorn', () => 7], ['venom', v => 2.6 * v.n]]) {
     const v = f[key]; if (!v) continue;
     if ((v.t -= dt) <= 0) f[key] = undefined;
-    wound(m, f, dps(v) * WEAPONS[v.weapon].power * dt, v.by, v.weapon, emit); if (!f.alive) return true;
+    const d = dps(v) * WEAPONS[v.weapon].power * dt, hp = f.hp; wound(m, f, d, v.by, v.weapon, emit);
+    // Schadenszahl alle 4 Punkte, damit man das Gift sieht, ohne dass jedes Bild eine Zahl bekommt
+    v.sum = (v.sum ?? 0) + hp - f.hp; if (v.sum >= 4 || (!f[key] || !f.alive) && v.sum >= .5) { emit('dot', { who: f.id, by: v.by, dmg: Math.round(v.sum * 10) / 10, kind: key }); v.sum = 0; }
+    if (!f.alive) return true;
   }
   const id = idOf(f);
   if (f.orbit) {

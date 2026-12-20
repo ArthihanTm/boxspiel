@@ -2,6 +2,7 @@
 // jump ist die Sprunghöhe, push der Rückstoß, den man abbekommt, finish der Schaden an fast Toten, dodge der Preis der Rolle.
 const PLAIN = { hp: 1, speed: 1, jump: 1, dmg: 1, ult: 1, push: 1, finish: 1, dodge: 1 };
 export const LOW = .35; // ab hier gilt jemand als fast tot
+export const BASE = 200; // Grundleben, jede Figur hat ihr Vielfaches davon
 export const FIGHTERS = [
   { ...PLAIN, ult: 1.2, kind: 'All-rounder', trait: 'Ultimate charges 20% faster' },
   { ...PLAIN, hp: 1.12, speed: .86, jump: .85, push: .7, kind: 'Tank', trait: 'Knocked back 30% less' },

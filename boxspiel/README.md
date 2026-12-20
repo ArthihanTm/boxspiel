@@ -28,12 +28,12 @@ Fights are in first person. Everyone walks in through their gate while the count
 
 | Fighter | Health | Speed | Jump height | Damage | Trait |
 | --- | --- | --- | --- | --- | --- |
-| Rocko | 100 | Normal | Normal | Normal | Ultimate charges 20% faster |
-| Bruno | 112 | -14% | -15% | Normal | Knocked back 30% less |
-| Mako | 90 | +5% | Normal | +6% | 10% more damage to enemies below 35% health |
-| Gunny | 96 | +12% | +35% | Normal | Dodge rolls cost 30% less stamina |
+| Rocko | 200 | Normal | Normal | Normal | Ultimate charges 20% faster |
+| Bruno | 224 | -14% | -15% | Normal | Knocked back 30% less |
+| Mako | 180 | +5% | Normal | +6% | 10% more damage to enemies below 35% health |
+| Gunny | 192 | +12% | +35% | Normal | Dodge rolls cost 30% less stamina |
 
-These values never turn a hit that 100 health survives into a one-hit kill. In bot fights all four win about equally often (`node tools/arena.js 400 --fighters`). The values are in `js/brawl/fighters.js`.
+Everyone starts from 200 base health, multiplied by their fighter's own value. These values never turn a hit that 200 health survives into a one-hit kill. In bot fights all four win about equally often (`node tools/arena.js 400 --fighters`). The values are in `js/brawl/fighters.js`.
 
 - Before a fight you pick three of your weapons in the menu. The first one is your start weapon, and you switch between the three for your next life. A click puts a weapon into the dashed slot.
 - You start with Wood Axe, Pistol and Shield. The other 37 weapons only come from the weapon slots in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
@@ -58,7 +58,7 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 - **Play without a mouse** (when starting a match and in the settings) always aims at the nearest enemy. Tab switches targets. J, K and L are attack, ability and ultimate.
 - Events: Thunderstorm, Ice Age with drifting controls, Sawmill, Meteor Shower, Moon Gravity, Blood Frenzy, Blackout and Weapon Roulette.
 - After a match, a short highlight replay shows the winner's best moment, such as a multikill, a clutch at low health or the winning kill. A click or Space skips it. There is none after a draw or if the winner has no kills.
-- Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people, or choose two to four fighters including bots. The host sets the mode, the time (1 to 20 minutes) or the goal (any number, such as 7 kills), bot strength, random events, own or random weapons, health (normal, double or triple of each fighter's own), respawn time and how fast ultimates charge. Prizes shrink for matches shorter than two minutes or with a goal below the smallest preset. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
+- Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people, or choose two to four fighters including bots. The host sets the mode, the time (1 to 20 minutes) or the goal (any number, such as 7 kills), bot strength, random events, own or random weapons, health (50%, 100% or 150% of each fighter's own, so 100, 200 or 300 for a fighter with normal health), respawn time and how fast ultimates charge. Prizes shrink for matches shorter than two minutes or with a goal below the smallest preset. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
 - The settings can replace blood and organs with confetti and turn off camera shake.
 
 ## Running and testing

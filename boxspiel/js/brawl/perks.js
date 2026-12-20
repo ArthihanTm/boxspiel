@@ -21,17 +21,17 @@ export const PERKS = [
   { id: 'loan', rarity: 'rare', name: 'Loan Shark', at: [45, 48, 51], text: n => `Start each life with a full ultimate, but only ${n}% health` },
 
   { id: 'corpse', rarity: 'epic', name: 'Corpse Bomb', at: [30, 35, 40], text: n => `Enemies you kill explode for up to ${n} damage` },
-  { id: 'meat', rarity: 'epic', name: 'Meat Shield', at: [20, 24, 28], text: n => `Losing an arm or leg gives you back ${n} health` },
+  { id: 'meat', rarity: 'epic', name: 'Meat Shield', at: [40, 48, 56], text: n => `Losing an arm or leg gives you back ${n} health` },
   { id: 'grudge', rarity: 'epic', name: 'Grudge', at: [20, 24, 28], text: n => `${n}% more damage to the last enemy who killed you` },
-  { id: 'pinata', rarity: 'epic', name: 'Piñata', at: [8, 10, 12], text: n => `Enemies you kill drop three sweets. Anyone can grab one and heal ${n}` },
+  { id: 'pinata', rarity: 'epic', name: 'Piñata', at: [16, 20, 24], text: n => `Enemies you kill drop three sweets. Anyone can grab one and heal ${n}` },
   { id: 'rope', rarity: 'epic', name: 'Gut Rope', at: [10, 12, 14], text: n => `Your kill’s guts stay on the floor as a tripwire for ${n} s` },
-  { id: 'crowd', rarity: 'epic', name: 'Crowd Favorite', at: [40, 50, 60], text: n => `After a double kill, the crowd throws you ${n} health, ultimate charge or a live grenade` },
+  { id: 'crowd', rarity: 'epic', name: 'Crowd Favorite', at: [40, 50, 60], text: n => `After a double kill, the crowd throws you ${n * 2} health, ${n}% ultimate charge or a live grenade` },
   { id: 'potato', rarity: 'epic', name: 'Hot Potato', at: [45, 50, 55], text: n => `Your hits stick a bomb to an enemy for ${n} damage. Touching someone passes it on, even to you` },
 
   { id: 'laugh', rarity: 'legendary', name: 'Last Laugh', at: [50, 56, 62], text: n => `When you die, you drop a live grenade for ${n} damage` },
   { id: 'encore', rarity: 'legendary', name: 'Encore', at: [30, 35, 40], text: n => `After an ultimate, you keep ${n}% of the charge` },
 
-  { id: 'nine', rarity: 'mythic', name: 'Nine Lives', at: [1, 10, 20], text: n => `Once per match, you survive a deadly hit with ${n} health` },
+  { id: 'nine', rarity: 'mythic', name: 'Nine Lives', at: [1, 20, 40], text: n => `Once per match, you survive a deadly hit with ${n} health` },
   { id: 'headless', rarity: 'mythic', name: 'Headless Chicken', at: [2, 2.3, 2.6], text: n => `After dying, you keep fighting for ${n} s without a head, at a quarter of your damage` },
   { id: 'final', rarity: 'mythic', name: 'Final Form', at: [8, 9, 10], text: n => `Once per match, after three deaths in a row without a kill, you return as a giant for ${n} s` },
 ];

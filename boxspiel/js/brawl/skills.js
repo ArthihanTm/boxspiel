@@ -119,13 +119,13 @@ export function useUltimate(m, f, emit) {
     case 'saw': channel(f, 'spin', 4); break;
     case 'axe': channel(f, 'leap', 3); Object.assign(f, { vx: Math.sin(f.yaw) * 8, vz: Math.cos(f.yaw) * 8, vy: 10, air: true, slide: 1.2 }); break;
     case 'machete': channel(f, 'blades', 2.4); break;
-    case 'hammer': f.giant = 5.5; f.hp = Math.min(full(f), f.hp + 20); break;
+    case 'hammer': f.giant = 5.5; f.hp = Math.min(full(f), f.hp + 40); break;
     case 'hook': channel(f, 'whirl', 2.8); break;
     case 'flame': channel(f, 'inferno', 1.7); break;
     case 'laser': channel(f, 'beam', 2.7); break;
     case 'pizza': channel(f, 'swarm', 1.8); break;
     case 'bone': channel(f, 'gatling', 3); break;
-    case 'wood': f.rage = 6; f.hp = Math.min(full(f), f.hp + 25); break;
+    case 'wood': f.rage = 6; f.hp = Math.min(full(f), f.hp + 50); break;
     case 'pistol': channel(f, 'deadeye', 2.1); break;
     case 'shield': channel(f, 'bounce', .5); shoot(m, f, 'shield', aimAt(m, f, 16), { speed: 15, dmg: 46, life: 4, r: .5, gore: 1, home: 19, pierce: true, chain: 7, again: .4 }); break;
     case 'pan': wave(m, f, 8.5, 76, 6, { stun: 1.8, lift: 3 }, emit); cast(f, .5); break;

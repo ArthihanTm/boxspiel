@@ -308,6 +308,8 @@ body[data-mode=play].captured #c { cursor: none; }
 .bar i { display: block; height: 100%; background: var(--c); }
 .dmg { opacity: 0; font: 400 21px Titan,sans-serif; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 .dmg.huge { font-size: 36px; color: #ff5c6c; }
+.dmg.venom { font-size: 17px; color: #8fe04a; }
+.dmg.thorn { font-size: 17px; color: #c9e27a; }
 #vitals { left: 18px; bottom: max(18px,env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; }
 #body { width: 62px; height: 87px; }
 #body [data-bit], #body .core { fill: #fff6e3; transition: transform 300ms, opacity 300ms; }

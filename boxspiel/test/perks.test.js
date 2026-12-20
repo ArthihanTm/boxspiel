@@ -78,27 +78,27 @@ test('Return to Sender schlägt den, der den Arm abgetrennt hat', () => {
   const e = m.log.find(e => e.type === 'hit' && e.weapon === 'sender'); assert.equal(e.who, 2); assert.equal(e.by, 0); assert.equal(e.dmg, 20);
 });
 test('Meat Shield heilt bei Arm und Bein, nicht beim Auge', () => {
-  const m = ring('meat'), f = m.fighters[0]; f.hp = 40; f.lost = 62; sever(m, f, emit(m), 1); assert.equal(f.hp, 60); f.lost = 47; sever(m, f, emit(m), 1); assert.equal(f.hp, 60);
+  const m = ring('meat'), f = m.fighters[0]; f.hp = 40; f.lost = 62; sever(m, f, emit(m), 1); assert.equal(f.hp, 80); f.lost = 47; sever(m, f, emit(m), 1); assert.equal(f.hp, 80);
 });
 test('Chicken Out schrumpft einmal je Leben, Reichweite bleibt', () => {
   const m = ring('chicken'), f = m.fighters[0]; f.hp = 15; run(m, .05); assert.equal(size(f), .5); run(m, 4.2); assert.equal(size(f), 1); run(m, .5); assert.equal(size(f), 1);
   f.hp = 100; f.safe = 0; hit(m, 0, 1, 500); run(m, 3); f.safe = 0; f.hp = 10; run(m, .05); assert.equal(size(f), .5);
 });
 test('Loan Shark: volles Ultimate, weniger Leben, ohne Ultimates wirkungslos', () => {
-  const m = ring('loan'); assert.equal(m.fighters[0].ult, 100); assert.equal(m.fighters[0].hp, 45); m.fighters[0].ult = 0; hit(m, 0, 1, 500); run(m, 2.7); assert.equal(m.fighters[0].ult, 100); assert.equal(m.fighters[0].hp, 45);
-  assert.equal(ring('loan', 1, { ults: 0 }).fighters[0].hp, 100);
+  const m = ring('loan'); assert.equal(m.fighters[0].ult, 100); assert.equal(m.fighters[0].hp, 90); m.fighters[0].ult = 0; hit(m, 0, 1, 500); run(m, 2.7); assert.equal(m.fighters[0].ult, 100); assert.equal(m.fighters[0].hp, 90);
+  assert.equal(ring('loan', 1, { ults: 0 }).fighters[0].hp, 200);
 });
 test('Corpse Bomb, Last Laugh und der Absender in der Meldung', () => {
-  let m = ring('corpse'); Object.assign(m.fighters[2], { x: 8, z: 1.2 }); hit(m, 1, 0, 500); run(m, .5); assert(m.fighters[2].hp < 90 && m.fighters[2].hp > 60); assert.equal(m.fighters[3].hp, 100);
+  let m = ring('corpse'); Object.assign(m.fighters[2], { x: 8, z: 1.2 }); hit(m, 1, 0, 500); run(m, .5); assert(m.fighters[2].hp < 190 && m.fighters[2].hp > 160); assert.equal(m.fighters[3].hp, 200);
   m = ring('laugh'); Object.assign(m.fighters[1], { x: 0, z: 7, hp: 30 }); hit(m, 0, 1, 500); m.fighters[1].hp = 30; run(m, 1.3); const k = m.log.filter(e => e.type === 'kill')[1]; assert.equal(k.weapon, 'laugh'); assert.equal(k.by, 0); assert.equal(m.fighters[0].kills, 1);
 });
 test('Piñata heilt jeden, aber keine Gesunden', () => {
   const m = ring('pinata'); hit(m, 1, 0, 500); const c = m.zones.filter(z => z.kind === 'candy'); assert.equal(c.length, 3); Object.assign(m.fighters[2], { x: c[0].x, z: c[0].z, hp: 50 }); Object.assign(m.fighters[3], { x: c[1].x, z: c[1].z }); run(m, .05);
-  assert.equal(m.fighters[2].hp, 58); assert.equal(m.zones.length, 2);
+  assert.equal(m.fighters[2].hp, 66); assert.equal(m.zones.length, 2);
 });
 test('Gut Rope bringt Gegner zu Fall', () => {
   const m = ring('rope'); hit(m, 1, 0, 500); const z = m.zones.find(z => z.kind === 'rope'), f = m.fighters[2], a = Math.atan2(z.x2 - z.x, z.z2 - z.z) + Math.PI / 2; Object.assign(f, { x: (z.x + z.x2) / 2 - Math.sin(a), z: (z.z + z.z2) / 2 - Math.cos(a) });
-  run(m, .5, [, , { move: [0, 1], yaw: a }]); assert(seen(m, 'rope')); assert(f.hp < 100 && f.hp > 85);
+  run(m, .5, [, , { move: [0, 1], yaw: a }]); assert(seen(m, 'rope')); assert(f.hp < 200 && f.hp > 185);
 });
 test('Crowd Favorite wirft nach einem Doppelkill etwas in die Arena', () => {
   const got = new Set(); for (let s = 0; s < 12; s++) { const m = ring('crowd', 1, { seed: s }); hit(m, 1, 0, 500); assert(!seen(m, 'crowd')); hit(m, 2, 0, 500); got.add(m.log.find(e => e.id === 'crowd').what); run(m, 2); } assert.deepEqual([...got].sort(), ['bomb', 'hp', 'ult']);

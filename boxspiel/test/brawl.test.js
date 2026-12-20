@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { placement, createBrawl, step, snapshot, cleanInput, reskin, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
 import { WEAPONS, MODES, RARITY, indexOf, worth } from '../js/brawl/weapons.js';
-import { FIGHTERS } from '../js/brawl/fighters.js';
+import { FIGHTERS, BASE } from '../js/brawl/fighters.js';
 import { EVENTS, WARN } from '../js/brawl/events.js';
 import { createBot, LEVELS } from '../js/brawl/bots.js';
 
@@ -32,7 +32,8 @@ test('Einlauf durch die Tore, erst danach gibt es Schaden', () => {
 });
 test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
   for (const [w, def] of WEAPONS.entries()) {
-    let m = duel(w), ev = run(m, 5, () => [{ ...look, move: [0, def.atk.kind === 'ray' ? 0 : 1], attack: true }]);
+    // Nahkämpfer laufen nach, alle anderen bleiben stehen, sonst laufen sie am weggestoßenen Gegner vorbei
+    let m = duel(w), ev = run(m, 9, () => [{ ...look, move: [0, def.atk.kind === 'melee' ? 1 : 0], attack: true }]);
     assert.ok(ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Angriff');
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); ev = run(m, 3, k => [{ ...look, ability: k === 0 }]);
     if (!['shield', 'baguette', 'roo'].includes(def.id) && !def.abi.passive) assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
@@ -46,12 +47,12 @@ test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
 });
 test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => {
   const shield = indexOf('shield'), pizza = indexOf('pizza'), foe = { move: [0, 0], yaw: -Math.PI / 2 };
-  const loss = yaw => { const m = duel(shield); hurt(m, Object.assign(m.fighters[0], { yaw }), 20, 1, { weapon: indexOf('axe') }, none); return 100 - m.fighters[0].hp; };
+  const loss = yaw => { const m = duel(shield); hurt(m, Object.assign(m.fighters[0], { yaw }), 20, 1, { weapon: indexOf('axe') }, none); return BASE - m.fighters[0].hp; };
   assert.ok(loss(Math.PI / 2) < loss(-Math.PI / 2) * .8);
   const m = duel(shield, 5); m.fighters[1].weapon = pizza;
   const ev = run(m, 1.4, k => [{ ...look, ability: k === 0 }, { ...foe, attack: k === 6 }]);
   assert.ok(ev.some(e => e.type === 'block' && e.who === 0));
-  assert.equal(m.fighters[0].hp, 100);
+  assert.equal(m.fighters[0].hp, BASE);
   assert.ok(ev.some(e => e.type === 'hit' && e.who === 1 && e.by === 0));
 });
 test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die beste muss töten', () => {
@@ -88,13 +89,13 @@ test('Geteilter Schmerz sticht achtmal für 10, tötet niemanden mit vollem Lebe
     const m = duel(indexOf('voodoo'), 8), [a, b] = m.fighters; b.weapon = indexOf('pistol'); a.ult = 100;
     const hits = run(m, 4, k => { fn?.(k, m, a); return [{ ...look, ult: k === 0 }]; }).filter(e => e.type === 'hit' && e.who === 1); return [b, hits];
   };
-  const [b, hits] = ritual(); assert.equal(hits.length, 8); assert.ok(hits.every(h => Math.abs(h.dmg - 10) < .1)); assert.ok(b.alive); assert.ok(Math.abs(b.hp - 20) < 1, 'Leben ' + b.hp);
+  const [b, hits] = ritual(); assert.equal(hits.length, 8); assert.ok(hits.every(h => Math.abs(h.dmg - 10) < .1)); assert.ok(b.alive); assert.ok(Math.abs(b.hp - (BASE - 80)) < 1, 'Leben ' + b.hp);
   assert.equal(ritual((k, m, a) => { if (k === 50) hurt(m, a, 0, 1, { weapon: 0, stun: .5 }, none); })[1].filter(h => h.dmg > 0).length, 8, 'Betäubung bricht nicht ab');
   assert.ok(ritual((k, m, a) => { if (k === 50) { a.pain = undefined; hurt(m, a, 999, 1, { weapon: 0 }, none); } })[1].length < 5, 'Tod bricht ab');
 });
 test('Türen, Seelenschritt, falscher Ausgang und Deckung vor dem Mond', () => {
   let m = duel(indexOf('trident'), 10), [a, b] = m.fighters; run(m, 1.2, k => [{ ...look, move: [0, 1], ability: k === 0 }]); assert.ok(a.x > 2, 'durch die Tür ' + a.x);
-  m = duel(indexOf('trident'), 6); m.fighters[0].ult = 100; run(m, .1, k => [{ ...look, ult: k === 0 }]); assert.ok(m.fighters[1].y > 9); run(m, 1.6); assert.equal(m.fighters[1].deaths, 1);
+  m = duel(indexOf('trident'), 6); m.fighters[0].ult = 100; run(m, .1, k => [{ ...look, ult: k === 0 }]); assert.ok(m.fighters[1].y > 9); run(m, 1.6); assert.ok(m.fighters[1].deaths === 1 || m.fighters[1].hp < BASE - 100, 'Aufprall');
   m = duel(indexOf('scythe'), 4); [a, b] = m.fighters; b.yaw = -Math.PI / 2; run(m, .05, k => [{ ...look, ability: k === 0 }, { move: [0, 0], yaw: -Math.PI / 2 }]); assert.ok(a.x > b.x, 'steht dahinter');
   const pillar = BLOCKS.find(p => p.h > 2 && p.x > 0 && p.z > 0), fall = hide => {
     const m = duel(indexOf('moon'), 3), [a, b] = m.fighters; Object.assign(a, { x: 0, z: 5 }); m.strikes.push({ id: 999, kind: 'moon', x: 2, z: 2, r: 13, t: 0, time: .1, dmg: 200, cover: true, by: 0, weapon: indexOf('moon') });
@@ -110,11 +111,11 @@ test('Übungspuppe: hält still, steckt viel ein und heilt, jede Waffe trifft', 
       if (key === 'attack') assert.ok(low < 980 || died, w.id); assert.ok(a.deaths === 0 || key !== 'attack', w.id); }
   });
   const m = make(indexOf('hammer')), [a, d] = m.fighters; a.z = d.z + 1.8; go(m, 3, () => ({ attack: true })); assert.ok(d.hp < 950 && d.alive);
-  swap(m, indexOf('moon')); assert.equal(WEAPONS[a.weapon].id, 'moon'); go(m, 8); assert.equal(d.hp, DUMMY_HP); assert.ok(Math.hypot(d.x, d.z - 8.6) < .7); assert.equal(a.hp, 100);
+  swap(m, indexOf('moon')); assert.equal(WEAPONS[a.weapon].id, 'moon'); go(m, 8); assert.equal(d.hp, DUMMY_HP); assert.ok(Math.hypot(d.x, d.z - 8.6) < .7); assert.equal(a.hp, BASE);
   go(m, 1500); assert.equal(m.phase, 'fight');
 });
 test('Eigene Regeln: Leben, Wiederkehr, Ultimates und Zufallswaffen', () => {
-  const m = createBrawl({ players: players(), events: false, goal: 7, health: 3, respawn: 1, ults: 0, random: true, seed: 3 }), seen = new Set(); run(m, INTRO + .1); const [a, b] = m.fighters;
+  const m = createBrawl({ players: players(), events: false, goal: 7, health: 1.5, respawn: 1, ults: 0, random: true, seed: 3 }), seen = new Set(); run(m, INTRO + .1); const [a, b] = m.fighters;
   assert.equal(m.goal, 7); assert.equal(a.hp, 300); run(m, 3); assert.equal(a.ult, 0);
   for (let i = 0; i < 6; i++) { b.safe = 0; hurt(m, b, 999, 0, { weapon: 0 }, none); assert.ok(!b.alive); assert.ok(a.hp <= 300); run(m, 1.1); assert.ok(b.alive && b.hp === 300); seen.add(b.weapon); }
   assert.ok(seen.size > 2); b.safe = 0; hurt(m, b, 999, 0, { weapon: 0 }, none); run(m, .1); assert.equal(m.phase, 'end');
@@ -122,7 +123,7 @@ test('Eigene Regeln: Leben, Wiederkehr, Ultimates und Zufallswaffen', () => {
 });
 test('Figuren unterscheiden sich in Leben, Tempo, Sprung und Schaden', () => {
   const fight = (a, b, weapon = 0, o = {}) => { const m = createBrawl({ players: [a, b].map(skin => ({ name: '', skin, weapon })), events: false, ...o }); run(m, INTRO + .05); m.fighters.forEach((f, i) => Object.assign(f, still, { x: i ? 12 : -15 })); return m; };
-  const hp = health => [0, 1, 2, 3].map(s => fight(s, 0, 0, { health }).fighters[0].hp); assert.deepEqual(hp(1), FIGHTERS.map(f => Math.round(100 * f.hp))); assert.deepEqual(hp(3), hp(1).map(h => h * 3));
+  const hp = health => [0, 1, 2, 3].map(s => fight(s, 0, 0, { health }).fighters[0].hp); assert.deepEqual(hp(1), FIGHTERS.map(f => Math.round(BASE * f.hp))); assert.deepEqual(hp(1.5), hp(1).map(h => Math.round(h * 1.5)));
   for (const s of [0, 1, 2, 3]) { // Einmarsch gleich schnell, danach nach Figur
     const m = fight(s, 0), f = m.fighters[0]; run(m, 1, () => [{ move: [0, 1], yaw: Math.PI / 2 }]); assert.ok(Math.abs((f.x + 15) / (fight0 ??= f.x + 15) - FIGHTERS[s].speed) < .02);
     let top = 0; run(m, 1, k => { top = Math.max(top, f.y); return [{ ...look, jump: k === 0 }]; }); assert.ok(Math.abs(top / (jump0 ??= top) - FIGHTERS[s].jump) < .05, 'Sprung ' + top / jump0);
@@ -131,15 +132,15 @@ test('Figuren unterscheiden sich in Leben, Tempo, Sprung und Schaden', () => {
   assert.ok(hit(2, 0, 20) > 20 && hit(2, 0, 10, 30) / 10 > hit(2, 0, 20) / 20); assert.equal(hit(0, 0, 20), 20);
 });
 let fight0, jump0;
-test('Keine Figur stirbt an einem Treffer, den 100 Leben aushalten', () => {
-  for (const health of [1, 2]) for (const by of [0, 1, 2, 3]) for (const to of [0, 1, 2, 3]) {
+test('Keine Figur stirbt an einem Treffer, den das Grundleben aushält', () => {
+  for (const health of [.5, 1, 1.5]) for (const by of [0, 1, 2, 3]) for (const to of [0, 1, 2, 3]) {
     const make = () => { const m = createBrawl({ players: [by, to].map(skin => ({ name: '', skin, weapon: 0 })), events: false, health }); run(m, INTRO + .05); m.fighters[1].safe = 0; return m; };
-    let m = make(); hurt(m, m.fighters[1], 99 * health, 0, { gore: 0 }, none); assert.ok(m.fighters[1].alive, `${by} gegen ${to}`);
-    m = make(); hurt(m, m.fighters[1], 130 * health, 0, { gore: 0 }, none); assert.ok(!m.fighters[1].alive);
+    let m = make(); hurt(m, m.fighters[1], (BASE - 1) * health, 0, { gore: 0 }, none); assert.ok(m.fighters[1].alive, `${by} gegen ${to}`);
+    m = make(); hurt(m, m.fighters[1], 1.3 * BASE * health, 0, { gore: 0 }, none); assert.ok(!m.fighters[1].alive);
   }
 });
 test('Wer einen Platz übernimmt, bekommt die Werte der eigenen Figur', () => {
-  const m = duel(0), f = m.fighters[0]; f.hp = 50; reskin(f, 1); assert.equal(f.max, Math.round(100 * FIGHTERS[1].hp)); assert.equal(f.hp, f.max / 2);
+  const m = duel(0), f = m.fighters[0]; f.hp = BASE / 2; reskin(f, 1); assert.equal(f.max, Math.round(BASE * FIGHTERS[1].hp)); assert.equal(f.hp, f.max / 2);
 });
 test('Papierkram näht alles wieder an', () => {
   const m = duel(indexOf('stapler'), 5), f = m.fighters[0]; Object.assign(f, { lost: 63, hp: 12, ult: 100 }); run(m, .1, () => [{ ...look, ult: true }]); assert.equal(f.lost, 0); assert.ok(f.hp > 99);

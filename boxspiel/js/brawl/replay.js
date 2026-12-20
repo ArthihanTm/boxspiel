@@ -21,7 +21,7 @@ function rate(e, before, state) {
   if (state.result?.winners.includes(e.by)) add(3, 'The winning kill');
   if (a && !a.alive) add(3.5, 'From beyond the grave');
   if (a?.alive) {
-    if (a.hp <= 25) add(a.hp <= 10 ? 6.5 : 5, `Clutch with ${Math.max(1, Math.ceil(a.hp))} HP`);
+    if (a.hp <= 50) add(a.hp <= 20 ? 6.5 : 5, `Clutch with ${Math.max(1, Math.ceil(a.hp))} HP`);
     if ((a.lost & ARMS) === ARMS) add(6, 'No arms, no problem'); else if (a.lost & LEGS) add(3.5, (a.lost & LEGS) === LEGS ? 'No legs, no problem' : 'On one leg');
     if (a.air) add(2, 'Airborne');
     if (v && Math.hypot(a.x - v.x, a.z - v.z) > 11) add(3, 'Long shot');
