@@ -1,6 +1,7 @@
 // Ein Kämpfer in der Szene: Laufen, Schlagen, Rollen, Kriechen, fehlende Teile.
 import { V, group, clamp, lerp } from '../art.js';
-import { makeBoxer } from '../boxers.js';
+import { makeBoxer, limb } from '../boxers.js';
+import { BOXERS } from '../roster.js';
 import { weapon, paw, stump } from './models.js';
 import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, swinging } from './grip.js';
 import { size } from './sim.js';
@@ -35,6 +36,11 @@ export function gladiator(scene) {
     if (held.parent !== actor.body) actor.body.add(held);
   }
 
+  // Angenähter Arm einer anderen Figur
+  function graft(skin, j) {
+    const all = actor.grafts ??= {}, key = skin + '/' + j, { body } = actor, spec = BOXERS[skin];
+    return all[key] ??= { up: limb(body, .113, .092, spec.fur), fo: limb(body, .094, .082, spec.fur), g: paw(body, spec, j) };
+  }
   function legs(f, dt, time) {
     const gone = [1, -1].filter(k => f.lost & LEG[k]).length, air = f.air && gone < 2;
     phase += speed * dt * (gone === 1 ? 1.5 : 1.75);
@@ -93,6 +99,7 @@ export function gladiator(scene) {
       const q = a?.kind === 'atk' ? thrust(a, .072, .28) : ch === 'guard' || ch === 'rush' ? .14 : ch === 'clog' ? .12 + .16 * Math.sin(f.ch.t * 15) : 0;
       if (id === 'shield') return { hand: V(k * (ch === 'guard' ? .13 : .36), (ch === 'guard' ? 1.25 : 1.02) + q * .42, .51 + q), dir: V(0, 1, 0) };
       const aim = .06 + clamp(f.pitch ?? 0, -.8, .8);
+      if (id === 'jack' || id === 'roo') return { hand: V(k * .24, id === 'jack' ? .96 : 1, .3 + q * (id === 'roo' ? 1 : .35)), dir: V(-k * .1, aim, 1), both: true };
       if (id === 'shark') return { hand: V(k * .24, .98, .2 + q * .8), dir: V(-k * .12, aim + .05 * Math.sin(time * 5), 1), both: true };
       return { hand: V(k * .38, 1.02, .28 + q), dir: V(0, aim, 1) };
     }
@@ -103,6 +110,9 @@ export function gladiator(scene) {
     if (id === 'voodoo') { // vor der Brust, die andere Pfote führt die Nadel
       const jab = prick(a, ch, time);
       return { hand: V(k * .25, 1.06 + (ch ? .12 : 0), .5), dir: V(-k * .12, .05, 1), both: true, jab, tilt: a?.kind === 'cast' ? k * .7 * jab : 0 };
+    }
+    if (id === 'blowgun') { // am Mund
+      const puff = recoil(a) * .05; return { hand: V(k * .05, 1.5, .62 - puff), dir: V(-k * .03, clamp(f.pitch ?? 0, -.8, .8), 1), both: true };
     }
     if (gun) {
       const kick = recoil(a) * (WEAPONS[f.weapon].atk.loop ? .04 : .21);
@@ -196,13 +206,17 @@ export function gladiator(scene) {
       if (o.preview && id === 'guitar' && !g.cheer) g.dir.y += .33;
       hold(held, id, g.hand, g.dir, GUNS.has(id) ? 1 : 1.1, id === 'guitar' ? -k * 1.1 : g.tilt, 0, g.edge);
     }
-    for (const { k: j, up, fo, g: hand } of actor.arms) {
+    for (const a of Object.values(actor.grafts ?? {})) a.up.root.visible = a.fo.root.visible = a.g.visible = false;
+    for (const own of actor.arms) {
+      const { k: j } = own, other = f.graft?.[ARM[j]], { up, fo, g: hand } = other !== undefined && !(f.lost & ARM[j]) ? graft(other, j) : own;
+      own.up.root.visible = own.fo.root.visible = own.g.visible = false;
       const gone = !!(f.lost & ARM[j]);
       up.root.visible = fo.root.visible = hand.visible = !gone;
       actor.stumps[j].arm.visible = gone;
       if (gone) continue;
       let at = g.hand.clone();
-      if (g.bar && !o.unarmed) support(held, id, at, j);
+      if (o.undead) at.set(j * .2, 1.3 + .08 * Math.sin(time * 5 + j), .62); // greift nach vorne
+      else if (g.bar && !o.unarmed) support(held, id, at, j);
       else if (j !== k) {
         if (g.both && !o.unarmed) { support(held, id, at, j); if (g.jab !== undefined) at.x += j * .13 * (1 - g.jab); }
         else at.set(j * .4, 1.04 + (g.cheer ?? 0) * .78 + Math.sin(phase) * .05 * j, .28 + Math.sin(phase) * .2 * clamp(speed / 5));
@@ -213,7 +227,7 @@ export function gladiator(scene) {
       up(shoulder, elbow); fo(elbow, at);
       hand.position.copy(at); hand.quaternion.setFromUnitVectors(Z, at.clone().sub(elbow).normalize());
     }
-    pivot.visible = dead?.how !== 'head'; held.visible = !dead && !o.unarmed;
+    pivot.visible = dead?.how !== 'head' && !f.headless; held.visible = !dead && !o.unarmed;
     if (dead?.how === 'squash') { holder.scale.set(1.7, .07, 1.7); }
     else if (dead) { // kurz stehen bleiben, dann nach hinten umfallen
       const fall = Math.min(1, Math.max(0, dead.t - (dead.how === 'head' ? .75 : .1)) / .5); root.rotation.x = -Math.PI / 2 * fall * fall; root.position.y = .2 * fall;

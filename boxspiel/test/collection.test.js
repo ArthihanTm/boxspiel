@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collection, draw, loadout, owns, roll, reward, ownedList, COST, KIT } from '../js/brawl/collection.js';
+import { collection, draw, loadout, owns, roll, reward, ownedList, rollPerk, wear, perkOn, fitsOf, COST, KIT } from '../js/brawl/collection.js';
 import { WEAPONS, RARITY, STARTERS, indexOf } from '../js/brawl/weapons.js';
+import { PERKS, PERK_COST, REFUND, perkIndex } from '../js/brawl/perks.js';
 import { makeRng } from '../js/rng.js';
 
 test('Jeder startet mit Axt, Pistole und Schild, alle gewöhnlich', () => {
   const s = collection(null);
   assert.deepEqual(ownedList(s).map(i => WEAPONS[i].id), STARTERS); assert.equal(s.money, 0);
   assert.ok(STARTERS.every(id => WEAPONS.find(w => w.id === id).rarity === 'common'));
-  assert.deepEqual(collection({ money: -5, owned: ['duck', 'quatsch', 'duck'] }), { money: 0, owned: [...STARTERS, 'duck'], paid: null });
+  assert.deepEqual(collection({ money: -5, owned: ['duck', 'quatsch', 'duck'] }), { money: 0, owned: [...STARTERS, 'duck'], perks: {}, worn: {}, paid: null });
 });
 test('Eine Runde kostet Geld, ohne Geld gibt es keine', () => {
   const s = collection({ money: COST * 2 + 1 }), rng = makeRng(4);
@@ -49,4 +50,16 @@ test('Drei Waffen kommen mit, immer eigene und nie doppelt', () => {
     const kit = loadout(rich, broken, 99); assert.equal(new Set(kit).size, KIT); assert(kit.every(i => owns(rich, i)));
   }
   assert.equal(ids(loadout(rich, ['duck', 'saw', 'saw']))[0], 'saw', 'Fremde Waffen fallen heraus');
+});
+
+test('Perk-Automat: neu, stärker, dann Geld zurück', () => {
+  const s = collection({ money: 999999 }), rng = makeRng(3); let back = 0;
+  for (let i = 0; i < 6000; i++) { const before = s.money, r = rollPerk(s, rng); assert.equal(before - s.money, PERK_COST - r.refund); if (r.refund) { assert.equal(r.refund, REFUND); assert.equal(r.level, 3); back++; } assert.equal(r.fresh, !r.refund && r.level === 1); }
+  assert(back > 0); assert.equal(Object.keys(s.perks).length, PERKS.length); assert(Object.values(s.perks).every(n => n === 3)); assert.equal(rollPerk(collection({ money: PERK_COST - 1 })), null);
+});
+test('Perks umstecken: jede Waffe einen, jeder Perk nur auf einer Waffe', () => {
+  const s = collection({ perks: { sharp: 2, vampire: 1, quatsch: 3 }, worn: { wood: 'sharp', pistol: 'sharp', shield: 'potato' } }), [axe, gun] = ['wood', 'pistol'].map(indexOf), [sharp, vampire] = ['sharp', 'vampire'].map(perkIndex);
+  assert.deepEqual(s.worn, { wood: 'sharp' }); assert.deepEqual(s.perks, { sharp: 2, vampire: 1 }); assert.deepEqual(fitsOf(s), [[axe, sharp, 2]]);
+  assert(wear(s, gun, sharp)); assert.equal(perkOn(s, axe), -1); assert.equal(perkOn(s, gun), sharp); wear(s, gun, vampire); assert.deepEqual(s.worn, { pistol: 'vampire' });
+  assert.equal(wear(s, axe, perkIndex('nine')), false); wear(s, gun, -1); assert.deepEqual(s.worn, {}); assert.deepEqual(collection(JSON.parse(JSON.stringify(s))), s);
 });

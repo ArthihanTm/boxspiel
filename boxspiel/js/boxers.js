@@ -157,7 +157,7 @@ export function makeHead(parent,id,spec) {
   return { pivot, head, tuft, eyes: eyes(head,id), ...mouth(head,id) };
 }
 
-function limb(p, r1, r2, color) {
+export function limb(p, r1, r2, color) {
   const root = group(p);
   const cylinder = add(root, new T.CylinderGeometry(r2,r1,1,18,1,true), color,undefined,undefined,2.6);
   const a = oval(root,color,[0,0,0],[r1,r1,r1],2.3,18);

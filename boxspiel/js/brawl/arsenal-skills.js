@@ -1,6 +1,7 @@
 // Angriffe, Fähigkeiten und Ultimates der zweiten Waffenlieferung, dazu Flüche wie Blindheit oder Furcht.
 import { WEAPONS } from './weapons.js';
 import { aimAt, blast, enemies, groundAt, hurt, melee, put, sever, untouchable, SPIN, R, BLOCKS, full } from './sim.js';
+import { astray } from './larder-skills.js';
 import { ahead, cast, channel, onTarget, rotate, shoot, shot, wave } from './skills.js';
 
 const idOf = f => WEAPONS[f.weapon].id, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -8,7 +9,7 @@ const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 const inside = (x, z, r = R - 1) => { const k = Math.min(1, r / (Math.hypot(x, z) || 1)); return { x: x * k, z: z * k }; };
 
 // --- Flüche: laufen von selbst ab und stehen nur im Zustand, solange sie wirken ---
-export const CURSES = ['blind', 'root', 'fear', 'dizzy', 'float', 'pain'];
+export const CURSES = ['blind', 'root', 'fear', 'dizzy', 'float', 'pain', 'frozen', 'miss'];
 export function curse(f, list, by, emit) {
   if (f.giant) return;
   for (const [kind, time] of Object.entries(list)) {
@@ -27,6 +28,7 @@ export function bewitched(m, f, input) {
   let [side, fore] = input.move;
   if (f.dizzy) { side = -side; fore = -fore; }
   if (f.float) { side *= .15; fore *= .15; }
+  if (f.frozen) return { ...input, move: [0, 0], jump: false, dodge: 0, attack: false, ability: false, ult: false, taunt: false, sprint: false };
   if (f.root) return { ...input, move: [0, 0], jump: false, dodge: 0 };
   if (f.fear) {
     const o = m.fighters[f.fearBy], a = turn((o ? Math.atan2(f.x - o.x, f.z - o.z) : 0) - f.yaw);
@@ -63,7 +65,7 @@ export function fireNew(m, f, a, emit) {
     }
     case 'voodoo': { // wer anvisiert wird, hängt an der Puppe. Danach trifft jeder Stich aus jeder Entfernung.
       const seen = aimAt(m, f, a.range).target, old = f.mark && m.fighters[f.mark.id], e = seen ?? (old?.alive ? old : null);
-      if (!e) return true;
+      if (!e || astray(m, f)) return true;
       const fresh = f.mark?.id !== e.id;
       f.mark = { id: e.id, t: 5 };
       emit('stab', { who: f.id, to: e.id });
@@ -124,7 +126,7 @@ export function ultimateNew(m, f, emit) {
         emit('curse', { who: e.id, by: f.id, kind: 'drop' });
       }
       cast(f, .5); break;
-    case 'voodoo': f.pain = 3.4; channel(f, 'ritual', 3.2); break;
+    case 'voodoo': f.pain = 3.1; channel(f, 'ritual', 3.1); break; // acht Stiche, nur der Tod bricht ab
     case 'scythe': channel(f, 'harvest', 1.3); break;
     case 'moon': put(m, 'strikes', { kind: 'moon', ...onTarget(m, f, 18, 8), r: 13, t: 0, time: 2.2, dmg: 200, cover: true, by: f.id, weapon: f.weapon }); cast(f, .6); break;
     default: return false;
@@ -139,7 +141,7 @@ export function channelNew(m, f, c, pulse, dt, emit) {
       for (const e of enemies(m, f)) {
         const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz) || 1;
         if (d > 6.5 || !hurt(m, e, 34, f.id, { weapon: f.weapon, gore: 0, kx: dx / d * 7, kz: dz / d * 7, ky: 2.5 }, emit)) continue;
-        if (e.alive) sever(m, e, emit);
+        if (e.alive) sever(m, e, emit, f.id);
       }
     } break;
     case 'staples': if (pulse(.16)) for (let i = 0; i < 9; i++) {
@@ -153,7 +155,7 @@ export function channelNew(m, f, c, pulse, dt, emit) {
       }
       if (pulse(.1)) { melee(m, f, { range: 2.1, arc: 1, dmg: 9, knock: 0, gore: 1.6 }, emit); shoot(m, f, 'meat', rotate(aimAt(m, f, 16, .1), (m.rng() - .5) * .28, (m.rng() - .5) * .12), { speed: 24, dmg: 11, life: .6, r: .22, gore: .9 }); }
       break;
-    case 'ritual': if (pulse(.4)) for (const e of enemies(m, f)) { emit('stab', { who: f.id, to: e.id }); hurt(m, e, 14, f.id, { weapon: f.weapon, gore: 1, far: true }, emit); } break;
+    case 'ritual': if (pulse(.4)) for (const e of enemies(m, f)) { emit('stab', { who: f.id, to: e.id }); hurt(m, e, 10 / WEAPONS[f.weapon].power, f.id, { weapon: f.weapon, gore: 0, far: true, even: true }, emit); } break; // genau 10 je Stich, ohne Abtrennen, sonst kämen Blutungen dazu
     case 'harvest': if (pulse(.9)) {
       emit('reap', { who: f.id, r: 7.5 });
       for (const e of enemies(m, f)) if (gap(e, f) < 7.5) { const low = e.hp < full(e) / 2; hurt(m, e, low ? 999 : 54, f.id, { weapon: f.weapon, gore: 1.2, how: low ? 'head' : undefined }, emit); }

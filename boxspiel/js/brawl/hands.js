@@ -9,7 +9,8 @@ import { WEAPONS } from './weapons.js';
 const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
 // Große Waffen kleiner zeigen, sonst verdecken sie die Gegner
 const SIZE = { axe: .57, wood: .59, hammer: .52, pan: .49, machete: .47, hook: .47, pizza: .53, shield: .49, laser: .48, duck: .51, gnome: .53, bees: .55, bone: .6, saw: .51, flame: .58, lance: .62, guitar: .56, tesla: .64, nailer: .68,
-  plunger: .62, stapler: .64, goose: .5, mower: .7, bowling: .6, shark: .48, trident: .6, voodoo: .68, scythe: .46, moon: .46 };
+  plunger: .62, stapler: .64, goose: .5, mower: .7, bowling: .6, shark: .48, trident: .6, voodoo: .68, scythe: .46, moon: .46,
+  baguette: .43, cactus: .48, blowgun: .6, jack: .56, snow: .58, roo: .56, magnet: .48, icecream: .42, zombie: .48, mirror: .47 };
 
 // Ohne Arme steckt der Griff im eigenen Maul. Von oben sieht man davon nur die Schnauze.
 function snout(parent, skin, spec) {
@@ -63,6 +64,7 @@ export function makeHands() {
     }
     if (THRUST.has(id)) {
       const q = ch === 'rush' ? .3 : ch === 'clog' ? .16 + .2 * Math.sin(f.ch.t * 15) : thrust(a, .22, .5);
+      if (id === 'jack' || id === 'roo') { hand.set(k * .28, -.28, .62 + q * (id === 'roo' ? .6 : .2)); dir.set(k * -.16, .1, 1); return { both: true }; }
       if (id === 'shark') { hand.set(k * .3, -.29, .56 + q * .7); dir.set(k * -.2, .1 + .03 * Math.sin(time * 5), 1); return { both: true }; }
       hand.set(k * .32, -.24, .74 + q); dir.set(k * -.14, .12, 1);
       return {};
@@ -76,6 +78,7 @@ export function makeHands() {
       hand.set(k * .22, -.25, .66 - .05 * jab); dir.set(k * -.1, .1, 1);
       return { both: true, jab, tilt: a?.kind === 'cast' ? k * .7 * jab : 0 };
     }
+    if (id === 'blowgun') { hand.set(k * .1, -.2, .5 - recoil(a) * .04); dir.set(k * -.08, .12, 1); return { both: true }; }
     if (GUNS.has(id)) {
       const loop = w.atk.loop, on = a?.kind === 'atk', saw = id === 'saw', busy = saw && (on || !!ch);
       const kick = !on ? 0 : loop ? .012 * Math.sin(90 * time) : .13 * recoil(a);
@@ -157,9 +160,13 @@ export function makeHands() {
     hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge);
     if (id === 'pizza') held.rotateY(Math.PI);
 
-    const { list, nose } = limbs(f.skin);
+    // Angenähte Arme kommen aus dem Satz der anderen Figur
+    const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose } = limbs(f.skin);
+    for (const s of sets) if (s) { s.root.visible = true; for (const q of s.list) q.arm.visible = q.gone.visible = false; }
     nose.visible = teeth; nose.position.copy(hand);
-    for (const { k: j, arm, tube, end, gone } of list) {
+    for (const own of list) {
+      const j = own.k, swap = sets[j === 1 ? 0 : 1]?.list.find(q => q.k === j); if (swap) own.arm.visible = own.gone.visible = false;
+      const { arm, tube, end, gone } = swap ?? own;
       const off = !!(f.lost & (j === 1 ? 1 : 2)), idle = j !== k && !both;
       gone.visible = off; arm.visible = !off && (!idle || !!f.ch || a?.kind === 'cast' || !!f.sprint);
       if (!arm.visible) continue;
