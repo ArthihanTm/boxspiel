@@ -114,7 +114,7 @@ export function makeStage() {
   const lights = podium(scene);
   cam.position.set(0, 2.67, 10); cam.lookAt(V(0, 1.05, 0));
   let clock = 0, last = -1, held = -1, drop = 0, squash = 0, cheer = 0, hold = 0, wait = 2.4, blood = true, blink = 2, yaw = 0, onHit = () => {};
-  let item = null, shot = null, turns = 0;
+  let item = null, shot = null, turns = 0, reduced = false;
   const gaze = new T.Vector2(), loose = [], spot = V(), from = V(), tmp = V();
 
   // Wo die Waffe trifft, vom Kämpfer aus gesehen
@@ -178,6 +178,12 @@ export function makeStage() {
   return {
     draw(renderer, dt, pick, pose, aspect, calm) {
       mood.dim.value = 0; mood.tint.value.set(1, 1, 1);
+      if (calm && !reduced) {
+        interrupt(); fx.clear();
+        for (const l of loose) scene.remove(l.o);
+        loose.length = 0; idle.act = null; drop = squash = hold = 0;
+      }
+      reduced = calm;
       const height = Math.max(2.75 / pose.h, 2.12 / (pose.w * aspect)), width = height * aspect;
       cam.left = (-.5 - pose.x) * width; cam.right = (.5 - pose.x) * width;
       cam.top = (.5 + pose.y) * height; cam.bottom = (-.5 + pose.y) * height;
@@ -187,12 +193,12 @@ export function makeStage() {
         if (last !== -1) { drop = calm ? 0 : 1; cheer = Math.max(cheer, .5); }
         last = pick.skin; idle.act = null;
       }
-      if (held !== pick.weapon) { if (held !== -1) interrupt(); held = pick.weapon; }
+      if (held !== pick.weapon) { if (held !== -1) interrupt(); idle.act = null; held = pick.weapon; }
       Object.assign(idle, pick); yaw = pose.turn;
       const real = dt; if ((hold -= dt) > 0) dt *= .08; // kurzer Stillstand beim Treffer
       if (idle.act && (idle.act.t += dt) > idle.act.time) idle.act = null;
       if (idle.stun && (idle.stun = Math.max(0, idle.stun - dt)) === 0) { idle.hp = 100; wait = Math.min(wait, .9); }
-      if (calm) { if (item || shot || loose.length) { interrupt(); for (const l of loose) scene.remove(l.o); loose.length = 0; fx.clear(); } cheer = 0; gaze.set(0, 0); } else {
+      if (calm) { cheer = 0; gaze.set(0, 0); } else {
         clock += dt; cheer *= Math.exp(-1.15 * real); play(dt);
         // Blick folgt dem Zeiger, sonst wandert er umher
         const g = pose.gaze; tmp.set(g ? clamp(g.x, -1, 1) : Math.sin(clock * .7) * .6, g ? clamp(g.y, -1, 1) : Math.sin(clock * .43) * .35, 0);
@@ -216,11 +222,16 @@ export function makeStage() {
       const auto = renderer.autoClear, tall = aspect <= 1.1 && pose.tall;
       backdrop.draw(renderer, clock, cheer, gaze, tall ? { h: .6, w: .6 * 16 / 9 / aspect } : { h: 1, w: 1 });
       renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = auto;
+      return calm && !idle.act;
     },
     taunt() { interrupt(); idle.act = { kind: 'taunt', t: 0, time: 1.3 }; cheer = 1; },
-    swing(w) {
-      interrupt(); idle.weapon = held = w; idle.act = { ...strike(), time: Math.max(.55, WEAPONS[w].atk.time) }; cheer = Math.max(cheer, .45);
-      fx.puff(tmp.set(0, 1.1, .4), 16, { ramp: [RARITY[WEAPONS[w].rarity].color, 0xffffff, WEAPONS[w].color], speed: 3, size: .07, life: .6 });
+    swing(w, calm) {
+      const changed = w !== held;
+      interrupt(); idle.weapon = held = w;
+      if (calm) { idle.act = null; return; }
+      idle.act = changed ? { kind: 'equip', time: .32, t: 0 } : { ...strike(), time: Math.max(.55, WEAPONS[w].atk.time) };
+      cheer = Math.max(cheer, .45);
+      fx.puff(tmp.set(-.32, .92, .4), changed ? 9 : 15, { ramp: [RARITY[WEAPONS[w].rarity].color, 0xffffff, WEAPONS[w].color], speed: 2.1, size: .049, life: .38 });
     },
     setBlood(on) { blood = on; interrupt(); fx.clear(); }, whenHit(fn) { onHit = fn; },
   };

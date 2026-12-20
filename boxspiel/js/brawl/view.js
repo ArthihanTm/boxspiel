@@ -1,12 +1,12 @@
 // Arenaansicht: Kamera in den Augen des eigenen Kämpfers, Geschosse, Flächen und Effekte.
 import { T, V, C, add, oval, band, group, bake, clamp, lerp, res } from '../art.js';
-import { photo } from '../props.js';
+import { photos, fitIcon } from '../props.js';
 import { makeHead } from '../boxers.js';
 import { BOXERS } from '../roster.js';
 import { makeWorld } from './world.js';
 import { makeGore, stains, FIRE, DUST, SMOKE } from './gore.js';
 import { gladiator } from './gladiator.js';
-import { prepare, weapon, weaponImage, crown, meteor, sawblade, boneShot, giantDuck, ammo } from './models.js';
+import { prepare, weapon, iconModel, crown, meteor, sawblade, boneShot, giantDuck, ammo } from './models.js';
 import { OVERHEAD } from './grip.js';
 import { makeHands } from './hands.js';
 import { makeStage } from './stage.js';
@@ -14,6 +14,8 @@ import { WEAPONS, indexOf } from './weapons.js';
 import { arsenalView } from './arsenal-view.js';
 import { larderView } from './larder-view.js';
 import { perkView } from './perk-view.js';
+import { PERKS } from './perks.js';
+import { perkModel } from './perk-icons.js';
 import { BLOCKS, R, SEATS, size } from './sim.js';
 
 const TAU = Math.PI * 2, Y = V(0, 1, 0), rand = (a = 1) => (Math.random() - .5) * 2 * a;
@@ -21,8 +23,23 @@ const flat = (color, opacity = 1, o = {}) => new T.MeshBasicMaterial({ color, tr
 export const TEAM = ['#35d0c8', '#ff5a6e'];
 export const SEAT = ['#35d0c8', '#ff6b76', '#ffc93d', '#b98bff'];
 
+function portrait(spec, id) {
+  return scene => {
+    const h = makeHead(scene, id, spec);
+    h.pivot.position.set(0, 0, 0); h.pivot.rotation.set(.08, -.3, 0);
+    h.surprised.visible = false;
+    for (const e of h.eyes) { e.cross.visible = false; e.brow.rotation.z = e.k * .3; }
+    fitIcon(h.pivot, .035);
+  };
+}
+
 export function createView(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const images = photos(renderer, [
+    ...WEAPONS.map((_, i) => s => iconModel(s, i)),
+    ...BOXERS.map(portrait),
+    ...PERKS.map(p => s => perkModel(s, p.id)),
+  ]);
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1.5, .08, 150), target = stains();
   const world = makeWorld(scene, target.texture), gore = makeGore(scene, target);
   const actors = Array.from({ length: SEATS }, () => gladiator(scene)), corpses = [];
@@ -293,9 +310,16 @@ export function createView(canvas) {
     fov = lerp(fov, 62, 1 - Math.exp(-8 * dt));
   }
 
-  function resize() {
+  let lobby = false, density = 0;
+  const needsResize = () => density !== devicePixelRatio || width !== canvas.clientWidth || height !== canvas.clientHeight;
+  const pixelLimit = menu => Math.sqrt((menu ? 3600000 : 3200000) / Math.max(1, width * height));
+  function resize(menu = false) {
+    lobby = menu; density = devicePixelRatio;
     width = canvas.clientWidth; height = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(sharp, devicePixelRatio, Math.sqrt(3200000 / Math.max(1, width * height)))); renderer.setSize(width, height, false);
+    // Die Vorschau bekommt ihre eigene Auflösung, auch nach einer langsamen Runde.
+    const ratio = menu ? clamp(density, 1.35, 2) : Math.min(sharp, density);
+    const scale = Math.min(ratio, pixelLimit(menu));
+    renderer.setDrawingBufferSize(width, height, scale);
     res.value.set(width, height); cam.aspect = width / Math.max(1, height);
   }
   function present(dt, kind, dir, intro, first = false) {
@@ -313,7 +337,7 @@ export function createView(canvas) {
   }
 
   function draw(m, dt, me, aim, o = {}) {
-    if (width !== canvas.clientWidth || height !== canvas.clientHeight) resize();
+    if (lobby || needsResize()) resize();
     time += dt;
     const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1;
     const thrown = drawWorld(m, dt);
@@ -341,26 +365,31 @@ export function createView(canvas) {
     const e = m.event; present(dt, e?.t >= 0 ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
   }
 
+  let still = null;
   function menu(dt, pick, pose) {
-    if (width !== canvas.clientWidth || height !== canvas.clientHeight) resize();
-    stage.draw(renderer, dt, pick, pose, cam.aspect, calm);
+    if (!lobby || needsResize()) { resize(true); still = null; }
     prepare();
+    // Bei reduzierter Bewegung bleibt die Bühne zwischen zwei Eingaben stehen.
+    if (calm && still && still.skin === pick.skin && still.weapon === pick.weapon &&
+        still.turn === pose.turn && still.x === pose.x && still.y === pose.y && still.w === pose.w && still.h === pose.h) return;
+    still = stage.draw(renderer, dt, pick, pose, cam.aspect, calm) ? { ...pick, ...pose } : null;
   }
 
   let mean = 1 / 60, slow = 0, fast = 0;
   function watchSpeed(dt) { // anhaltend niedrige Bildraten senken die Auflösung
     mean += (dt - mean) * .05; slow = mean > .023 ? slow + dt : 0; fast = mean < .0178 ? fast + dt : 0; const r = renderer.getPixelRatio();
     if (slow > 1.6 && r > .7) { sharp = Math.max(.7, r - .2); slow = 0; resize(); }
-    if (fast > 8 && r < Math.min(devicePixelRatio, 1.6)) { sharp = Math.min(1.6, r + .15); fast = 0; resize(); }
+    if (fast > 8 && r < Math.min(density, 1.6, pixelLimit(false))) { sharp = Math.min(1.6, r + .15); fast = 0; resize(); }
   }
   const screen = V();
   return {
-    draw, menu, onEvent, watchSpeed, renderer, eye, cam,
-    taunt: stage.taunt, swing: stage.swing, whenHit: stage.whenHit,
+    draw, menu, needsResize, onEvent, watchSpeed, renderer, eye, cam,
+    taunt() { still = null; stage.taunt(); }, swing: i => stage.swing(i, calm), whenHit: stage.whenHit,
     reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
-    weapon: id => weaponImage(renderer, id),
-    face: id => photo(renderer, 'face' + id, s => { const h = makeHead(s, id, BOXERS[id]); h.pivot.position.set(0, id === 3 ? -.03 : -.04, 0); h.pivot.rotation.set(.08, -.3, 0); h.pivot.scale.setScalar(1.28); h.surprised.visible = false; for (const e of h.eyes) { e.cross.visible = false; e.brow.rotation.z = e.k * .3; } }),
+    weapon: id => images[id],
+    face: id => images[WEAPONS.length + id],
+    perk: i => images[WEAPONS.length + BOXERS.length + i],
     setShake(on) { calm = !on; }, setBlood(on) { gore.set(on); stage.setBlood(on); },
   };
   function project(p) {
