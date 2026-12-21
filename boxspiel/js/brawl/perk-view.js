@@ -52,7 +52,7 @@ export function perkView({ scene, gore, world, actors, pooled, ringWave, bump })
           const big = z.skin === 3, o = pooled('perk-candy' + z.skin + z.what, () => big ? gift(z.what === 'ult' ? 0x8a5cf0 : 0xff5a6e) : candy(SWEET[z.skin])), fall = z.t < 0 ? -z.t * 16 : 0;
           o.position.set(z.x, y + .42 + fall + (fall ? 0 : .07 * Math.sin(time * 4 + z.id)), z.z); o.rotation.set(fall ? time * 5 : .25, time * 2 + z.id, 0); o.scale.setScalar(fall ? 1 : pop); const r = pooled('perk-ring', ring); r.position.set(z.x, y + .03, z.z); r.material.color.set(z.what === 'ult' ? 0xb98bff : 0xff8fb5); r.scale.setScalar(big ? 1.5 : 1); return true;
         }
-        case 'rope': { const o = pooled('perk-rope', rope), dx = z.x2 - z.x, dz = z.z2 - z.z; o.position.set((z.x + z.x2) / 2, 0, (z.z + z.z2) / 2); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.set(Math.hypot(dx, dz) / 4, pop, pop); return true; }
+        case 'rope': { const o = pooled('perk-rope', rope), dx = z.x2 - z.x, dz = z.z2 - z.z; o.position.set((z.x + z.x2) / 2, z.y ?? 0, (z.z + z.z2) / 2); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.set(Math.hypot(dx, dz) / 4, pop, pop); return true; }
         case 'grenade': { const o = pooled('perk-bomb', bomb), fall = z.t < 0 ? -z.t * 16 : 0; o.scale.setScalar(1.35); o.position.set(z.x, y + .3 + fall, z.z); o.rotation.set(.3, time * 3, .2); fuse(o, left, time); danger(z, y, time); return true; }
         case 'corpse': danger(z, y, time); gore.puff(tmp.set(z.x + rand(.4), .3, z.z + rand(.4)), 1, { ramp: FIRE, speed: 2, size: .25, life: .3 }); return true;
       }

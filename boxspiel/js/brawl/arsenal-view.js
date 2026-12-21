@@ -45,18 +45,18 @@ export function arsenalView({ scene, gore, world, actors, pooled, effect, ringWa
     },
     zone(z, time, rate) {
       if (z.kind !== 'door') return false;
-      for (const [x, y, color] of [[z.x, z.z, 0x2ee0c0], [z.x2, z.z2, 0xff9a3c]]) {
+      for (const [x, y, color, high = 0] of [[z.x, z.z, 0x2ee0c0, z.y], [z.x2, z.z2, 0xff9a3c, z.y2]]) {
         const o = pooled('new-door', gate), a = Math.atan2(z.x2 - z.x, z.z2 - z.z);
-        o.position.set(x, groundAt(x, y, 1), y); o.rotation.y = a; o.scale.setScalar(Math.max(.01, clamp(Math.min(z.t * 5, (z.time - z.t) * 4))));
+        o.position.set(x, groundAt(x, y, high + 1), y); o.rotation.y = a; o.scale.setScalar(Math.max(.01, clamp(Math.min(z.t * 5, (z.time - z.t) * 4))));
         for (const m of [o.ring, o.hole, ...o.swirl]) m.material.color.set(color);
         o.hole.material.color.multiplyScalar(.35); o.swirl.forEach((m, i) => { m.rotation.z = time * (4 - i); });
-        if (rate(18)) { const q = Math.random() * TAU; gore.puff(tmp.set(x + Math.cos(a) * Math.cos(q), 1 + Math.sin(q), y - Math.sin(a) * Math.cos(q)), 1, { ramp: [0xffffff, color], speed: .8, size: .09, life: .4, grow: false }); }
+        if (rate(18)) { const q = Math.random() * TAU; gore.puff(tmp.set(x + Math.cos(a) * Math.cos(q), high + 1 + Math.sin(q), y - Math.sin(a) * Math.cos(q)), 1, { ramp: [0xffffff, color], speed: .8, size: .09, life: .4, grow: false }); }
       }
       return true;
     },
     strike(s, time) {
       if (s.kind !== 'moon') return;
-      const o = get('luna'), left = 1 - clamp(s.t / s.time); o.position.set(s.x + left * 9, 2.5 + left * 34, s.z + left * 5); o.rotation.set(left * 1.5, time * .6, 0);
+      const o = get('luna'), left = 1 - clamp(s.t / s.time); o.position.set(s.x + left * 9, (s.y ?? 0) + 2.5 + left * 34, s.z + left * 5); o.rotation.set(left * 1.5, time * .6, 0);
       gore.puff(tmp.copy(o.position).add(tmp2.set(rand(3), 3, rand(3))), 1, { ramp: FIRE, speed: 1, size: 1.3, life: .6, rise: 2 });
     },
     // Sichtbare Flüche und laufende Ultimates

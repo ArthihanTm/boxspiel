@@ -1,7 +1,7 @@
 // Dritte Waffenlieferung. Die meisten dieser Waffen haben statt einer Fähigkeit eine Wirkung, die von selbst läuft (abi.passive).
 import { here } from './place.js';
 import { WEAPONS, indexOf } from './weapons.js';
-import { aimAt, blast, enemies, full, groundAt, hurt, melee, put, wound, SPIN, R } from './sim.js';
+import { above, aimAt, blast, enemies, full, groundAt, hurt, melee, put, wound, SPIN, R } from './sim.js';
 import { ahead, cast, channel, rotate, shoot } from './skills.js';
 import { curse } from './arsenal-skills.js';
 
@@ -168,12 +168,12 @@ export function stepLarderZone(m, z, dt, emit) {
     return z.t < z.time;
   }
   if (z.kind === 'box') {
-    const near = z.pop ? z.t >= z.pop : z.t > .5 && enemies(m, f).some(e => gap(e, z) < z.r && e.y < 1.3 && !e.safe);
-    if (near) { emit('boom', { kind: 'box', x: z.x, y: groundAt(z.x, z.z, 1), z: z.z, r: z.r }); blast(m, z, z.r + .3, z.dmg, 5, z.by, { weapon: z.weapon, selfless: true, gore: .7, lift: 9, stun: z.pop ? 0 : .6 }, emit); return false; }
+    const near = z.pop ? z.t >= z.pop : z.t > .5 && enemies(m, f).some(e => gap(e, z) < z.r && above(e, z) < 1.3 && above(e, z) > -1.5 && !e.safe);
+    if (near) { emit('boom', { kind: 'box', x: z.x, y: groundAt(z.x, z.z, (z.y ?? 0) + 1), z: z.z, r: z.r }); blast(m, z, z.r + .3, z.dmg, 5, z.by, { weapon: z.weapon, selfless: true, gore: .7, lift: 9, stun: z.pop ? 0 : .6 }, emit); return false; }
     return z.t < z.time;
   }
   if (z.t > .6) for (const e of enemies(m, f)) {
-    if (z.hit[e.id] > z.t || e.y > 2 || gap(e, z) > z.r) continue;
+    if (z.hit[e.id] > z.t || above(e, z) > 2 || above(e, z) < -1.5 || gap(e, z) > z.r) continue;
     const d = gap(e, z) || 1; z.hit[e.id] = z.t + .5;
     hurt(m, e, 30, z.by, { weapon: z.weapon, gore: .5, kx: (e.x - z.x) / d * 3, kz: (e.z - z.z) / d * 3 }, emit);
   }

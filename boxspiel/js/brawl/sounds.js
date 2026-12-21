@@ -41,6 +41,7 @@ export function brawlSound(e, near = 1, own = false) {
     case 'dodge': b(800, .2, .12, 'bandpass', 1); break;
     case 'jump': if (own) o(210, 380, .11, .08, 'triangle'); break;
     case 'land': b(300, .1, .16); break;
+    case 'bounce': o(150, 620, .28, .12, 'triangle'); break;
     case 'hit': { // nass und knochig
       const p = Math.min(1.3, e.dmg / 45);
       if (e.dmg < 13) { b(1000 + Math.random() * 900, .05, .16, 'bandpass', 2); break; }

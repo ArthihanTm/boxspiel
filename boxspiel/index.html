@@ -170,7 +170,7 @@
     <div id="soloOptions"></div>
     <div class="setupSwitches">
       <button class="setting" id="chaos"><span>Random events<small>Storms, ice, saws and more</small></span><i></i></button>
-      <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim with J, K and L</small></span><i></i></button>
+      <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim with J, K and L, arena only</small></span><i></i></button>
     </div>
   </div>
   <button class="btn yellow wide" id="start">Enter the arena<svg><use href="assets/icons.svg#play"/></svg></button>
@@ -233,7 +233,7 @@
   <h2 id="royaleTitle"><svg><use href="assets/icons.svg#crown"/></svg>Battle Royale</h2>
   <div class="setupBody">
     <p class="royaleText">25 fighters drop onto an island. Open chests for weapons, snacks and shields. Until 6:00 you come back after every death. After that, every death is final. The zone closes in. Last one standing wins.</p>
-    <ul class="royaleKeys"><li><kbd>E</kbd> Open chests, take weapons</li><li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or mouse wheel: switch weapon</li><li><kbd>Shift</kbd> while falling: dive</li></ul>
+    <ul class="royaleKeys"><li><kbd>E</kbd> Open chests, take weapons</li><li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or mouse wheel: switch weapon</li><li><kbd>Shift</kbd> while falling: dive</li><li><kbd>M</kbd> Island map</li></ul>
     <p id="royaleError" class="error" role="alert" hidden></p>
   </div>
   <button class="btn yellow wide" id="royaleOnline"><svg><use href="assets/icons.svg#search"/></svg>Quick match</button>
@@ -278,7 +278,7 @@
   <button class="setting touchOnly" id="aimMode"><span>Aim assist<small>Gently pulls toward enemies you aim at</small></span><i></i></button>
   <button class="setting touchOnly" id="buzzMode"><span>Vibration<small>Feel hits and kills</small></span><i></i></button>
   <button class="setting touchOnly" id="fullMode"><span>Full screen<small>Hides the browser during fights</small></span><i></i></button>
-  <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim at nearby enemies</small></span><i></i></button>
+  <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim at nearby enemies, arena only</small></span><i></i></button>
   <label class="field">Aim speed<input type="range" id="speed" min=".3" max="2.5" step=".1"><output id="speedText" for="speed"></output></label>
   <button class="btn yellow wide" data-close>Done</button>
 </dialog>
@@ -299,7 +299,7 @@
         <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
         <div><dt>Roll left or right</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
         <div><dt>Aim</dt><dd>Mouse or arrow keys</dd></div>
-        <div><dt>Lock on</dt><dd><kbd>Tab</kbd></dd></div>
+        <div><dt>Lock on (arena)</dt><dd><kbd>Tab</kbd></dd></div>
         <div><dt>Attack</dt><dd>Left click or <kbd>J</kbd></dd></div>
         <div><dt>Ability</dt><dd>Right click or <kbd>C</kbd> <kbd>K</kbd></dd></div>
         <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>R</kbd> <kbd>L</kbd></dd></div>
@@ -309,14 +309,14 @@
         <div><dt>Search the collection</dt><dd><kbd>/</kbd></dd></div>
         <div><dt>Pause or resume</dt><dd><kbd>P</kbd> <kbd>Esc</kbd></dd></div>
       </dl>
-      <p>For auto-aim, turn on <b>Play without a mouse</b> in Settings. Press <kbd>Tab</kbd> to switch targets.</p>
+      <p>For auto-aim, turn on <b>Play without a mouse</b> in Settings. Press <kbd>Tab</kbd> to switch targets. Arena only: in Battle Royale you aim yourself.</p>
     </section>
     <section id="touchGuide" hidden>
       <dl>
         <div><dt>Move</dt><dd>Drag anywhere on the left</dd></div>
         <div><dt>Sprint</dt><dd>Push all the way up</dd></div>
         <div><dt>Aim</dt><dd>Swipe on the right</dd></div>
-        <div><dt>Lock on</dt><dd>Tap Target</dd></div>
+        <div><dt>Lock on (arena)</dt><dd>Tap Target</dd></div>
         <div><dt>Attack and aim</dt><dd>Hold Attack and drag</dd></div>
         <div><dt>Dodge</dt><dd>Tap Roll while moving sideways</dd></div>
         <div><dt>Ability</dt><dd>Tap when the timer clears</dd></div>

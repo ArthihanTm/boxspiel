@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrawl, step, snapshot, hurt, placement } from '../js/brawl/sim.js';
 import { here, ARENA } from '../js/brawl/place.js';
-import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside } from '../js/royale/rules.js';
+import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside, missing, hotspot } from '../js/royale/rules.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
 import { forPlayer, spot, NEAR } from '../js/royale/wire.js';
 import { WEAPONS } from '../js/brawl/weapons.js';
@@ -15,7 +15,8 @@ const run = (m, seconds, input = () => ({ move: [0, 0] })) => {
   for (let t = 0; t < seconds; t += DT) all.push(...step(m, m.fighters.map((f, i) => input(f, i)), DT));
   return all;
 };
-const landed = m => run(m, 12);
+const landed = m => run(m, 15);
+const FLAT = MAP.finals[0], stand = (m, x = FLAT[0], z = FLAT[1]) => m.fighters.forEach((f, i) => Object.assign(f, { x: x + i * 4, z, y: groundAt(x + i * 4, z, 60), vx: 0, vz: 0 })); // offener Platz
 
 test('Map: Umriss, Boden, Hindernisse und Truhen passen zusammen', () => {
   assert.ok(MAP.bounds.length >= 3 && MAP.chests.length > 40 && MAP.pois.length >= 4);
@@ -25,11 +26,11 @@ test('Map: Umriss, Boden, Hindernisse und Truhen passen zusammen', () => {
     assert.ok(!blocked(c.x, c.y + .5, c.z), 'Truhe nicht in einer Wand');
     assert.ok(Math.abs(groundAt(c.x, c.z, c.y + .5) - c.y) < .05, 'Truhe steht auf dem Boden');
   }
-  const house = MAP.boxes.find(b => b.kind === 'house');
-  assert.ok(blocked(house.x, 1, house.z));
-  const p = pushOut(house.x, house.z, 0, .42);
-  assert.ok(!blocked(p.x, 1, p.z), 'aus dem Haus geschoben');
-  assert.equal(groundAt(house.x, house.z, house.h + .1), house.h, 'Dach ist begehbar');
+  const box = MAP.boxes.find(b => !b.slab && b.w > 2 && b.d > 2 && b.h - b.y > 2.5);
+  assert.ok(blocked(box.x, (box.y + box.h) / 2, box.z));
+  const p = pushOut(box.x, box.z, box.y, .42);
+  assert.ok(!blocked(p.x, (box.y + box.h) / 2, p.z), 'aus dem Container geschoben');
+  assert.equal(groundAt(box.x, box.z, box.h + .1), box.h, 'oben ist begehbar');
 });
 
 test('Battle Royale: 25 Plätze, alle springen ab und landen mit der Startwaffe', () => {
@@ -45,11 +46,12 @@ test('Battle Royale: 25 Plätze, alle springen ab und landen mit der Startwaffe'
 test('Truhe öffnen, Waffe aufheben, drei Plätze, wechseln', () => {
   const m = createRoyale({ players: crowd(2), seed: 7 });
   landed(m);
-  const [f] = m.fighters, c = MAP.chests.find(c => c.y === 0);
-  Object.assign(f, { x: c.x, z: c.z, y: 0, vx: 0, vz: 0 });
+  const [f] = m.fighters, c = MAP.chests.find((c, i) => !m.opened.includes(i) && MAP.chests.every(o => o === c || Math.hypot(o.x - c.x, o.z - c.z) > 6));
+  const before = m.opened.length; m.loot.length = 0;
+  Object.assign(f, { x: c.x, z: c.z, y: c.y, vx: 0, vz: 0 });
   const ev = run(m, .2, (o, i) => (i === 0 ? { move: [0, 0], use: true } : { move: [0, 0] }));
   assert.ok(ev.some(e => e.type === 'chest'));
-  assert.equal(m.opened.length, 1);
+  assert.equal(m.opened.length, before + 1);
   assert.ok(f.bag.filter(w => w >= 0).length >= 2, 'freier Platz: Waffe wird sofort eingesteckt');
   assert.equal(f.weapon, f.bag[f.slot]);
   run(m, .1, (o, i) => (i === 0 ? { move: [0, 0], slot: 0 } : { move: [0, 0] }));
@@ -64,7 +66,7 @@ test('Truhe öffnen, Waffe aufheben, drei Plätze, wechseln', () => {
 
 test('Schild fängt Schaden zuerst ab, Heilung und Schild werden eingesammelt', () => {
   const m = createRoyale({ players: crowd(2), seed: 2 });
-  landed(m);
+  landed(m); stand(m);
   const [f, g] = m.fighters;
   f.safe = 0; f.armor = 50; const hp = f.hp;
   hurt(m, f, 30, g.id, { weapon: 'test' }, none);
@@ -89,11 +91,36 @@ test('Reload: bis zur Grenze zurück ins Spiel, danach ist der Tod endgültig', 
   assert.ok(m.loot.length > before && m.loot.some(l => l.weapon === 20), 'Beute fällt');
   run(m, ROYALE.back + .2);
   assert.ok(f.alive && f.chute && f.y > 30 && f.weapon === ROYALE.start, 'neu abgesprungen ohne Beute');
-  m.t = ROYALE.reload + 1; run(m, 12);
+  m.t = ROYALE.reload + 1; run(m, 15);
   f.safe = 0; hurt(m, f, 9999, g.id, { weapon: 0 }, none);
   run(m, ROYALE.back + 1);
   assert.ok(!f.alive && f.out);
   assert.equal(placement(m, f.id).place, 3);
+});
+
+test('Jede Runde ist anders, für alle Spieler aber gleich', () => {
+  const [a, b, c] = [1, 1, 2].map(seed => createRoyale({ players: crowd(2), seed }));
+  assert.deepEqual(a.opened, b.opened); assert.equal(a.roll, b.roll);
+  assert.notDeepEqual(a.opened, c.opened);
+  assert.deepEqual([...missing(a.roll)], a.opened); assert.equal(snapshot(a).roll, a.roll);
+  assert.ok(MAP.chests.length - a.opened.length > 120 && MAP.pois.includes(hotspot(a.roll)));
+});
+
+test('Kreise bleiben ineinander und ums Ziel', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = createRoyale({ players: crowd(2), seed }), s = m.storm; m.fighters.forEach(f => { f.safe = 1e9; });
+    for (let i = 0; i < STAGES.length; i++) {
+      const { from, to } = s; assert.ok(Math.hypot(to.x - from.x, to.z - from.z) <= from.r - to.r + 1e-6, 'Kreis verlässt den alten'); assert.ok(Math.hypot(to.x - s.goal[0], to.z - s.goal[1]) <= to.r + 1e-6);
+      for (const n of [s.stage, s.stage]) { s.left = 0; m.rules.tick(m, .001, none); void n; }
+    }
+  }
+});
+
+test('Sprungpilz schleudert hoch, danach landet man heil', () => {
+  const m = createRoyale({ players: crowd(2), seed: 7 }); landed(m);
+  const [f] = m.fighters, p = MAP.pads[0]; Object.assign(f, { x: p.x, z: p.z, y: p.y + .3, vx: 0, vy: 0, vz: 0, air: true });
+  const hp = f.hp, ev = []; let top = 0; for (let i = 0; i < 80; i++) { ev.push(...step(m, m.fighters.map(() => ({ move: [0, 0] })), DT)); top = Math.max(top, f.y - p.y); }
+  assert.ok(ev.some(e => e.type === 'bounce' && e.who === 0)); assert.ok(top > 4, 'nur ' + top); assert.equal(f.hp, hp);
 });
 
 test('Zone schrumpft in Stufen und tut draußen weh', () => {

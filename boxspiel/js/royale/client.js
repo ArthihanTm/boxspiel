@@ -3,7 +3,7 @@
 import { use } from '../brawl/place.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { botNames } from '../brawl/bots.js';
-import { createRoyale, ROYALE, STAGES } from './rules.js';
+import { createRoyale, ROYALE, STAGES, hotspot } from './rules.js';
 import { createRoyaleBot } from './bots.js';
 import { ROYALE_PLACE } from './place.js';
 import { makeRoyaleStage } from './scene.js';
@@ -12,7 +12,7 @@ import { MAP } from './map.js';
 import { BOXERS } from '../roster.js';
 
 export { ROYALE_PLACE };
-const FAR = 900; // Sichtweite der Kamera auf der großen Map
+const FAR = 1200; // Sichtweite der Kamera auf der großen Map
 const clockText = s => `${Math.floor(Math.max(0, Math.ceil(s)) / 60)}:${String(Math.max(0, Math.ceil(s)) % 60).padStart(2, '0')}`;
 const el = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent?.append(e); return e; };
 
@@ -20,6 +20,7 @@ const STYLE = `
 #royaleHud{position:absolute;inset:0;pointer-events:none;font-family:Fredoka,sans-serif;color:#fff6e3}
 #royaleHud[hidden]{display:none}
 #rMap{position:absolute;right:14px;top:14px;width:min(200px,26vw);aspect-ratio:1;border:4px solid #1b1f3b;border-radius:14px;background:#5aa7d6;box-shadow:0 5px 0 #1b1f3b}
+#rBig{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vh,92vw);aspect-ratio:1;border:5px solid #1b1f3b;border-radius:22px;background:#3aaade;box-shadow:0 8px 0 #1b1f3b}
 #rTop{position:absolute;right:14px;top:calc(min(200px,26vw) + 30px);display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:min(260px,40vw)}
 #rTop b{background:#1b1f3bcc;border-radius:10px;padding:3px 9px;font-weight:650;font-size:15px}
 #rZone{position:absolute;right:14px;top:calc(min(200px,26vw) + 62px);background:#9364dccc;border-radius:10px;padding:3px 9px;font-size:14px;font-weight:600;max-width:min(260px,40vw);text-align:right}
@@ -40,10 +41,12 @@ body.touch #rSlots div{width:46px;height:46px}
 `;
 
 export function royaleClient({ view, hud }) {
-  let stage = null, watch = null, base = null, drawn = 0;
+  let stage = null, watch = null, base = null, drawn = 0, told = 0;
   const box = el('div', '', document.getElementById('game')); box.id = 'royaleHud'; box.hidden = true;
   if (!document.getElementById('royaleStyle')) { const s = el('style', '', document.head); s.id = 'royaleStyle'; s.textContent = STYLE; }
   const map = el('canvas', '', box), ctx = map.getContext('2d'); map.id = 'rMap'; map.width = map.height = 256;
+  const big = el('canvas', '', box), wide = big.getContext('2d'); big.id = 'rBig'; big.width = big.height = 900; big.hidden = true;
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !box.hidden && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { big.hidden = !big.hidden; drawn = 0; } });
   const top = el('div', '', box), alive = el('b', '', top), kills = el('b', '', top), place = el('b', '', top); top.id = 'rTop';
   const zone = el('div', '', box); zone.id = 'rZone';
   const slots = el('div', '', box); slots.id = 'rSlots';
@@ -55,21 +58,24 @@ export function royaleClient({ view, hud }) {
   function build() {
     if (stage) return stage;
     stage = makeRoyaleStage(view.scene, { weaponIcon: i => view.weapon(i) });
-    base = stage.minimap(512, 512);
+    base = stage.minimap(1024, 1024);
     return stage;
   }
-  const at = ([x, z]) => [map.width / 2 + x * map.width / (MAP.size * 1.02), map.height / 2 + z * map.height / (MAP.size * 1.02)];
-  const len = r => r * map.width / (MAP.size * 1.02);
-  function drawMap(m, f) {
-    ctx.drawImage(base, 0, 0, map.width, map.height);
+  const FULL = MAP.size * 1.02, CLOSE = 250; // Meter auf der großen und auf der kleinen Karte
+  function drawMap(ctx, m, f, span) {
+    const map = ctx.canvas, k = map.width / span, lim = (FULL - span) / 2, cx = Math.max(-lim, Math.min(lim, f?.x ?? 0)), cz = Math.max(-lim, Math.min(lim, f?.z ?? 0)), px = base.width / FULL;
+    const at = ([x, z]) => [map.width / 2 + (x - cx) * k, map.height / 2 + (z - cz) * k], len = r => r * k;
+    ctx.drawImage(base, (cx - span / 2 + FULL / 2) * px, (cz - span / 2 + FULL / 2) * px, span * px, span * px, 0, 0, map.width, map.height);
     const s = m.storm;
     ctx.fillStyle = '#6d2fb055'; ctx.beginPath(); ctx.rect(0, 0, map.width, map.height); ctx.arc(...at([s.x, s.z]), len(s.r), 0, Math.PI * 2, true); ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#d98cff'; ctx.beginPath(); ctx.arc(...at([s.x, s.z]), len(s.r), 0, Math.PI * 2); ctx.stroke();
     if (s.to && s.to.r < s.r - .5) { ctx.strokeStyle = '#fff'; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(...at([s.to.x, s.to.z]), len(Math.max(.5, s.to.r)), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     const e = m.event; if (e?.area) { ctx.strokeStyle = '#ff4060'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(...at([e.area.x, e.area.z]), len(e.area.r), 0, Math.PI * 2); ctx.stroke(); }
+    if (span === FULL) { ctx.font = '700 25px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#1b1f3b'; ctx.fillStyle = '#fff6e3'; for (const p of MAP.pois) { const [u, v] = at([Math.max(-225, Math.min(225, p.x)), p.z - 12]); ctx.strokeText(p.name, u, v); ctx.fillText(p.name, u, v); } }
+    if (m.roll) { const h = hotspot(m.roll), [u, v] = at([h.x, h.z]); ctx.setLineDash([9, 6]); ctx.lineWidth = 4; ctx.strokeStyle = '#ffd45e'; ctx.beginPath(); ctx.arc(u, v, len(h.r), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     if (!f) return;
     const [x, y] = at([f.x, f.z]);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI - f.yaw);
+    ctx.save(); ctx.translate(x, y); if (span === FULL) ctx.scale(1.7, 1.7); ctx.rotate(Math.PI - f.yaw);
     ctx.fillStyle = '#ffd45e'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   }
@@ -91,13 +97,14 @@ export function royaleClient({ view, hud }) {
       const match = createRoyale({ players, seed });
       return { match, bots: players.map((p, i) => (p.bot ? createRoyaleBot(level, seed + i) : null)) };
     },
-    enter() { build(); view.setStage(stage, FAR); use(ROYALE_PLACE); box.hidden = false; watch = null; document.body.classList.add('royale'); document.getElementById('vitals').querySelector('div').append(shield); },
-    leave() { if (stage) view.setStage(null); use(); box.hidden = true; shield.remove(); document.body.classList.remove('royale'); },
+    enter() { build(); view.setStage(stage, FAR); stage.air(true); use(ROYALE_PLACE); box.hidden = false; big.hidden = true; watch = null; document.body.classList.add('royale'); document.getElementById('vitals').querySelector('div').append(shield); },
+    leave() { if (stage) { view.setStage(null); stage.air(false); } use(); box.hidden = true; shield.remove(); document.body.classList.remove('royale'); },
     // Wen die Kamera zeigt: sich selbst oder, wenn ausgeschieden, jemand anderen
     eye(m, me) { return focus(m, me, watch)?.id ?? me; },
     next(m, me) { const list = m.fighters.filter(o => o.alive && !o.out && o.id !== me).map(o => o.id); const now = this.eye(m, me); watch = list.find(i => i > now) ?? list[0] ?? null; return watch; },
     sync(m) { stage?.sync(m); },
     update(m, me, dt) {
+      if (m.roll && told !== m.roll && m.t < 20) { told = m.roll; hud.say(`Hotspot: ${hotspot(m.roll).name}!`, 'big', 3); }
       const f = m.fighters[me], eye = m.fighters[this.eye(m, me)], left = m.fighters.filter(o => !o.out && !o.gone).length, s = m.storm, stg = STAGES[s.stage];
       alive.textContent = `${left} alive`; kills.textContent = `${f.kills} kills`;
       place.hidden = !f.out; if (f.out) place.textContent = `#${left + 1 - (m.phase === 'end' ? 1 : 0)}`;
@@ -114,10 +121,11 @@ export function royaleClient({ view, hud }) {
       const what = near(m, f); prompt.hidden = !what; if (what) prompt.innerHTML = `<kbd>E</kbd>${what}`;
       watching.hidden = !f.out || m.phase === 'end';
       if (f.out && eye && eye !== f) watching.textContent = `Watching ${eye.name} · click for the next one`;
-      if ((drawn -= dt) <= 0 && base) { drawn = .1; drawMap(m, eye); }
+      if ((drawn -= dt) <= 0 && base) { drawn = .1; drawMap(ctx, m, eye, CLOSE); if (!big.hidden) drawMap(wide, m, eye, FULL); }
     },
     onEvent(e, m, me) {
       if (e.type === 'zone' && e.moving) hud.say('The zone is closing!', 'mid', 1.6);
+      if (e.type === 'bounce' && e.who === me) hud.say('BOING!', 'good', .5);
       if (e.type === 'final') hud.say('No more respawns!', 'big', 2.2);
       if (e.type === 'land' && e.who === me && e.chute) hud.say('Find a chest!', 'mid', 1.1);
       if (e.type === 'loot' && e.who === me) hud.say(e.kind === 'gun' ? WEAPONS[e.weapon].name : { snack: '+50 health', feast: '+100 health', shard: '+25 shield', plate: '+50 shield' }[e.kind], 'good', .9);

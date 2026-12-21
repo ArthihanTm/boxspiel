@@ -74,7 +74,7 @@ export function fire(m, f, emit) {
 }
 
 export function ahead(f, d) {
-  return here.clamp(f.x + Math.sin(f.yaw) * d, f.z + Math.cos(f.yaw) * d, 1);
+  return here.clamp(f.x + Math.sin(f.yaw) * d, f.z + Math.cos(f.yaw) * d, 1, f.y);
 }
 export const onTarget = (m, f, range, d) => { const { target } = aimAt(m, f, range, .5); return target ? { x: target.x, z: target.z } : ahead(f, d); };
 export const channel = (f, kind, time, o = {}) => { f.ch = { kind, t: 0, time, next: 0, hit: {}, ...o }; };

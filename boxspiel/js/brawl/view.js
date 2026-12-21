@@ -128,10 +128,10 @@ export function createView(canvas, first = []) {
     }, (g, k) => { g.m.material.opacity = .85 * (1 - k); g.scale.setScalar(.82 + .22 * k); });
   }
   const attackRange = f => WEAPONS[f.weapon].atk.range * size(f);
-  function lightning(x, z) {
+  function lightning(x, z, y = 0) {
     effect(.28, () => {
       const g = group(scene), pts = []; let px = x + rand(3), pz = z + rand(3);
-      for (let i = 0; i <= 9; i++) { const k = i / 9; pts.push(V(lerp(px, x, k) + (i && i < 9 ? rand(.7) : 0), 24 * (1 - k), lerp(pz, z, k) + (i && i < 9 ? rand(.7) : 0))); }
+      for (let i = 0; i <= 9; i++) { const k = i / 9; pts.push(V(lerp(px, x, k) + (i && i < 9 ? rand(.7) : 0), y + 24 * (1 - k), lerp(pz, z, k) + (i && i < 9 ? rand(.7) : 0))); }
       const path = new T.CatmullRomCurve3(pts, false, 'catmullrom', .05);
       g.add(new T.Mesh(new T.TubeGeometry(path, 40, .28, 5), flat(0x9fd4ff, .6)), new T.Mesh(new T.TubeGeometry(path, 40, .11, 5), flat(0xffffff)));
       return g;
@@ -197,7 +197,7 @@ export function createView(canvas, first = []) {
       case 'spawn': world.openGate(e.yaw); gore.puff(tmp2.set(f.x, .4, f.z), 14, { ramp: DUST, speed: 2.4, flat: .4, size: .35, life: .6 }); break;
       case 'boom': {
         const p = V(e.x, e.y, e.z), bang = (ramp, n) => gore.puff(p.clone().setY(e.y + .5), n, { ramp, speed: e.r * 2.3, size: e.r * .22, life: .55, drag: 4.5, rise: 1.5 });
-        if (e.kind === 'bolt') { lightning(e.x, e.z); world.flash(1); bang([0xffffff, 0xbfe3ff, 0x6ea8ff], 16); gore.stamp(e.x, e.z, 2.6, 'burn'); bump(.7, p); }
+        if (e.kind === 'bolt') { lightning(e.x, e.z, e.y); world.flash(1); bang([0xffffff, 0xbfe3ff, 0x6ea8ff], 16); gore.stamp(e.x, e.z, 2.6, 'burn'); bump(.7, p); }
         else if (e.kind === 'hole') { bang([0x7b4be0, 0xff81ad, 0x2a1660], 26); bump(.5, p); }
         else if (e.kind === 'wave' || e.kind === 'quake') { gore.puff(p.clone().setY(e.y + .15), e.kind === 'quake' ? 46 : 22, { ramp: DUST, speed: e.r * 1.9, flat: .25, size: .42, life: .6, drag: 3, rise: 1 }); if (e.kind === 'quake') gore.stamp(e.x, e.z, 5, 'burn'); bump(e.kind === 'quake' ? 1 : .5, p); }
         else { bang(FIRE, 30); gore.puff(p, 12, { ramp: [0x3b3150, 0x54476b, 0x2a2340], speed: 3, size: .6, life: 1.2, rise: 2 }); gore.stamp(e.x, e.z, e.r * 1.25, 'burn'); bump(e.r > 4 ? 1.1 : .6, p); }
@@ -209,6 +209,13 @@ export function createView(canvas, first = []) {
     }
   }
 
+  // Flache Scheibe auf den Boden legen. Am Hang folgt sie der Neigung.
+  const up = V(0, 1, 0), slope = V();
+  function rest(o, at, lift) {
+    const y = at.y ?? 0; o.position.set(at.x, y + lift, at.z); if (here.arena) { o.quaternion.identity(); return; }
+    const land = Math.abs(y - here.base(at.x, at.z)) < .06; o.position.y += land ? .05 : .02;
+    o.quaternion.setFromUnitVectors(up, land ? slope.fromArray(here.normal(at.x, at.z)) : up);
+  }
   // Dauerhafte Effekte aus dem Zustand
   function drawWorld(m, dt) {
     for (const p of pools.values()) p.used = 0;
@@ -233,29 +240,29 @@ export function createView(canvas, first = []) {
     }
     for (const s of m.strikes) {
       extra.strike(s, time); larder.strike(s, time);
-      const o = pooled('disc', disc), k = clamp(s.t / s.time), c = s.kind === 'bolt' ? 0x58a6ff : s.kind === 'duck' ? 0xffc21f : 0xff2d45; o.position.set(s.x, .02, s.z); o.scale.setScalar(s.r); o.scale.y = 1;
+      const o = pooled('disc', disc), k = clamp(s.t / s.time), c = s.kind === 'bolt' ? 0x58a6ff : s.kind === 'duck' ? 0xffc21f : 0xff2d45; rest(o, s, .02); o.scale.setScalar(s.r); o.scale.y = 1;
       o.fill.material.color.set(c); o.grow.material.color.set(c); o.grow.scale.setScalar(Math.max(.01, k)); o.ring.material.opacity = .6 + .4 * Math.sin(time * (8 + k * 22));
       if (s.kind === 'meteor' || s.kind === 'duck') {
-        const b = pooled('fall' + s.kind, () => s.kind === 'duck' ? giantDuck(scene) : meteor(scene)), left = s.time - s.t, h = left * 24; b.position.set(s.x + (s.kind === 'duck' ? 0 : left * 8), h + .4, s.z + (s.kind === 'duck' ? 0 : left * 4));
+        const b = pooled('fall' + s.kind, () => s.kind === 'duck' ? giantDuck(scene) : meteor(scene)), left = s.time - s.t, h = left * 24; b.position.set(s.x + (s.kind === 'duck' ? 0 : left * 8), (s.y ?? 0) + h + .4, s.z + (s.kind === 'duck' ? 0 : left * 4));
         if (s.kind === 'meteor') { b.scale.setScalar(1.3); b.rotation.set(time * 5, time * 3, 0); gore.puff(b.position, 1, { ramp: FIRE, speed: .5, size: .6, life: .45, rise: 1 }); } else b.rotation.y = time * 2;
       }
     }
-    for (const s of m.saws) { const o = pooled('saw', () => sawblade(scene)); o.position.set(s.x, .5, s.z); o.rotation.set(0, Math.atan2(-s.vz, s.vx), 0); o.rotateZ(-time * 14); if (rate(30)) gore.puff(tmp.set(s.x, .1, s.z), 1, { ramp: [0xfff3a0, 0xffd45e, 0xffffff], x: -s.vx * .3, z: -s.vz * .3, y: 2.5, speed: 1.5, size: .07, life: .35, rise: -8, grow: false }); }
+    for (const s of m.saws) { const o = pooled('saw', () => sawblade(scene)); o.position.set(s.x, (s.y ?? 0) + .5, s.z); o.rotation.set(0, Math.atan2(-s.vz, s.vx), 0); o.rotateZ(-time * 14); if (rate(30)) gore.puff(tmp.set(s.x, (s.y ?? 0) + .1, s.z), 1, { ramp: [0xfff3a0, 0xffd45e, 0xffffff], x: -s.vx * .3, z: -s.vz * .3, y: 2.5, speed: 1.5, size: .07, life: .35, rise: -8, grow: false }); }
     for (const z of m.zones) {
       if (extra.zone(z, time, rate) || larder.zone(z, time, rate) || perks.zone(z, time, rate, m.fighters[own])) continue;
       if (z.kind === 'fire') {
-        const o = pooled('fire', disc); o.position.set(z.x, .01, z.z); o.scale.set(z.r, 1, z.r); o.fill.material.color.set(0xff7a1f); o.grow.material.color.set(0xffc22e); o.grow.scale.setScalar(.7 + .08 * Math.sin(time * 14 + z.id)); o.ring.material.opacity = 0;
-        const n = z.r * 22 * dt; for (let i = 0; i < n || Math.random() < n - i; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, .1, z.z + Math.cos(a) * d), 1, { ramp: FIRE, speed: .4, y: 2.2, size: .34, life: .5, rise: 2 }); if (i > 6) break; }
+        const o = pooled('fire', disc); rest(o, z, .01); o.scale.set(z.r, 1, z.r); o.fill.material.color.set(0xff7a1f); o.grow.material.color.set(0xffc22e); o.grow.scale.setScalar(.7 + .08 * Math.sin(time * 14 + z.id)); o.ring.material.opacity = 0;
+        const n = z.r * 22 * dt; for (let i = 0; i < n || Math.random() < n - i; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, (z.y ?? 0) + .1, z.z + Math.cos(a) * d), 1, { ramp: FIRE, speed: .4, y: 2.2, size: .34, life: .5, rise: 2 }); if (i > 6) break; }
         if (rate(1)) gore.stamp(z.x, z.z, z.r * 2, 'burn');
       } else if (z.kind === 'honey') {
         const o = pooled('honey', disc), k = Math.max(.01, clamp(Math.min(z.t * 5, (z.time - z.t) * 3)));
-        o.position.set(z.x, .012, z.z); o.scale.set(z.r * k, 1, z.r * k); o.fill.material.color.set(0xffb300); o.fill.material.opacity = .75; o.grow.material.color.set(0xffd45e); o.grow.material.opacity = .6; o.grow.scale.setScalar(.6 + .06 * Math.sin(time * 3)); o.ring.material.color.set(0xd97f00);
-        if (rate(9)) { const a = Math.random() * TAU, d = Math.random() * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, .1, z.z + Math.cos(a) * d), 1, { ramp: [0xffe07a, 0xffb300, 0xd97f00], speed: .2, y: .8, size: .14, life: .6 }); }
+        rest(o, z, .012); o.scale.set(z.r * k, 1, z.r * k); o.fill.material.color.set(0xffb300); o.fill.material.opacity = .75; o.grow.material.color.set(0xffd45e); o.grow.material.opacity = .6; o.grow.scale.setScalar(.6 + .06 * Math.sin(time * 3)); o.ring.material.color.set(0xd97f00);
+        if (rate(9)) { const a = Math.random() * TAU, d = Math.random() * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, (z.y ?? 0) + .1, z.z + Math.cos(a) * d), 1, { ramp: [0xffe07a, 0xffb300, 0xd97f00], speed: .2, y: .8, size: .14, life: .6 }); }
       } else if (z.kind === 'mine') {
-        const o = pooled('gnome', models.gnome); o.position.set(z.x, .33, z.z); o.rotation.set(0, z.id * 2.1, z.t > .7 ? Math.sin(time * 9 + z.id) * .06 : 0); o.scale.setScalar(Math.max(.01, clamp(z.t * 5)));
+        const o = pooled('gnome', models.gnome); o.position.set(z.x, (z.y ?? 0) + .33, z.z); o.rotation.set(0, z.id * 2.1, z.t > .7 ? Math.sin(time * 9 + z.id) * .06 : 0); o.scale.setScalar(Math.max(.01, clamp(z.t * 5)));
       } else {
-        const o = pooled('hole', hole); o.position.set(z.x, 1, z.z); const k = clamp(Math.min(z.t * 5, (z.time - z.t) * 6)); o.scale.setScalar(k * (1 + .05 * Math.sin(time * 30))); o.arms.forEach((a, i) => { a.rotation.z = time * (9 - i * 1.7); a.position.y = -i * .2; });
-        if (rate(45)) { const a = Math.random() * TAU; gore.puff(tmp.set(z.x + Math.sin(a) * 4.6, .4, z.z + Math.cos(a) * 4.6), 1, { ramp: [0xb98bff, 0xff81ad, 0x7b4be0], x: -Math.sin(a) * 9, z: -Math.cos(a) * 9, speed: .5, size: .13, life: .5, drag: 0, grow: false }); }
+        const o = pooled('hole', hole); o.position.set(z.x, (z.y ?? 0) + 1, z.z); const k = clamp(Math.min(z.t * 5, (z.time - z.t) * 6)); o.scale.setScalar(k * (1 + .05 * Math.sin(time * 30))); o.arms.forEach((a, i) => { a.rotation.z = time * (9 - i * 1.7); a.position.y = -i * .2; });
+        if (rate(45)) { const a = Math.random() * TAU; gore.puff(tmp.set(z.x + Math.sin(a) * 4.6, (z.y ?? 0) + .4, z.z + Math.cos(a) * 4.6), 1, { ramp: [0xb98bff, 0xff81ad, 0x7b4be0], x: -Math.sin(a) * 9, z: -Math.cos(a) * 9, speed: .5, size: .13, life: .5, drag: 0, grow: false }); }
       }
     }
     m.fighters.forEach((f, i) => {
@@ -325,7 +332,7 @@ export function createView(canvas, first = []) {
     const at = head.clone().addScaledVector(right, side); let d = .9;
     const open = q => clear(at.x - sy * cp * q, at.y - sp * q + .25, at.z - cy * cp * q);
     while (d < dist && open(d + .12)) d += .12; // von der Figur aus nach hinten tasten
-    tmp2.set(at.x - sy * cp * d, Math.max(.3, at.y - sp * d + .25), at.z - cy * cp * d);
+    tmp2.set(at.x - sy * cp * d, Math.max(here.arena ? .3 : here.base(at.x - sy * cp * d, at.z - cy * cp * d) + .3, at.y - sp * d + .25), at.z - cy * cp * d);
     if (!here.inside(tmp2.x, tmp2.z, .2)) { const q = here.clamp(tmp2.x, tmp2.z, .2); tmp2.x = q.x; tmp2.z = q.z; }
     eye.lerp(tmp2, 1 - Math.exp(-5 * dt));
     look.set(eye.x + sy * cp, eye.y + sp, eye.z + cy * cp);
@@ -367,11 +374,11 @@ export function createView(canvas, first = []) {
     const thrown = drawWorld(m, dt);
     actors.forEach((a, i) => {
       const f = m.fighters[i], k = marks[i]; if (!f || f.far) { a.holder.visible = k.g.visible = false; return; }
-      const c = f.alive ? (corpses[i] && gore.remains(corpses[i].f, corpses[i].how, corpses[i].lost, V(corpses[i].f.x, .4, corpses[i].f.z)), corpses[i] = null) : corpse(i, dt);
+      const c = f.alive ? (corpses[i] && gore.remains(corpses[i].f, corpses[i].how, corpses[i].lost, V(corpses[i].f.x, here.arena ? .4 : corpses[i].f.y + .4, corpses[i].f.z)), corpses[i] = null) : corpse(i, dt);
       const cheer = ended && m.result?.winners.includes(i);
       a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: f.dummy || thrown.has(i) }); if (i === own || f.alive && (f.ch?.kind === 'pouch' || f.ch?.truck)) a.holder.visible = false;
       k.g.visible = f.alive; k.g.position.set(f.x, (f.ground ?? 0) + .02, f.z);
-      const under = here.ground(f.x, f.z, f.y); k.g.position.y = under + .02;
+      const under = here.ground(f.x, f.z, f.y); k.g.position.y = under + .02; if (!here.arena) rest(k.g, { x: f.x, y: under, z: f.z }, .02);
       k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i % SEAT.length]); k.ring.visible = i !== me;
     });
     prize.visible = !!m.crown && m.phase !== 'intro';

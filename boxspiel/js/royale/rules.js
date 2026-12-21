@@ -3,6 +3,7 @@
 // Die Kampfregeln selbst bleiben die der Arena, sie rufen an wenigen Stellen m.rules auf.
 import { createBrawl, wound, full, groundAt } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
+import { makeRng } from '../rng.js';
 import { ROYALE_PLACE } from './place.js';
 
 const MAP = ROYALE_PLACE.map, TAU = Math.PI * 2;
@@ -10,20 +11,20 @@ export const ROYALE = {
   seats: 25,
   reload: 360,     // bis hierhin (Sekunden) gibt es Respawns
   back: 5,         // Wartezeit bis zum Neuanfang
-  height: 90,      // Absprunghöhe
-  again: 55,       // Höhe beim Respawn
-  glide: 15,       // Fluggeschwindigkeit am Schirm
+  height: 135,     // Absprunghöhe
+  again: 75,       // Höhe beim Respawn
+  glide: 23,       // Fluggeschwindigkeit am Schirm
   fall: 10,        // Sinkgeschwindigkeit am Schirm
   reach: 2.4,      // so nah muss man an Truhe oder Beute stehen
   start: WEAPONS.findIndex(w => w.id === 'wood'),
 };
 // Zone: Wartezeit, dann Schrumpfen auf Radius r. dps ist der Schaden außerhalb.
 export const STAGES = [ // bis 6:00 bleibt Platz für Respawns, danach wird es Schritt für Schritt eng
-  { wait: 120, shrink: 60, r: 85, dps: 3 }, // 3:00
-  { wait: 60, shrink: 60, r: 70, dps: 5 },  // 5:00
-  { wait: 60, shrink: 45, r: 50, dps: 8 },  // 6:45
-  { wait: 35, shrink: 40, r: 32, dps: 12 }, // 8:00
-  { wait: 30, shrink: 35, r: 16, dps: 18 }, // 9:05
+  { wait: 120, shrink: 60, r: 200, dps: 3 }, // 3:00
+  { wait: 60, shrink: 60, r: 160, dps: 5 },  // 5:00
+  { wait: 60, shrink: 45, r: 105, dps: 8 },  // 6:45
+  { wait: 35, shrink: 40, r: 55, dps: 12 }, // 8:00
+  { wait: 30, shrink: 35, r: 21, dps: 18 }, // 9:05
   { wait: 20, shrink: 40, r: 0, dps: 28 },  // 10:05
 ];
 export const ITEMS = {
@@ -43,44 +44,58 @@ const BY_RARITY = Object.fromEntries(Object.keys(RARITY).map(r => [r, WEAPONS.ma
 const pickOdds = (rng, table) => { let x = rng() * Object.values(table).reduce((a, b) => a + b, 0); for (const [k, v] of Object.entries(table)) if ((x -= v) < 0) return k; return Object.keys(table)[0]; };
 export const lootWeapon = (rng, tier) => { const list = BY_RARITY[pickOdds(rng, ODDS[tier] ?? ODDS[1])]; return list[Math.floor(rng() * list.length)]; };
 
+// Jede Runde ist anders: ein Teil der Truhen fehlt, ein Ort ist Hotspot mit bester Beute, der Himmel wechselt.
+// Alles folgt aus einer Zahl, damit jeder Client dasselbe sieht.
+export const missing = roll => { const r = makeRng(roll), out = new Set(); MAP.chests.forEach((_, i) => { if (r() < .3) out.add(i); }); return out; };
+export const hotspot = roll => MAP.pois[roll % MAP.pois.length];
+export const skyOf = roll => ['day', 'sunset', 'day', 'toxic', 'night', 'candy'][Math.floor(roll / 7) % 6];
+
 export function createRoyale({ players, seed = 1 }) {
   const m = createBrawl({ players, mode: 'ffa', end: 'goal', goal: 100, seed, perks: false, events: true, respawn: ROYALE.back, seats: ROYALE.seats, place: ROYALE_PLACE });
-  const rng = m.rng, line = rng() * TAU, side = (rng() - .5) * 60;
+  const rng = m.rng, line = rng() * TAU, side = (rng() - .5) * 160;
   m.phase = 'fight'; m.royale = true; m.rules = RULES; m.wait = 50 + rng() * 20;
-  m.loot = []; m.opened = []; m.lootId = 1;
+  m.loot = []; m.roll = 1 + Math.floor(rng() * 1e6); m.opened = [...missing(m.roll)]; m.lootId = 1;
   const goal = MAP.finals[Math.floor(rng() * MAP.finals.length)];
   m.storm = { x: 0, z: 0, r: MAP.size * .55, stage: 0, moving: false, left: STAGES[0].wait, from: null, to: null, goal, dps: 0, tick: 0 };
   aim(m, 0);
   // Alle starten aus einer Linie über der Map
   const n = m.fighters.length;
   m.fighters.forEach((f, i) => {
-    const k = (i / Math.max(1, n - 1) - .5) * 150, cx = Math.cos(line) * side, cz = -Math.sin(line) * side;
-    Object.assign(f, { x: cx + Math.sin(line) * k, z: cz + Math.cos(line) * k, y: ROYALE.height + (i % 3) * 1.5, vx: 0, vy: 0, vz: 0, air: true, yaw: line + Math.PI / 2 });
+    const k = (i / Math.max(1, n - 1) - .5) * 400, cx = Math.cos(line) * side, cz = -Math.sin(line) * side;
+    Object.assign(f, { x: cx + Math.sin(line) * k, z: cz + Math.cos(line) * k, y: ROYALE.height + (i % 3) * 1.5, vx: 0, vy: 0, vz: 0, air: true, yaw: 0 });
+    f.yaw = Math.atan2(-f.x, -f.z); // Blick zur Mitte der Insel
     arm(f); f.chute = true; f.safe = 0;
   });
   return m;
 }
+// Wegpunkte unter freiem Himmel
+const OPEN = MAP.nav.nodes.filter(n => Math.abs(n[2] - ROYALE_PLACE.base(n[0], n[1])) < .1 && ROYALE_PLACE.ground(n[0], n[1], 999) - n[2] < .1);
 const arm = f => { f.bag = [ROYALE.start, -1, -1]; f.slot = 0; f.weapon = ROYALE.start; f.armor = 0; f.home = null; f.pick = null; };
 
 // Nächstes Ziel der Zone: kleiner Kreis ganz im aktuellen, auf dem Weg zum letzten Kreis
 function aim(m, stage) {
   const s = m.storm, next = STAGES[stage], r0 = MAP.size * .55, k = 1 - next.r / r0;
   s.from = { x: s.x, z: s.z, r: s.r }; s.to = { x: s.goal[0] * k, z: s.goal[1] * k, r: next.r };
+  const gx = s.goal[0] - s.x, gz = s.goal[1] - s.z, room = s.r - next.r;
+  if (Math.hypot(s.to.x - s.x, s.to.z - s.z) > room) { const t = Math.min(1, room / (Math.hypot(gx, gz) || 1)); s.to.x = s.x + gx * t; s.to.z = s.z + gz * t; }
+  // Umwege: der Kreis springt zufällig zur Seite, bleibt aber im alten Kreis und um das Ziel
+  const a = m.rng() * TAU, d = m.rng() * .45 * next.r;
+  for (let q = 1; q > .05; q -= .15) { const x = s.to.x + Math.cos(a) * d * q, z = s.to.z + Math.sin(a) * d * q; if (Math.hypot(x - s.x, z - s.z) < s.r - next.r && Math.hypot(x - s.goal[0], z - s.goal[1]) < next.r * .9) { s.to.x = x; s.to.z = z; break; } }
 }
 export const outside = (m, f) => Math.hypot(f.x - m.storm.x, f.z - m.storm.z) > m.storm.r;
 
 function drop(m, kind, x, z, y, extra = {}) {
   const a = m.rng() * TAU, d = .6 + m.rng() * 1.2, p = ROYALE_PLACE.clamp(x + Math.sin(a) * d, z + Math.cos(a) * d, .5);
   m.loot.push({ id: m.lootId++, kind, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: ROYALE_PLACE.ground(p.x, p.z, y + .6), ...extra });
-  if (m.loot.length > 180) m.loot.shift();
+  if (m.loot.length > 320) m.loot.shift();
 }
 function openChest(m, f, i, emit) {
-  const c = MAP.chests[i];
+  const c = MAP.chests[i], hot = hotspot(m.roll), tier = Math.hypot(c.x - hot.x, c.z - hot.z) < hot.r ? 3 : c.tier;
   m.opened.push(i);
-  drop(m, 'gun', c.x, c.z, c.y, { weapon: lootWeapon(m.rng, c.tier) });
-  drop(m, m.rng() < .6 ? (c.tier > 1 && m.rng() < .4 ? 'feast' : 'snack') : (c.tier > 1 && m.rng() < .5 ? 'plate' : 'shard'), c.x, c.z, c.y);
-  if (m.rng() < .25 + .15 * c.tier) drop(m, m.rng() < .5 ? 'snack' : 'shard', c.x, c.z, c.y);
-  emit('chest', { who: f.id, chest: i, x: c.x, y: c.y, z: c.z, tier: c.tier });
+  drop(m, 'gun', c.x, c.z, c.y, { weapon: lootWeapon(m.rng, tier) });
+  drop(m, m.rng() < .6 ? (tier > 1 && m.rng() < .4 ? 'feast' : 'snack') : (tier > 1 && m.rng() < .5 ? 'plate' : 'shard'), c.x, c.z, c.y);
+  if (m.rng() < .25 + .15 * tier) drop(m, m.rng() < .5 ? 'snack' : 'shard', c.x, c.z, c.y);
+  emit('chest', { who: f.id, chest: i, x: c.x, y: c.y, z: c.z, tier });
 }
 const near = (f, p, reach = ROYALE.reach) => Math.hypot(p.x - f.x, p.z - f.z) < reach && Math.abs((p.y ?? 0) - f.y) < 1.6;
 
@@ -106,8 +121,7 @@ function glide(m, f, input, dt, emit) {
   const tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, k = 1 - Math.exp(-2.5 * dt);
   f.vx += (tx - f.vx) * k; f.vz += (tz - f.vz) * k; f.vy = -(dive ? ROYALE.fall * 2.4 : ROYALE.fall);
   f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.air = true;
-  if (f.y < 12) ROYALE_PLACE.push(f);
-  else { const p = ROYALE_PLACE.clamp(f.x, f.z, 1); f.x = p.x; f.z = p.z; }
+  ROYALE_PLACE.push(f);
   const ground = groundAt(f.x, f.z, f.y);
   if (f.y <= ground) {
     Object.assign(f, { y: ground, vy: 0, air: false, chute: false, safe: Math.max(f.safe, 2.5) }); // kurz geschützt nach der Landung
@@ -136,6 +150,8 @@ export const RULES = {
   act(m, f, input, dt, emit) {
     f.useCd = Math.max(0, (f.useCd ?? 0) - dt);
     if (f.chute) { glide(m, f, input, dt, emit); return true; }
+    // Sprungpilze und Trampoline schleudern hoch
+    if (f.vy <= .5) for (const p of MAP.pads) if (Math.abs(p.x - f.x) < 5 && Math.hypot(p.x - f.x, p.z - f.z) < p.r + .5 && f.y > p.y - 1.1 && f.y < p.y + .4) { f.y = Math.max(f.y, p.y + .05); f.vy = p.power; f.air = true; f.jumped = .2; emit('bounce', { who: f.id, x: p.x, y: p.y, z: p.z }); break; }
     if (input.slot !== undefined) switchTo(f, input.slot);
     for (const l of [...m.loot]) {
       if (!near(f, l, 1.4)) continue;
@@ -161,7 +177,7 @@ export const RULES = {
   },
   // Neu landen: innerhalb der Zone, weit weg von allen anderen
   respawn(m, f) {
-    const s = m.storm, foes = m.fighters.filter(o => o.alive && o !== f), spots = MAP.nav.nodes.filter(n => !n[2] && Math.hypot(n[0] - s.x, n[1] - s.z) < Math.max(6, s.r - 8));
+    const s = m.storm, foes = m.fighters.filter(o => o.alive && o !== f), spots = OPEN.filter(n => Math.hypot(n[0] - s.x, n[1] - s.z) < Math.max(6, s.r - 8));
     let best = null;
     for (let i = 0; i < 14 && spots.length; i++) {
       const n = spots[Math.floor(m.rng() * spots.length)], gap = Math.min(80, ...foes.map(o => Math.hypot(o.x - n[0], o.z - n[1]))) + m.rng() * 4;
@@ -169,7 +185,7 @@ export const RULES = {
     }
     const [x, z] = best ? best.n : [s.x, s.z];
     arm(f);
-    Object.assign(f, { x, z, y: ROYALE.again, vy: 0, air: true, chute: true, yaw: m.rng() * TAU });
+    Object.assign(f, { x, z, y: ROYALE_PLACE.base(x, z) + ROYALE.again, vy: 0, air: true, chute: true, yaw: m.rng() * TAU });
   },
   judge(m) {
     return m.t > 3 && m.fighters.filter(f => !f.out && !f.gone).length <= 1;
@@ -178,6 +194,6 @@ export const RULES = {
   area(m) {
     const s = m.storm, list = MAP.pois.filter(p => Math.hypot(p.x - s.x, p.z - s.z) < s.r);
     const p = list.length ? list[Math.floor(m.rng() * list.length)] : { x: s.x, z: s.z };
-    return { x: p.x, z: p.z, r: Math.max(18, Math.min(38, s.r * .8)) };
+    return { x: p.x, z: p.z, r: Math.max(18, Math.min(48, s.r * .8)) };
   },
 };

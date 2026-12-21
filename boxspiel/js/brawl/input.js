@@ -42,7 +42,9 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
   const canvas = $('c'), held = new Set(), taps = new Map();
   let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0, assist = true, near = 0, looked = -9;
 
-  const capture = () => { if (!touch && !noMouse && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
+  // Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle Royale zielt man selbst.
+  const keysOnly = () => noMouse && !royale();
+  const capture = () => { if (!touch && !keysOnly() && playing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ohne Zeigersperre dreht die Maus trotzdem */ } };
   const reset = () => {
     held.clear(); taps.clear(); lookId = null; release();
     for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed');
@@ -57,7 +59,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
   addEventListener('keydown', e => {
     if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); pause(); return; }
-    if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) lockOn(); return; }
+    if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !royale()) lockOn(); return; }
     if (practice() && (e.code === 'KeyV' || e.code === 'KeyB')) { e.preventDefault(); browse(e.code === 'KeyV' ? -1 : 1); return; }
     const dir = { left: -1, lookL: -1, right: 1, lookR: 1 }[KEYS[e.code]];
     if (dir && browsing()) { // eine Taste, die vom Laufen noch gedrückt ist, zählt nicht
@@ -81,10 +83,10 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     if (e.button === 0 && royale() && spectate()) return;
     if (e.button === 0) held.add('attack');
     if (e.button === 2) tap('ability');
-    if (e.button === 1) { e.preventDefault(); lockOn(); }
+    if (e.button === 1) { e.preventDefault(); if (!royale()) lockOn(); }
   });
   addEventListener('mouseup', e => { if (e.button === 0) held.delete('attack'); });
-  addEventListener('mousemove', e => { if (playing() && !touch && !noMouse && Math.abs(e.movementX) < 400) turn(e.movementX, e.movementY, .0023); });
+  addEventListener('mousemove', e => { if (playing() && !touch && !keysOnly() && Math.abs(e.movementX) < 400) turn(e.movementX, e.movementY, .0023); });
   document.addEventListener('pointerlockchange', () => {
     const now = document.pointerLockElement === canvas;
     if (captured && !now && playing()) pause();
@@ -126,7 +128,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     const pointers = new Map();
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); b.classList.add('pressed'); touched();
-      if (a === 'attack') held.add(a); else if (a === 'lock') lockOn();
+      if (a === 'attack') held.add(a); else if (a === 'lock') { if (!royale()) lockOn(); }
       else tap(a === 'roll' ? stick[0] < -.15 ? 'dodgeL' : 'dodgeR' : a);
     });
     // Der Daumen bleibt auf dem Knopf und zielt beim Ziehen weiter.
@@ -144,7 +146,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     capture, reset,
     release() { captured = false; if (document.pointerLockElement) document.exitPointerLock(); },
     set touch(v) { touch = v; reset(); }, get touch() { return touch; }, set assist(v) { assist = v; }, set speed(v) { speed = v; },
-    set noMouse(v) { noMouse = v; target = null; if (v && document.pointerLockElement) { captured = false; document.exitPointerLock(); } }, get noMouse() { return noMouse; },
+    set noMouse(v) { noMouse = v; target = null; if (v && document.pointerLockElement) { captured = false; document.exitPointerLock(); } }, get noMouse() { return keysOnly(); },
     face(y) { yaw = y; pitch = 0; target = null; },
     set target(t) { target = t; }, get target() { return target; },
     // Blick nachführen, wenn ein Gegner anvisiert ist
@@ -155,7 +157,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       if (!foe && playing()) { yaw -= side * (.9 + 2.3 * spin) * dt; pitch = clamp(pitch + lift * (.6 + 1 * spin) * dt, -1.25, 1.15); }
       near = 0;
       if (!foe) {
-        const pull = touch && assist && aimPull(f, yaw, pitch, foes, reach); if (!pull) return;
+        const pull = touch && assist && !royale() && aimPull(f, yaw, pitch, foes, reach); if (!pull) return;
         near = pull.near; // nur mitziehen, solange die Daumen auch etwas tun
         const rate = held.has('attack') ? 5.5 : performance.now() - looked < 250 || Math.hypot(...stick) > .3 ? 1.7 : 0, k = near * (1 - Math.exp(-rate * dt));
         yaw += pull.off * k; pitch += pull.lift * k * .7; return;
@@ -174,7 +176,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       let m = [clamp(axis('right', 'left') + stick[0], -1, 1), clamp(axis('up', 'down') + stick[1], -1, 1)];
       let b = 0; for (const a of held) b |= BIT[a] ?? 0; for (const a of taps.keys()) b |= BIT[a];
       if (touch && stick[1] > .82) b |= BIT.sprint;
-      if (noMouse && foe && f?.alive) { const way = pathAssist(f, aim.face, m, foe); m = way.move; if (way.jump) b |= BIT.jump; }
+      if (keysOnly() && foe && f?.alive) { const way = pathAssist(f, aim.face, m, foe); m = way.move; if (way.jump) b |= BIT.jump; }
       for (const [a, t] of taps) if (t - dt <= 0) taps.delete(a); else taps.set(a, t - dt);
       const out = { m, y: aim.face, p: aim.tilt, b };
       if (cycle && f?.bag) { const n = f.bag.length; for (let k = 1; k < n; k++) { const i = ((f.slot + cycle * k) % n + n) % n; if (f.bag[i] >= 0) { slot = i; break; } } cycle = 0; }

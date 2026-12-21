@@ -11,7 +11,11 @@ export const C = {
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, k) => a + (b - a) * k;
 // Stimmung der Arena: Dunkelheit mit der Entfernung und Farbton. Neutral im Boxring.
-export const mood = { dim: { value: 0 }, tint: { value: new T.Vector3(1, 1, 1) } };
+export const mood = { dim: { value: 0 }, tint: { value: new T.Vector3(1, 1, 1) },
+  // Nur draußen im Battle Royale: Dunst in der Ferne
+  haze: { value: 0 }, air: { value: new T.Vector3(.73, .9, 1) } };
+const LAMP = { value: new T.Vector3(-.54, .82, .57) }; // Scheinwerfer, dreht sich mit der Kamera
+export const AIR = 'uniform float uHaze; uniform vec3 uAir; vec3 hazy(vec3 c, float d){ return mix(c, uAir, uHaze * smoothstep(50., 520., d)); }';
 export const res = { value: new T.Vector2(1, 1) };
 const key = (color, width) => color + '/' + width;
 const palette = new Map(), outlines = new Map();
@@ -22,7 +26,7 @@ const rgb = color => new T.Color(color).convertLinearToSRGB();
 function paint(color) {
   if (palette.has(color)) return palette.get(color);
   const material = new T.ShaderMaterial({
-    uniforms: { uColor: { value: rgb(color) }, uTint: mood.tint, uDim: mood.dim },
+    uniforms: { uColor: { value: rgb(color) }, uTint: mood.tint, uDim: mood.dim, uHaze: mood.haze, uAir: mood.air, uSun: LAMP },
     defines: color === null ? { BATCHED: 1 } : {},
     vertexShader: `
       uniform vec3 uColor;
@@ -42,11 +46,11 @@ function paint(color) {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
-      uniform vec3 uTint; uniform float uDim;
+      uniform vec3 uTint, uSun; uniform float uDim; ${AIR}
       varying vec3 vN, vEye, vTint;
       void main() {
         vec3 n = normalize(vN);
-        float light = dot(n, normalize(vec3(-.54, .82, .57)));
+        float light = dot(n, normalize(uSun));
         float rim = 1. - max(0., isOrthographic ? n.z : dot(n, normalize(vEye)));
         // Die zwei Schattenstufen auch auf kleinen, bewegten Flächen glätten.
         float aa = clamp(.65 * fwidth(light), .028, .22);
@@ -60,7 +64,7 @@ function paint(color) {
         col = mix(col, glow, .62*edge);
         if (vTint.r < .12 && vTint.g < .14) col = vTint;
         col *= uTint * (1. - uDim * .97 * smoothstep(5., 13., length(vEye)));
-        gl_FragColor = vec4(col,1.);
+        gl_FragColor = vec4(hazy(col, length(vEye)),1.);
       }`,
   });
   material.userData = { paint: true, color };
@@ -75,9 +79,9 @@ function ink(width) {
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     defines: width === null ? { BATCHED: 1 } : {},
-    uniforms: { uRes: res, uWidth: { value: width }, uInk: { value: rgb(C.ink) } },
+    uniforms: { uRes: res, uWidth: { value: width }, uInk: { value: rgb(C.ink) }, uHaze: mood.haze, uAir: mood.air },
     vertexShader: `
-      uniform vec2 uRes;
+      uniform vec2 uRes; varying float vD;
       uniform float uWidth;
       #ifdef BATCHED
         attribute float lineWidth;
@@ -95,15 +99,20 @@ function ink(width) {
         float px = 2. * (isOrthographic ? 1. : -view.z) / (projectionMatrix[1][1] * uRes.y);
         float stroke = w * clamp(uRes.y / 850., .57, 1.6) * px;
         view.xy += n.xy * (stroke / max(.56, length(n.xy)));
-        view.z -= stroke * 1.15;
+        view.z -= stroke * 1.15; vD = length(view.xyz);
         gl_Position = projectionMatrix * view;
       }`,
-    fragmentShader: 'uniform vec3 uInk; void main(){ gl_FragColor = vec4(uInk,1.); }',
+    fragmentShader: `uniform vec3 uInk; varying float vD; ${AIR} void main(){ gl_FragColor = vec4(hazy(uInk, vD),1.); }`,
   });
   material.userData = { ink: true, width };
   outlines.set(width, material);
   return material;
 }
+
+// Für große Welten, die ihre Teile selbst bündeln (js/royale/pen.js). Dort steht die Sonne fest am Himmel.
+export const sun = { value: LAMP.value.clone() };
+let outdoors = null;
+export const batched = { paint: () => { if (!outdoors) { outdoors = paint(null).clone(); Object.assign(outdoors.uniforms, paint(null).uniforms, { uSun: sun }); } return outdoors; }, ink: () => ink(null) };
 
 export function group(parent, pos = [0, 0, 0]) {
   const node = new T.Group();

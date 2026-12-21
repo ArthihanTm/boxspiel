@@ -1,4 +1,5 @@
 // Zufallsereignisse während des Kampfes. Alles wird vorher angekündigt.
+import { here } from './place.js';
 import { WEAPONS } from './weapons.js';
 import { R, SPIN, blast, hurt, put } from './sim.js';
 
@@ -75,13 +76,14 @@ export function stopEvent(m) {
 export function stepHazards(m, dt, emit) {
   m.strikes = m.strikes.filter(s => {
     if ((s.t += dt) < s.time) return true;
-    emit('boom', { kind: s.kind, x: s.x, y: 0, z: s.z, r: s.r });
-    blast(m, { x: s.x, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.weapon ?? s.kind, selfless: s.weapon != null, cover: s.cover }, emit);
+    emit('boom', { kind: s.kind, x: s.x, y: s.y ?? 0, z: s.z, r: s.r });
+    blast(m, { x: s.x, y: s.y, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.weapon ?? s.kind, selfless: s.weapon != null, cover: s.cover }, emit);
     return false;
   });
   m.saws = m.saws.filter(s => {
     s.t += dt; s.x += s.vx * dt; s.z += s.vz * dt;
-    for (const f of m.fighters) if (f.alive && !s.hit[f.id] && f.y < .85 && Math.hypot(f.x - s.x, f.z - s.z) < 1.15) {
+    if (s.y !== undefined) s.y = here.ground(s.x, s.z, s.y + .8); // folgt dem Gelände
+    for (const f of m.fighters) if (f.alive && !s.hit[f.id] && Math.abs(f.y - (s.y ?? 0)) < .85 && Math.hypot(f.x - s.x, f.z - s.z) < 1.15) {
       s.hit[f.id] = 1;
       hurt(m, f, 92, -1, { weapon: 'saws', kx: s.vx * .6, kz: s.vz * .6, ky: 4, gore: 1.3 }, emit);
     }

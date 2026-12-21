@@ -85,9 +85,9 @@ export function abilityNew(m, f, emit) {
     case 'trident': {
       const { target } = aimAt(m, f, 15, .5), a = ahead(f, 2.2), far = target ? inside(target.x + Math.sin(f.yaw) * 1.7, target.z + Math.cos(f.yaw) * 1.7) : ahead(f, 11);
       m.zones = m.zones.filter(z => z.kind !== 'door' || z.by !== f.id);
-      put(m, 'zones', { kind: 'door', by: f.id, weapon: f.weapon, ...a, x2: far.x, z2: far.z, r: .9, t: 0, time: 8, rest: .25 });
-      emit('boom', { kind: 'float', ...far, y: 0, r: 2.6 });
-      blast(m, far, 2.6, 34, 5, f.id, { weapon: f.weapon, selfless: true, gore: .6 }, emit); cast(f, .35); break;
+      put(m, 'zones', { kind: 'door', by: f.id, weapon: f.weapon, ...a, x2: far.x, z2: far.z, r: .9, t: 0, time: 8, rest: .25, ...(here.arena ? {} : { y2: groundAt(far.x, far.z, (target ?? f).y + .6) }) });
+      emit('boom', { kind: 'float', ...far, y: here.arena ? 0 : groundAt(far.x, far.z, (target ?? f).y + .6), r: 2.6 });
+      blast(m, here.arena ? far : { ...far, y: groundAt(far.x, far.z, (target ?? f).y + .6) }, 2.6, 34, 5, f.id, { weapon: f.weapon, selfless: true, gore: .6 }, emit); cast(f, .35); break;
     }
     case 'voodoo': {
       const e = aimAt(m, f, 18, .4).target ?? m.fighters[f.mark?.id]; cast(f, .4);
@@ -96,7 +96,7 @@ export function abilityNew(m, f, emit) {
     }
     case 'scythe': {
       const e = aimAt(m, f, 16, .5).target, from = { x: f.x, z: f.z }, to = e ? inside(e.x - Math.sin(e.yaw) * 1.5, e.z - Math.cos(e.yaw) * 1.5) : ahead(f, 6);
-      Object.assign(f, to, { vx: 0, vz: 0, safe: .25 }); f.y = Math.max(groundAt(f.x, f.z, 9) > 2 ? 0 : groundAt(f.x, f.z, 9), e ? Math.min(e.y, 3) : 0);
+      Object.assign(f, to, { vx: 0, vz: 0, safe: .25 }); f.y = !here.arena ? groundAt(f.x, f.z, (e ?? f).y + .8) : Math.max(groundAt(f.x, f.z, 9) > 2 ? 0 : groundAt(f.x, f.z, 9), e ? Math.min(e.y, 3) : 0);
       if (e) f.yaw = Math.atan2(e.x - f.x, e.z - f.z);
       cast(f, .35); f.act.face = f.yaw; // Bots drehen sich sofort mit
       emit('blink', { who: f.id, ...from, yaw: f.yaw });
@@ -166,10 +166,10 @@ export function stepDoor(m, z, dt, emit) {
   const f = m.fighters[z.by]; z.t += dt;
   if (!f.alive || z.t >= z.time) return false;
   if ((z.rest -= dt) > 0) return true;
-  for (const [a, b] of [[[z.x, z.z], [z.x2, z.z2]], [[z.x2, z.z2], [z.x, z.z]]]) {
-    if (Math.hypot(f.x - a[0], f.z - a[1]) > z.r || f.y > 2) continue;
+  for (const [a, b] of [[[z.x, z.z, z.y ?? 0], [z.x2, z.z2, z.y2 ?? 0]], [[z.x2, z.z2, z.y2 ?? 0], [z.x, z.z, z.y ?? 0]]]) {
+    if (Math.hypot(f.x - a[0], f.z - a[1]) > z.r || Math.abs(f.y - a[2]) > 2) continue;
     emit('blink', { who: f.id, x: f.x, z: f.z });
-    Object.assign(f, inside(b[0] + Math.sin(f.yaw) * 1.1, b[1] + Math.cos(f.yaw) * 1.1)); f.y = Math.max(f.y, groundAt(f.x, f.z, 1)); z.rest = .8;
+    Object.assign(f, inside(b[0] + Math.sin(f.yaw) * 1.1, b[1] + Math.cos(f.yaw) * 1.1)); f.y = here.arena ? Math.max(f.y, groundAt(f.x, f.z, 1)) : groundAt(f.x, f.z, b[2] + .8); z.rest = .8;
     break;
   }
   return true;
