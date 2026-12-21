@@ -18,13 +18,13 @@ export const ROYALE = {
   start: WEAPONS.findIndex(w => w.id === 'wood'),
 };
 // Zone: Wartezeit, dann Schrumpfen auf Radius r. dps ist der Schaden außerhalb.
-export const STAGES = [
-  { wait: 60, shrink: 60, r: 78, dps: 3 },
-  { wait: 55, shrink: 50, r: 54, dps: 5 },
-  { wait: 45, shrink: 45, r: 34, dps: 8 },
-  { wait: 40, shrink: 40, r: 19, dps: 12 },
-  { wait: 30, shrink: 40, r: 8, dps: 18 },
-  { wait: 20, shrink: 45, r: 0, dps: 28 },
+export const STAGES = [ // bis 6:00 bleibt Platz für Respawns, danach wird es Schritt für Schritt eng
+  { wait: 120, shrink: 60, r: 85, dps: 3 }, // 3:00
+  { wait: 60, shrink: 60, r: 70, dps: 5 },  // 5:00
+  { wait: 60, shrink: 45, r: 50, dps: 8 },  // 6:45
+  { wait: 35, shrink: 40, r: 32, dps: 12 }, // 8:00
+  { wait: 30, shrink: 35, r: 16, dps: 18 }, // 9:05
+  { wait: 20, shrink: 40, r: 0, dps: 28 },  // 10:05
 ];
 export const ITEMS = {
   snack: { name: 'Snack', heal: 50 },
@@ -110,7 +110,7 @@ function glide(m, f, input, dt, emit) {
   else { const p = ROYALE_PLACE.clamp(f.x, f.z, 1); f.x = p.x; f.z = p.z; }
   const ground = groundAt(f.x, f.z, f.y);
   if (f.y <= ground) {
-    Object.assign(f, { y: ground, vy: 0, air: false, chute: false, safe: Math.max(f.safe, 1) });
+    Object.assign(f, { y: ground, vy: 0, air: false, chute: false, safe: Math.max(f.safe, 2.5) }); // kurz geschützt nach der Landung
     emit('land', { who: f.id, chute: true });
   }
 }

@@ -147,3 +147,14 @@ test('Schnappschuss ohne Map und Regeln, Arena danach wieder normal', () => {
   step(m, [], DT);
   assert.equal(here, m.place);
 });
+
+test('Eine ganze Runde mit 25 Bots endet mit einem Sieger', async () => {
+  const { createRoyaleBot } = await import('../js/royale/bots.js');
+  const m = createRoyale({ players: crowd(25), seed: 11 }), bots = m.fighters.map((_, i) => createRoyaleBot('mittel', 500 + i));
+  let chests = 0, final = 0;
+  while (m.phase !== 'end' && m.t < 900) for (const e of step(m, m.fighters.map((_, i) => bots[i](m, i, DT)), DT)) { if (e.type === 'chest') chests++; if (e.out) final++; }
+  assert.equal(m.phase, 'end');
+  assert.equal(m.result.winners.length, 1);
+  assert.equal(final, 24);
+  assert.ok(chests > 30, 'Bots plündern');
+});
