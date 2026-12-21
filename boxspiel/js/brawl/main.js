@@ -25,7 +25,7 @@ await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 2
 const DT = 1 / 60;
 let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false, paid = false, prize = null;
 const tape = recorder(); let replay = null, filmed = false;
-let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false;
+let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false, slotOut = null;
 const playing = () => mode === 'play' && !document.querySelector('dialog[open]');
 
 const stash = collection(storage.get('arena-wallet'));
@@ -35,7 +35,11 @@ const mine = () => match?.practice ? SORTED : kit; // beim Üben gehören einem 
 const view = createView($('c'), kit);
 
 const phone = device({ playing, busy: () => mode === 'play' || mode === 'pause' || !!room, pause });
-const input = controls({ touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
+// Battle Royale wird erst geladen, wenn man es wählt
+let R = null;
+const loadRoyale = async () => R ??= (await import('../royale/client.js')).royaleClient({ view, hud });
+const spectate = () => { if (!match?.royale || !match.fighters[me]?.out) return false; const id = R.next(match, me); if (online && id != null) net.send({ type: 'watch', id }); return true; };
+const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
@@ -200,6 +204,7 @@ let lesson = 3; // die ersten drei Kämpfe auf dem Handy erklären kurz die Daum
 function begin(m, seat, net = false) {
   tape.reset(); filmed = false;
   match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
+  if (m.royale) R.enter(); else R?.leave(); // eigene Welt für Battle Royale
   view.reset(); hud.reset(); input.face(m.fighters[me].yaw); startAudio(); screen('play');
   lesson = input.touch ? storage.get('lessons', 0) : 3; if (lesson < 3) storage.set('lessons', lesson + 1);
 }
@@ -210,6 +215,10 @@ function solo() {
   const players = armBots([{ name: myName(), ...pick, perks: fitsOf(stash) }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i % 3], weapon: guns[i], bot: true }))]);
   bots = players.map((p, i) => p.bot ? createBot(setup.level, seed + i) : null);
   begin(createBrawl({ players, mode: setup.mode, end: setup.end, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
+}
+async function soloRoyale() {
+  await loadRoyale(); const r = R.solo({ name: myName(), skin: pick.skin, level: setup.level });
+  bots = r.bots; begin(r.match, 0);
 }
 function practice() { // alle Waffen an der Puppe ausprobieren, auch die angesehene gesperrte
   const players = practicePlayers(myName(), pick.skin, seen); players[0].perks = fitsOf(stash);
@@ -249,7 +258,7 @@ function showTrials() {
 }
 function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showTrials(); showDialog('pause'); }
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); phone.begin(); }
-function leave() { if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
+function leave() { R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
 $('pause').addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -277,7 +286,7 @@ addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (re
 
 function settle(dt) {
   if (!paid) { paid = true; const f = match.fighters[me]; // Kills des Bots, den man abgelöst hat, zählen nicht
-    prize = reward(stash, online ? 'online' : setup.level, { won: match.result.winners.includes(me), ...placement(match, me), kills: f.kills - (f.before ?? 0) }, online ? match.key : null, worth(match)); save(); show(); }
+    prize = reward(stash, online ? 'online' : setup.level, { won: match.result.winners.includes(me), ...placement(match, me), kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match)); save(); show(); }
   if (settled ? !match.late : false) return;
   endT += dt;
   if (!filmed && !match.late && endT > 2.2) { filmed = true; const clip = tape.best(match.result.winners); if (clip) { endT = 9; startReplay(clip); return; } }
@@ -291,17 +300,18 @@ function settle(dt) {
   for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end');
 }
 function pickWeapon(i) {
+  if (match?.royale) return; // Waffen gibt es dort nur aus Truhen
   if (match?.practice) { swap(match, i); uiSound('select'); hud.say(WEAPONS[i].name, 'mid', 1.1); return; }
   if (!match || match.mode === 'ladder' || match.random || !kit.includes(i)) return;
   pick.weapon = i; uiSound('select');
   match.fighters[me].pick = i; if (online) net.send({ type: 'pick', weapon: i });
   if (match.fighters[me].alive) hud.say('Next life: ' + WEAPONS[i].name, 'mid', 1.1);
 }
-function browsing() { const f = match?.fighters[me]; return !!f && !replay && match.phase === 'fight' && match.mode !== 'ladder' && !match.random && !f.alive && !f.out; }
+function browsing() { const f = match?.fighters[me]; return !!f && !replay && match.phase === 'fight' && match.mode !== 'ladder' && !match.random && !match.royale && !f.alive && !f.out; }
 function browse(dir) { const list = mine(), n = list.indexOf(match?.practice ? match.fighters[0].weapon : pick.weapon); if (list.length > 1) pickWeapon(list[(n + dir + list.length) % list.length]); }
 // Ohne Maus ist immer jemand anvisiert: der Nächste, oder mit Tab der Reihe nach
 let chosen = 0;
-const nearest = () => { const f = match.fighters[me], d = o => Math.hypot(o.x - f.x, o.z - f.z); return enemies(match, f).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
+const nearest = () => { const f = match.fighters[me], d = o => Math.hypot(o.x - f.x, o.z - f.z); return enemies(match, f).filter(o => !o.far && d(o) < 30).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
 function nextTarget() { const ids = nearest().map(o => o[0]).sort((a, b) => a - b); input.target = ids.find(i => i > (input.target ?? -1)) ?? ids[0] ?? null; chosen = 2.5; }
 function autoTarget(dt) {
   chosen -= dt; const list = nearest(), now = list.find(o => o[0] === input.target);
@@ -315,21 +325,27 @@ function lockOn() {
 }
 
 // --- Online ---
+// Ein Battle-Royale-Kampf vom Server braucht erst die eigene Welt
+function startNet(state) {
+  if (state.royale && !R) { loadRoyale().then(() => startNet(state)); return; }
+  state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false;
+}
 const net = network({
   seat(s) { me = s; $('netError').hidden = true; },
   room(r) {
+    const modeName = r.options.mode === 'royale' ? 'Battle Royale' : MODES[r.options.mode].name;
     const entered = !room || room.code !== r.code || mode !== 'menu';
     clearInterval(room?.timer);
     room = r; const host = r.players[me]?.host, fill = r.options.fill !== false, alone = !fill && r.players.filter(p => p && !p.away).length < 2; if (!r.playing && mode !== 'menu') { match = null; online = false; engines({}); screen('menu'); }
     if (r.playing && mode !== 'menu') return;
-    $('lobby').hidden = true; $('room').hidden = false; $('roomTitle').textContent = r.code ? 'Your room' : 'Arena found'; $('invite').hidden = !r.code; $('roomCode').textContent = r.code ?? '';
+    $('lobby').hidden = true; $('room').hidden = false; $('roomTitle').textContent = r.code ? 'Your room' : r.options.mode === 'royale' ? 'Battle Royale' : 'Arena found'; $('invite').hidden = !r.code; $('roomCode').textContent = r.code ?? '';
     $('seats').replaceChildren(...r.players.map((p, i) => { const d = document.createElement('div'); if (p) { const a = new Image(), b = new Image(), s = document.createElement('span'); a.src = view.face(p.skin); b.src = view.weapon(p.weapon); a.alt = ''; b.alt = WEAPONS[p.weapon].name; s.textContent = p.name + (i === me ? ' (you)' : '') + (p.away ? ' …' : ''); d.append(a, s, b); if (p.host && r.code) d.className = 'host'; } else { d.className = 'empty'; d.textContent = fill ? 'Open, or a bot fills in' : 'Open'; } return d; }));
     $('roomOptions').hidden = !r.code; if (r.code) options($('roomOptions'), r.options, host ? (k, v) => net.send({ type: 'options', [k]: v, ...(k === 'mode' ? {} : { goal: k === 'goal' ? v : r.options.goal }) }) : null);
     $('beginRoom').hidden = !(host && r.code) || r.playing; $('beginRoom').disabled = alone; const until = performance.now() + (r.left ?? 0);
     const tell = () => {
       if (room !== r || mode !== 'menu') { clearInterval(r.timer); return; }
       $('roomText').textContent = r.playing ? 'A match is running. You join the next one.'
-        : !r.code ? `${MODES[r.options.mode].name} starts in ${Math.max(0, Math.ceil((until - performance.now()) / 1000))} s. Bots fill the empty spots.`
+          : !r.code ? `${modeName} starts in ${Math.max(0, Math.ceil((until - performance.now()) / 1000))} s. Bots fill the empty spots.`
         : alone ? 'Invite another player or turn on bots to start.'
         : host ? 'Invite friends with the link or room code.' : 'The host starts the match.';
     };
@@ -342,7 +358,7 @@ const net = network({
       $(r.code ? 'copy' : 'leaveRoom').focus({ preventScroll: true });
     }
   },
-  start(state) { state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false; },
+  start(state) { startNet(state); },
   state(state, events) {
     if (!online) return; state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
     if ($('connection').open) { $('connection').close(); input.capture(); }
@@ -351,7 +367,10 @@ const net = network({
   fail(text) { const playing = online; room = null; if (playing) leave(); showLobby(); $('netError').textContent = text; $('netError').hidden = false; showDialog('online'); },
 });
 const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon, perks: fitsOf(stash) }, code); };
-$('quick').onclick = () => enter('search'); $('host').onclick = () => enter('create');
+$('quick').onclick = () => enter('search');
+$('royale').onclick = () => { $('royaleError').hidden = true; showDialog('royaleBox'); loadRoyale(); };
+$('royaleBots').onclick = () => soloRoyale().catch(() => { $('royaleError').textContent = 'Battle Royale could not load.'; $('royaleError').hidden = false; });
+$('royaleOnline').onclick = async () => { await loadRoyale(); closeAll(); enter('royale'); }; $('host').onclick = () => enter('create');
 $('join').onsubmit = e => { e.preventDefault(); enter('join', $('code').value.trim().toUpperCase()); };
 $('beginRoom').onclick = () => net.send({ type: 'begin' });
 function showLobby() {
@@ -390,7 +409,7 @@ $('controls').onclick = $('pauseControls').onclick = () => {
   showDialog('help');
 };
 $('settings').onclick = $('pauseSettings').onclick = () => showDialog('settingsBox');
-$('resume').onclick = resume; $('quit').onclick = $('toMenu').onclick = $('exitNet').onclick = leave; $('again').onclick = solo; $('pauseKey').onclick = pause;
+$('resume').onclick = resume; $('quit').onclick = $('toMenu').onclick = $('exitNet').onclick = leave; $('again').onclick = () => match?.royale ? soloRoyale() : solo(); $('pauseKey').onclick = pause;
 $('end').addEventListener('cancel', e => e.preventDefault()); $('connection').addEventListener('cancel', e => e.preventDefault());
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 document.addEventListener('click', e => { if (e.target.closest('.btn:not(.audio),label')) uiSound('click'); });
@@ -407,11 +426,12 @@ function emit(e) {
   if (e.type === 'blink' && e.who === me) { snapView = true; if (e.yaw !== undefined && !input.noMouse) input.face(e.yaw); }
   if (e.type === 'kill' && e.who === me) killer = e.by;
   if (e.type === 'kill' && e.who === input.target) input.target = null;
+  if (match.royale) R.onEvent(e, match, me);
   if (e.who === me) { if (e.type === 'ability') input.used('ability'); if (e.type === 'ult') input.used('ult'); if (e.type === 'jump') input.used('jump'); if (e.type === 'dodge') { input.used('dodgeL'); input.used('dodgeR'); } }
 }
 function smooth(m, dt) { // Serverkorrekturen weich einblenden
   const k = 1 - Math.exp(-14 * dt);
-  return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
+  return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || f.far || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
 }
 let manual = false; // Tests treiben die Uhr selbst an
 let menuWidth = 0, menuHeight = 0;
@@ -444,7 +464,8 @@ function advance(real, now) {
   input.track(f, foe(), real, f.alive && match.phase === 'fight' ? enemies(match, f) : [], active(match) === 'dark' ? 11 : 22); let aim = input.aim(f, foe());
   if (online) {
     const d = input.read(aim, real, f, foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
-    const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(3)), p: Number(d.p.toFixed(3)), b: bits }); sentAt = now; sentBits = bits; sentMove = mv; }
+    if (d.s !== undefined) slotOut = d.s; // Waffenplatz geht nicht verloren, auch wenn gerade nicht gesendet wird
+    const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove || slotOut !== null) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(3)), p: Number(d.p.toFixed(3)), b: bits, ...(slotOut !== null && { s: slotOut }) }); sentAt = now; sentBits = bits; sentMove = mv; slotOut = null; }
     match = smooth(ahead(snap, (now - snapAt) / 1000), real);
   } else if ((freeze -= real) <= 0) {
     acc = Math.min(.1, acc + real);
@@ -452,8 +473,10 @@ function advance(real, now) {
   }
   if (!match) return;
   aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
-  view.draw(match, freeze > 0 ? real * .15 : real, me, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
-  hud.update(match, me, real, { time, target: input.target, hint: hint(), pick: match.practice ? f.weapon : pick.weapon, touch: input.touch }); if (match.phase === 'end') settle(real); noise();
+  let eyeOf = me; // Battle Royale: Ausgeschiedene schauen anderen über die Schulter
+  if (match.royale) { R.sync(match); eyeOf = R.eye(match, me); if (eyeOf !== me) { const w = match.fighters[eyeOf]; aim = { yaw: w.yaw, pitch: w.pitch ?? 0, face: w.yaw, tilt: w.pitch ?? 0 }; } }
+  view.draw(match, freeze > 0 ? real * .15 : real, eyeOf, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
+  hud.update(match, me, real, { time, target: input.target, hint: hint(), pick: match.practice ? f.weapon : pick.weapon, touch: input.touch }); if (match.royale) R.update(match, me, real); if (match.phase === 'end') settle(real); noise();
 }
 function hint() {
   const p = match.fighters[me]; if (p.alive && p.potato && match.phase === 'fight') return `Bomb goes off in ${Math.max(1, Math.ceil(p.potato.t))}. Touch someone to pass it on!`;

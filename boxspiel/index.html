@@ -56,6 +56,7 @@
     <nav>
       <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#bot"/></svg>Vs bots<svg><use href="assets/icons.svg#right"/></svg></button>
       <button class="btn teal big" id="multi"><svg><use href="assets/icons.svg#duel"/></svg>Online<svg><use href="assets/icons.svg#right"/></svg></button>
+      <button class="btn coral big" id="royale"><svg><use href="assets/icons.svg#crown"/></svg><span><span class="long">Battle </span>Royale</span><svg><use href="assets/icons.svg#right"/></svg></button>
     </nav>
     <div id="extras"><button class="btn" id="practice" aria-label="Test weapons"><svg><use href="assets/icons.svg#practice"/></svg><span>Test<span> weapons</span></span></button></div>
   </section>
@@ -225,6 +226,18 @@
     <button class="btn yellow" id="perkPut"></button>
     <button class="btn" id="perkSlots"><svg aria-hidden="true"><use href="assets/icons.svg#coin"/></svg>Perk Slots</button>
   </div>
+</dialog>
+
+<dialog id="royaleBox" class="roomy" aria-labelledby="royaleTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="royaleTitle"><svg><use href="assets/icons.svg#crown"/></svg>Battle Royale</h2>
+  <div class="setupBody">
+    <p class="royaleText">25 fighters drop onto an island. Open chests for weapons, snacks and shields. Until 6:00 you come back after every death. After that, every death is final. The zone closes in. Last one standing wins.</p>
+    <ul class="royaleKeys"><li><kbd>E</kbd> Open chests, take weapons</li><li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or mouse wheel: switch weapon</li><li><kbd>Shift</kbd> while falling: dive</li></ul>
+    <p id="royaleError" class="error" role="alert" hidden></p>
+  </div>
+  <button class="btn yellow wide" id="royaleOnline"><svg><use href="assets/icons.svg#search"/></svg>Quick match</button>
+  <button class="btn teal wide" id="royaleBots"><svg><use href="assets/icons.svg#bot"/></svg>Vs 24 bots</button>
 </dialog>
 
 <dialog id="online" class="roomy" aria-labelledby="onlineTitle">

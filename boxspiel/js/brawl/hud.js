@@ -3,7 +3,7 @@ import { $ } from '../menu.js';
 import { clamp } from '../art.js';
 import { WEAPONS, MODES, LIMIT, SORTED, RARITY } from './weapons.js';
 import { EVENTS, active } from './events.js';
-import { ranking, INTRO } from './sim.js';
+import { ranking, placement, INTRO } from './sim.js';
 import { SEAT, TEAM } from './view.js';
 import { PERKS, PERK_KILL, perkIndex, perkText } from './perks.js';
 
@@ -29,9 +29,10 @@ function put(node, key, value) {
 
 // owned() liefert die eigenen Waffen in fester Reihenfolge
 export function makeHud(view, onPick, owned) {
-  const color = (m, f) => m.mode === 'team' ? TEAM[f.team] : SEAT[f.id];
+  const color = (m, f) => m.mode === 'team' ? TEAM[f.team] : SEAT[f.id % SEAT.length];
   const rows = [0, 1, 2, 3].map(() => { const r = el('div', 'row', $('scores')); return { r, img: el('img', '', r), name: el('span', '', r), score: el('b', '', r) }; });
-  const tags = [0, 1, 2, 3].map(() => { const t = el('div', 'tag', $('tags')); return { t, name: el('span', '', t), hp: el('i', '', el('div', 'bar', t)) }; });
+  const tag = () => { const t = el('div', 'tag', $('tags')); return { t, name: el('span', '', t), hp: el('i', '', el('div', 'bar', t)) }; };
+  const tags = [0, 1, 2, 3].map(tag); // Battle Royale braucht mehr, sie kommen bei Bedarf dazu
   const picks = new Map(SORTED.map(i => { const w = WEAPONS[i], b = el('button', '', $('picks')); b.title = w.name; b.style.setProperty('--c', w.color); b.style.setProperty('--r', RARITY[w.rarity].color); b.innerHTML = '<kbd></kbd>'; b.onclick = () => onPick(i); return [i, b]; }));
   // Nur was man besitzt, zehn je Seite, passend zu den Zifferntasten
   const PAGE = 10; let page = 0, last = null;
@@ -107,7 +108,10 @@ export function makeHud(view, onPick, owned) {
     const f = m.fighters[me], w = WEAPONS[f.weapon], team = m.mode === 'team', fight = m.phase === 'fight';
     if (sayT > 0 && (sayT -= dt) <= 0) $('say').textContent = '';
     put($('clock'), 'text', m.phase === 'intro' ? String(clamp(Math.ceil(INTRO - m.t), 1, 3)) : m.over ? '+' + Math.floor(m.over) : clockText(m.end === 'time' ? m.clock : Math.floor(LIMIT - m.clock))); put($('clock'), '.last', fight && m.clock < 30);
-    put($('modeName'), 'text', MODES[m.mode].name); put($('goalText'), 'text', m.mode === 'lives' ? 'Survive' : m.mode === 'ladder' ? `Weapon ${Math.min(m.goal, f.score + 1)} of ${m.goal}` : m.end === 'time' ? MODES[m.mode].timed : `Goal: ${m.goal} ${MODES[m.mode].unit}`);
+    if (m.royale) { // Battle Royale: Uhr zeigt die Runde, darunter wer noch lebt
+      put($('clock'), 'text', clockText(m.phase === 'end' ? 0 : m.t)); put($('clock'), '.last', false);
+      put($('modeName'), 'text', 'Battle Royale'); put($('goalText'), 'text', `${m.fighters.filter(o => !o.out && !o.gone).length} left`);
+    } else { put($('modeName'), 'text', MODES[m.mode].name); put($('goalText'), 'text', m.mode === 'lives' ? 'Survive' : m.mode === 'ladder' ? `Weapon ${Math.min(m.goal, f.score + 1)} of ${m.goal}` : m.end === 'time' ? MODES[m.mode].timed : `Goal: ${m.goal} ${MODES[m.mode].unit}`); }
     if (m.practice) { // Schaden an der Puppe seit dem ersten Treffer
       const d = m.fighters[1]; test ??= { hp: d.hp, sum: 0, from: 0, to: 0 };
       if (d.hp < test.hp) { if (!test.from || m.t - test.to > 4) Object.assign(test, { sum: 0, from: m.t }); test.sum += test.hp - d.hp; test.to = m.t; }
@@ -116,13 +120,14 @@ export function makeHud(view, onPick, owned) {
     const units = m.practice ? [] : ranking(m); // Einzelne Kämpfer oder zwei Teams
     rows.forEach((r, i) => {
       const u = units[i]; put(r.r, 'hidden', !u); if (!u) return; const a = m.fighters[u.who[0]];
-      put(r.r, '--c', team ? TEAM[u.team] : SEAT[a.id]); put(r.r, '.me', u.who.includes(me)); put(r.r, '.out', a.out); put(r.img, 'src', view.face(a.skin));
+      put(r.r, '--c', team ? TEAM[u.team] : SEAT[a.id % SEAT.length]); put(r.r, '.me', u.who.includes(me)); put(r.r, '.out', a.out); put(r.img, 'src', view.face(a.skin));
       put(r.name, 'text', team ? u.who.map(i => m.fighters[i].name).join(' + ') : a.name); put(r.score, 'text', m.mode === 'lives' ? u.lives > 8 ? `♥ ${u.lives}` : '♥'.repeat(Math.max(0, u.lives)) || '✕' : String(Math.floor(u.score)));
     });
     for (const i of feed) if ((i.t -= dt) <= 0) i.item.remove(); feed = feed.filter(i => i.t > 0);
 
+    while (tags.length < m.fighters.length) tags.push(tag());
     tags.forEach((t, i) => {
-      const a = m.fighters[i], p = a?.alive && i !== me && m.phase !== 'end' ? view.tag(i) : null, ok = !!p?.ok && !(active(m) === 'dark' && p.d > 12);
+      const a = m.fighters[i], p = a?.alive && !a.far && !a.chute && i !== me && m.phase !== 'end' ? view.tag(i) : null, ok = !!p?.ok && !(active(m) === 'dark' && p.d > 12);
       put(t.t, 'hidden', !ok); if (!ok) return;
       t.t.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.25 - p.d * .022, .62, 1.1).toFixed(2)})`;
       put(t.t, '--c', color(m, a)); put(t.t, '.target', o.target === i); put(t.name, 'text', (m.crown?.by === i ? '♛ ' : '') + (f.perk === 'grudge' && f.foe === i ? '☠ ' : '') + a.name + (a.dummy ? ` ${Math.ceil(a.hp)}` : a.streak > 2 ? ` ×${a.streak}` : '')); put(t.hp, 'width', Math.max(0, a.hp / (a.max ?? 100) * 100).toFixed(0) + '%');
@@ -161,11 +166,11 @@ export function makeHud(view, onPick, owned) {
     put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end'); for (const [box, k] of [['frost', f.frozen], ['haze', f.miss], ['pouch', f.ch?.kind === 'pouch']]) put($(box), 'hidden', !k || !f.alive || m.phase === 'end');
     const dead = !f.alive && m.phase !== 'end', now = o.pick + (dead ? ' tot' : '');
     if (now !== last) { last = now; const n = owned().indexOf(o.pick); if (n >= 0) page = Math.floor(n / PAGE); stock(); } // Seite folgt der Auswahl
-    put($('dead'), 'hidden', !dead);
+    put($('dead'), 'hidden', !dead || m.royale && f.out); // Battle Royale: Zuschauen ohne Tafel
     put($('touch'), 'hidden', !f.alive || m.phase === 'end');
     if (dead) {
       const a = m.fighters[killer?.by]; put($('deadBy'), 'text', a ? `Butchered by ${a.name}` : `Killed by: ${HAZARD[killer?.weapon] ?? 'bad luck'}`);
-      put($('deadIn'), 'text', f.out ? 'You’re out. Watch the others die.' : `New body in ${Math.max(0, f.wait).toFixed(1)}`); const choose = !f.out && m.mode !== 'ladder' && !m.random; put($('picks'), 'hidden', !choose); put($('pickName'), 'hidden', !choose); put($('pagesBox'), 'hidden', !choose); put($('pickHint'), 'hidden', !choose || o.touch || owned().length < 2);
+      put($('deadIn'), 'text', f.out ? 'You’re out. Watch the others die.' : `${m.royale ? 'Back to the drop in' : 'New body in'} ${Math.max(0, f.wait).toFixed(1)}`); const choose = !f.out && m.mode !== 'ladder' && !m.random && !m.royale; put($('picks'), 'hidden', !choose); put($('pickName'), 'hidden', !choose); put($('pagesBox'), 'hidden', !choose); put($('pickHint'), 'hidden', !choose || o.touch || owned().length < 2);
       const chosen = o.pick; put($('pickName'), 'text', 'Next weapon: ' + WEAPONS[chosen].name); picks.forEach((b, i) => { put(b, '.on', i === chosen); if (!b.hidden && !b.firstElementChild.src) { const g = new Image(); g.src = view.weapon(i); g.alt = WEAPONS[i].name; b.prepend(g); } });
     }
     pain *= Math.exp(-3 * dt); splat *= Math.exp(-(f.alive ? .9 : .25) * dt);
@@ -177,8 +182,9 @@ export function makeHud(view, onPick, owned) {
 }
 
 export function resultTable(m, me, view) {
-  const list = [...m.fighters].sort((a, b) => (m.result.winners.includes(b.id) - m.result.winners.includes(a.id)) || b.score - a.score || b.kills - a.kills), t = el('table');
-  t.innerHTML = '<thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th><th>Parts lost</th></tr></thead>'; const body = el('tbody', '', t);
-  for (const f of list) { const r = el('tr', f.id === me ? 'sum' : '', body), c = el('td', '', r); const i = el('img', '', c); i.src = view.face(f.skin); i.alt = ''; c.append((m.result.winners.includes(f.id) ? '♛ ' : '') + f.name); for (const v of [f.kills, f.deaths, f.parts]) el('td', '', r).textContent = v; }
+  const list = m.royale ? [...m.fighters].sort((a, b) => placement(m, a.id).place - placement(m, b.id).place || b.kills - a.kills) // Battle Royale: nach Platz
+    : [...m.fighters].sort((a, b) => (m.result.winners.includes(b.id) - m.result.winners.includes(a.id)) || b.score - a.score || b.kills - a.kills), t = el('table');
+  t.innerHTML = `<thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th><th>${m.royale ? 'Place' : 'Parts lost'}</th></tr></thead>`; const body = el('tbody', '', t);
+  for (const f of list) { const r = el('tr', f.id === me ? 'sum' : '', body), c = el('td', '', r); const i = el('img', '', c); i.src = view.face(f.skin); i.alt = ''; c.append((m.result.winners.includes(f.id) ? '♛ ' : '') + f.name); for (const v of [f.kills, f.deaths, m.royale ? '#' + placement(m, f.id).place : f.parts]) el('td', '', r).textContent = v; }
   return t;
 }

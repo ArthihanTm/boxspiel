@@ -372,7 +372,7 @@ export function createView(canvas, first = []) {
       a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: f.dummy || thrown.has(i) }); if (i === own || f.alive && (f.ch?.kind === 'pouch' || f.ch?.truck)) a.holder.visible = false;
       k.g.visible = f.alive; k.g.position.set(f.x, (f.ground ?? 0) + .02, f.z);
       const under = here.ground(f.x, f.z, f.y); k.g.position.y = under + .02;
-      k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i]); k.ring.visible = i !== me;
+      k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i % SEAT.length]); k.ring.visible = i !== me;
     });
     prize.visible = !!m.crown && m.phase !== 'intro';
     if (prize.visible) {
@@ -386,7 +386,8 @@ export function createView(canvas, first = []) {
     if (first) {
       hands.update({ ...m.fighters[me], yaw: aim.yaw, pitch: aim.pitch, unarmed: thrown.has(me) }, dt, time, cam.aspect);
     }
-    const e = m.event; present(dt, e?.t >= 0 ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
+    const e = m.event, felt = e?.t >= 0 && (!e.area || Math.hypot(eye.x - e.area.x, eye.z - e.area.z) < e.area.r); // Battle Royale: Events haben ein Gebiet
+    present(dt, felt ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
   }
 
   let still = null;

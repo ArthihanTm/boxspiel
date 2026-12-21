@@ -10,7 +10,7 @@ const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html', png: '
 async function serve(req, res) {
   const path = req.url.split('?')[0];
   const url = path === '/' ? '/index.html' : path;
-  if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:index\.html|manifest\.webmanifest|style\.css|arena\.css|(?:assets|js|js\/brawl|vendor)\/[\w.-]+\.(?:js|svg|png|woff2|txt))$/.test(url)) {
+  if (!['GET', 'HEAD'].includes(req.method) || !/^\/(?:index\.html|manifest\.webmanifest|style\.css|arena\.css|(?:assets|js|js\/brawl|js\/royale|vendor)\/[\w.-]+\.(?:js|svg|png|woff2|txt))$/.test(url)) {
     res.writeHead(404).end(); return;
   }
   try {

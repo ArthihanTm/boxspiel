@@ -6,7 +6,7 @@ import { BLOCKS } from './sim.js';
 
 const KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'lookU', ArrowDown: 'lookD', ArrowLeft: 'lookL', ArrowRight: 'lookR', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyJ: 'attack' };
 const TAPS = { Space: 'jump', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyF: 'ult', KeyR: 'ult', KeyL: 'ult', KeyC: 'ability', KeyK: 'ability', KeyG: 'taunt' };
-const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128 };
+const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128, use: 256 };
 const EYE = 1.62, HAND = 1.25, FAR = 14;
 
 // Ohne Maus führt der Weg immer gerade auf den Gegner zu: über Niedriges springen, um Säulen herum laufen
@@ -37,7 +37,8 @@ export function aimPull(f, yaw, pitch, foes, reach) {
   return best;
 }
 
-export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn }) {
+export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn, royale = () => false, spectate = () => {} }) {
+  let slot = null, cycle = 0; // Battle Royale: gewählter Waffenplatz oder Richtung fürs Mausrad
   const canvas = $('c'), held = new Set(), taps = new Map();
   let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0, assist = true, near = 0, looked = -9;
 
@@ -51,7 +52,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
 
   // Wer tot ist, blättert mit A und D, den Pfeilen oder dem Rad durch seine Waffen
   const leaf = dir => { if (performance.now() - leafAt < 90) return; leafAt = performance.now(); browse(dir); };
-  addEventListener('wheel', e => { if (playing() && (browsing() || practice()) && !e.ctrlKey && Math.abs(e.deltaY) > 3) leaf(Math.sign(e.deltaY)); }, { passive: true });
+  addEventListener('wheel', e => { if (playing() && royale() && !e.ctrlKey && Math.abs(e.deltaY) > 3) { cycle = Math.sign(e.deltaY); return; } if (playing() && (browsing() || practice()) && !e.ctrlKey && Math.abs(e.deltaY) > 3) leaf(Math.sign(e.deltaY)); }, { passive: true });
 
   addEventListener('keydown', e => {
     if (!playing() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -64,6 +65,8 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       if (leafKey === e.code) leaf(dir);
       return;
     }
+    if (royale() && e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) tap('use'); return; } // Truhe öffnen, Waffe aufheben
+    if (royale() && /^Digit[1-3]$/.test(e.code)) { e.preventDefault(); slot = Number(e.code[5]) - 1; return; }
     if (browsing() && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if (!e.repeat) page(e.code === 'KeyQ' ? -1 : 1); return; }
     if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); return; }
     if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) tap(TAPS[e.code]); return; }
@@ -75,6 +78,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
   canvas.addEventListener('mousedown', e => {
     if (!playing() || touch) return;
     if (document.pointerLockElement !== canvas) capture();
+    if (e.button === 0 && royale() && spectate()) return;
     if (e.button === 0) held.add('attack');
     if (e.button === 2) tap('ability');
     if (e.button === 1) { e.preventDefault(); lockOn(); }
@@ -172,7 +176,10 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       if (touch && stick[1] > .82) b |= BIT.sprint;
       if (noMouse && foe && f?.alive) { const way = pathAssist(f, aim.face, m, foe); m = way.move; if (way.jump) b |= BIT.jump; }
       for (const [a, t] of taps) if (t - dt <= 0) taps.delete(a); else taps.set(a, t - dt);
-      return { m, y: aim.face, p: aim.tilt, b };
+      const out = { m, y: aim.face, p: aim.tilt, b };
+      if (cycle && f?.bag) { const n = f.bag.length; for (let k = 1; k < n; k++) { const i = ((f.slot + cycle * k) % n + n) % n; if (f.bag[i] >= 0) { slot = i; break; } } cycle = 0; }
+      if (slot !== null) { out.s = slot; slot = null; }
+      return out;
     },
     used(a) { taps.delete(a); },
   };
