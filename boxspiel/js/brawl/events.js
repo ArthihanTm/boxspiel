@@ -13,16 +13,18 @@ export const EVENTS = {
   roulette: { name: 'Weapon Roulette', hint: 'A different weapon every few seconds!', time: 15 },
 };
 export const WARN = 3;
-export const active = m => m.event?.t >= 0 ? m.event.kind : null;
+// Ein Event mit Gebiet (Battle Royale) wirkt nur auf Kämpfer darin
+export const within = (e, f) => !e?.area || !f || Math.hypot(f.x - e.area.x, f.z - e.area.z) < e.area.r;
+export const active = (m, f) => m.event?.t >= 0 && within(m.event, f) ? m.event.kind : null;
 export const firstWait = rng => 12 + rng() * 5;
 
 export function stepEvent(m, dt, emit) {
   if (!m.event) {
     if ((m.wait -= dt) > 0 || m.clock < 8) return;
-    if (!m.bag.length) m.bag = Object.keys(EVENTS).filter(k => k !== m.lastEvent && !(k === 'roulette' && m.mode === 'ladder'));
+    if (!m.bag.length) m.bag = Object.keys(EVENTS).filter(k => k !== m.lastEvent && !(k === 'roulette' && (m.mode === 'ladder' || m.rules)));
     const kind = m.lastEvent = m.bag.splice(Math.floor(m.rng() * m.bag.length), 1)[0];
-    m.event = { kind, t: -WARN, next: 0, dir: m.rng() * SPIN };
-    emit('warning', { kind });
+    m.event = { kind, t: -WARN, next: 0, dir: m.rng() * SPIN, area: m.rules?.area(m) };
+    emit('warning', { kind, area: m.event.area });
     return;
   }
   const e = m.event, before = e.t;
@@ -31,11 +33,11 @@ export function stepEvent(m, dt, emit) {
   if (before < 0) emit('event', { kind: e.kind });
   if (e.t >= EVENTS[e.kind].time) { const { kind } = e; stopEvent(m); emit('calm', { kind }); return; }
   const every = s => { if ((e.next -= dt) > 0) return false; e.next = s; return true; };
-  const alive = m.fighters.filter(f => f.alive);
+  const alive = m.fighters.filter(f => f.alive && within(e, f)), mid = e.area ?? { x: 0, z: 0, r: R };
   const spot = chance => {
     const f = alive.length && m.rng() < chance ? alive[Math.floor(m.rng() * alive.length)] : null;
-    const a = m.rng() * SPIN, r = f ? m.rng() * 2 : Math.sqrt(m.rng()) * (R - 1);
-    return { x: (f ? f.x + f.vx * .4 : 0) + Math.sin(a) * r, z: (f ? f.z + f.vz * .4 : 0) + Math.cos(a) * r };
+    const a = m.rng() * SPIN, r = f ? m.rng() * 2 : Math.sqrt(m.rng()) * (mid.r - 1);
+    return { x: (f ? f.x + f.vx * .4 : mid.x) + Math.sin(a) * r, z: (f ? f.z + f.vz * .4 : mid.z) + Math.cos(a) * r };
   };
   switch (e.kind) {
     case 'storm':
@@ -48,7 +50,7 @@ export function stepEvent(m, dt, emit) {
     case 'saws':
       if (every(.8)) {
         const a = m.rng() * SPIN, b = a + Math.PI + (m.rng() - .5) * .9, v = 8 + m.rng() * 4;
-        put(m, 'saws', { x: Math.sin(a) * (R + 1), z: Math.cos(a) * (R + 1), vx: Math.sin(b) * v, vz: Math.cos(b) * v, t: 0, hit: {} });
+        put(m, 'saws', { x: mid.x + Math.sin(a) * (mid.r + 1), z: mid.z + Math.cos(a) * (mid.r + 1), vx: Math.sin(b) * v, vz: Math.cos(b) * v, t: 0, hit: {} });
       }
       break;
     case 'roulette':
@@ -83,6 +85,7 @@ export function stepHazards(m, dt, emit) {
       s.hit[f.id] = 1;
       hurt(m, f, 92, -1, { weapon: 'saws', kx: s.vx * .6, kz: s.vz * .6, ky: 4, gore: 1.3 }, emit);
     }
-    return s.t < 1 || Math.hypot(s.x, s.z) < R + 1.5;
+    const mid = m.event?.area ?? { x: 0, z: 0, r: R };
+    return s.t < 1 || Math.hypot(s.x - mid.x, s.z - mid.z) < mid.r + 1.5;
   });
 }
