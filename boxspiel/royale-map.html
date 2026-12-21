@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#159ed6">
+<title>Knockout Cay · Rampaws Battle Royale</title>
+<link rel="icon" href="assets/skull.svg">
+<link rel="preload" href="vendor/titan.woff2" as="font" type="font/woff2" crossorigin>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+  @font-face{font-family:Fredoka;src:url(vendor/fredoka.woff2);font-weight:300 700;font-display:swap}
+  @font-face{font-family:Titan;src:url(vendor/titan.woff2);font-display:swap}
+  :root{--ink:#1b1f3b;--paper:#fff6e3;--egg:#ffda56;--aqua:#53ead7;--pad:clamp(14px,2.2vw,34px);
+    --left:max(var(--pad),env(safe-area-inset-left));--right:max(var(--pad),env(safe-area-inset-right));
+    --top:max(var(--pad),env(safe-area-inset-top));--bottom:max(var(--pad),env(safe-area-inset-bottom))}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;overflow:hidden;background:#2abada;color:var(--ink);font:600 16px/1.2 Fredoka,system-ui;user-select:none}
+  [hidden],.clean #ui,.overview #radar,.overview #ground,.plan #radar,.plan #ground,.plan #lift{display:none!important}
+  #world{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  #world:active{cursor:grabbing}
+  #ui{position:fixed;inset:0;pointer-events:none}
+  button,select{color:inherit;cursor:pointer;font:inherit;touch-action:manipulation;pointer-events:auto}
+  button,.panel{background:var(--paper);border:3px solid var(--ink);border-radius:16px;
+    box-shadow:0 4px 0 var(--ink),inset 0 -4px 0 #5d335222,inset 0 3px 0 #ffffff94}
+  button{padding:0 14px;display:flex;align-items:center;justify-content:center;gap:7px;
+    min-height:47px;font-weight:700;transition:transform .14s,background .14s;white-space:nowrap}
+  button[aria-pressed=true],button[aria-expanded=true]{background:var(--egg)}
+  button svg{width:23px;height:23px;flex:none;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  button:focus-visible,select:focus-visible{outline:4px solid white;outline-offset:3px}
+  @media(hover:hover){button:hover{transform:translateY(-2px);background:#ffeb8f}}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink),inset 0 2px 0 #24143c28}
+  .icon{min-width:47px;padding:0}
+  .round{border-radius:50%}
+  .logo{position:absolute;left:var(--left);top:var(--top);display:flex;align-items:center;gap:10px;transform:rotate(-3deg);transform-origin:left center}
+  .logo img{width:clamp(44px,4.5vw,72px);filter:drop-shadow(0 3px 0 var(--ink));transform:rotate(-10deg)}
+  .logo span{display:inline-block;background:var(--ink);color:var(--paper);padding:3px 10px 4px;border-radius:8px;
+    font:400 clamp(10px,1vw,14px)/1 Titan,system-ui;text-transform:uppercase;letter-spacing:.7px}
+  .logo b{font:inherit;color:var(--egg)}
+  h1{font:400 clamp(24px,2.8vw,46px)/1.08 Titan,system-ui;color:var(--paper);margin:1px 0 0 -2px;
+    -webkit-text-stroke:.15em var(--ink);paint-order:stroke fill;text-shadow:0 .1em var(--ink);letter-spacing:-.01em}
+  h1 em{color:var(--egg);font-style:normal}
+  #actions,#bar,#hints,#tools{position:absolute;display:flex;align-items:center;gap:10px}
+  #actions{top:var(--top);right:var(--right)}
+  #bar{left:50%;transform:translateX(-50%);bottom:var(--bottom);gap:9px}
+  #bar>.icon{background:var(--egg)}
+  #choose{position:relative}
+  #go{padding:0 12px;width:clamp(194px,21vw,268px);min-height:57px;border-radius:20px;
+    font:400 clamp(16px,1.38vw,20px) Titan,system-ui}
+  #go svg:last-child{width:18px}
+  #go svg:first-child{fill:#ff6874}
+  #place{flex:1}
+  select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:17px}
+  #choose:focus-within button{outline:3px solid white;outline-offset:3px}
+  #hints{left:var(--left);bottom:var(--bottom);gap:7px;background:#1b1f3bec;padding:10px 13px;color:#fffaf0;font-size:14px;border-radius:14px}
+  kbd{background:var(--paper);color:var(--ink);padding:2px 6px;border-radius:6px;font:700 13px/1.1 Fredoka,system-ui;box-shadow:0 2px #bbb0be}
+  #tools{right:var(--right);bottom:var(--bottom)}
+  #ground{background:var(--aqua)}
+  #clear{background:#252142e8;color:var(--paper);border-color:#fff6e3;box-shadow:0 3px var(--ink)}
+  .pop{position:absolute;top:calc(var(--top) + 62px);right:var(--right);padding:16px;width:min(calc(100vw - 32px),302px);
+    max-height:calc(100dvh - 96px);overflow:auto;border-radius:21px;pointer-events:auto}
+  .pop h2{margin:0 0 14px;font:400 21px Titan,system-ui}
+  .pop button{width:100%;margin:9px 0;justify-content:start;font-size:16px;min-height:42px;border-width:2px;border-radius:12px;box-shadow:0 2px var(--ink)}
+  .pop button:before{content:"";display:block;width:13px;height:13px;border-radius:50%;border:2px solid var(--ink);background:white;margin-right:3px}
+  .pop button[aria-pressed=true]:before{background:var(--ink);box-shadow:inset 0 0 0 3px var(--aqua)}
+  .pop button span{margin-left:auto;font-size:14px}
+  .pop hr{border:0;border-top:2px dashed #33145b44;margin:16px 0}
+  #guide{width:min(330px,calc(100vw - 32px))}
+  #guide p{display:flex;align-items:center;justify-content:space-between;margin:9px 0;gap:9px}
+  #guide small{display:block;font-size:15px;color:#494061}
+  #radar{position:absolute;left:var(--left);bottom:calc(var(--bottom) + 54px);width:clamp(128px,13vw,189px);aspect-ratio:1;
+    border-radius:21px;padding:0;overflow:hidden;box-shadow:0 4px var(--ink),0 0 0 3px #fff6e3;pointer-events:auto;touch-action:none}
+  #radar canvas{width:100%;height:100%;display:block}
+  #radar:after{content:'N';position:absolute;top:0;left:50%;transform:translateX(-50%);color:white;
+    background:var(--ink);border-radius:0 0 6px 6px;padding:2px 5px;font:400 12px Titan,system-ui}
+  #pins{position:absolute;inset:0}
+  .pin{position:absolute;translate:-50% -100%;background:#242044ed;color:#fff6e3;flex-direction:column;
+    border:2px solid #fff6e3;border-radius:13px;min-height:0;gap:2px;padding:5px 10px;
+    font:400 clamp(11px,1.5vmin,18px)/1.1 Titan,system-ui;box-shadow:0 3px 0 #1b1f3b}
+  .pin small{color:var(--egg);font:700 .8em system-ui;letter-spacing:.1em}
+  .pin:after{content:'';position:absolute;top:100%;border:7px solid transparent;border-top-color:#fff6e3}
+  .pin:hover{background:#6d3db7}
+  #splash{position:fixed;inset:0;display:grid;place-items:center;color:var(--paper);background:var(--ink);font:400 24px Titan,system-ui;text-align:center;padding:22px}
+  #lift{display:none}
+  @media(max-width:1000px){#hints{display:none}#radar{bottom:var(--bottom);width:124px}}
+  @media(pointer:coarse){
+    #hints{display:none}
+    body:not(.overview,.walk) #lift{display:grid;position:absolute;right:var(--right);top:48%;transform:translateY(-50%);gap:10px}
+    #lift button{background:var(--paper);touch-action:none}
+  }
+  @media(max-width:740px),(max-height:540px){
+    :root{--pad:12px}
+    .logo{gap:5px}.logo img{width:39px}.logo span{font-size:9px;letter-spacing:.1px;padding:3px 6px}
+    h1{font-size:clamp(17px,4.6vw,25px)}
+    button{min-height:42px;padding:0 9px;font-size:14px;border-radius:14px}
+    .icon{min-width:42px}button svg{width:20px;height:20px}
+    #actions,#bar,#tools{gap:5px}
+    #hints{display:none}
+    #go{min-height:48px;width:164px;font-size:15px;padding:0 6px;gap:3px;border-radius:16px}
+    #go svg:first-child,#actions span{display:none}
+    #radar{bottom:calc(72px + var(--bottom));width:108px}
+    .pin{font:700 clamp(10px,2.56vw,14px)/1 Fredoka,system-ui;border-width:1.5px;border-radius:8px;gap:0;padding:4px 5px}
+    #tools{flex-direction:column}
+    #ground{min-width:42px;padding:0}#ground span{display:none}
+    .pop{top:calc(var(--top) + 53px);max-height:calc(100dvh - var(--top) - 64px)}
+  }
+  @media(max-width:490px){
+    .logo img{display:none}
+    #bar{left:var(--left);transform:none}
+    #go{width:clamp(149px,calc(100vw - 177px),225px)}
+    #tools{gap:13px}
+    .pin{font-size:clamp(9px,2.65vw,13px)}
+  }
+  @media(max-width:360px){#help{display:none}#go{width:147px}#go svg{display:none}}
+  @media(max-height:490px){
+    #radar{bottom:var(--bottom);width:92px}
+    #tools{flex-direction:row;bottom:var(--bottom)}
+    .pin{font-size:10px;padding:3px 6px}.pin small{display:none}
+  }
+  @media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body class="overview">
+<canvas id="world" aria-label="Knockout Cay, interactive 3D island"></canvas>
+<div id="ui">
+  <div id="pins"></div>
+  <div class="logo">
+    <img src="assets/skull.svg" alt="">
+    <div><span><b>Rampaws</b> · Battle Royale</span><h1>Knockout <em>Cay</em></h1></div>
+  </div>
+  <div id="actions">
+    <button id="map" aria-pressed="false" title="Top view (M)" aria-label="Top view"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg><span>Map</span></button>
+    <button id="show" aria-controls="layers" aria-expanded="false" title="Map layers (L)" aria-label="Map layers"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>Layers</span></button>
+    <button id="help" class="icon round" aria-controls="guide" aria-expanded="false" aria-label="Controls" title="Controls (?)"><svg viewBox="0 0 24 24"><path stroke-width="3.5" d="M7 7a5 5 0 1 1 7.5 4.3C12 12.7 12 13.2 12 14m0 5.5v.4"/></svg></button>
+  </div>
+  <div id="hints"></div>
+  <button id="radar" aria-label="Fly to a point on the minimap" title="Fly here"><canvas width="376" height="376"></canvas></button>
+  <div id="bar">
+    <button id="prev" class="icon round" aria-label="Previous place" title="Previous place"><svg viewBox="0 0 24 24"><path stroke-width="4" d="m15 5-7 7 7 7"/></svg></button>
+    <div id="choose">
+      <button id="go" tabindex="-1" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 22C6 15 4 12 4 9a8 8 0 1 1 16 0c0 3-2 6-8 13Z"/><circle cx="12" cy="9" r="3" fill="#fff"/></svg>
+        <span id="place" aria-live="polite">Overview</span>
+        <svg viewBox="0 0 24 24"><path stroke-width="4" d="m5 15 7-7 7 7"/></svg>
+      </button>
+      <select id="places" title="Fly to a place" aria-label="Fly to a place"></select>
+    </div>
+    <button id="next" class="icon round" aria-label="Next place" title="Next place"><svg viewBox="0 0 24 24"><path stroke-width="4" d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <div id="tools">
+    <button id="ground" aria-pressed="false" title="Follow the ground (G)" aria-label="Follow the ground"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m3 22 6-5 2-8 4 5 5 1M4 14l2-5 5-1m-1 7 5 3v4"/></svg><span>Walk</span></button>
+    <button id="home" class="icon" title="Reset view (R)" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 9a8.5 8.5 0 1 1 0 7"/></svg></button>
+    <button id="clear" class="icon" title="Hide controls (H), tap to restore" aria-label="Hide controls"><svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
+  <div id="lift">
+    <button class="icon round" id="up" aria-label="Fly up"><svg viewBox="0 0 24 24"><path d="M12 21V3m-8 8 8-8 8 8"/></svg></button>
+    <button class="icon round" id="down" aria-label="Fly down"><svg viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></svg></button>
+  </div>
+  <section class="panel pop" id="layers" hidden>
+    <h2>Map layers</h2>
+    <button id="labels" aria-pressed="false">Place names <span></span></button>
+    <button id="chests" aria-pressed="true">Chests <span></span></button>
+    <button id="paths" aria-pressed="false">Bot routes <span></span></button>
+    <button id="finals" aria-pressed="false">Final circles <span></span></button>
+    <hr>
+    <button id="quality" aria-pressed="false">Low graphics</button>
+  </section>
+  <section class="panel pop" id="guide" hidden>
+    <h2>Island controls</h2>
+    <p>Move <kbd>W A S D</kbd></p><p>Down / up <kbd>Q E</kbd></p><p>Go faster <kbd>Shift</kbd></p>
+    <p>Walk / fly <kbd>G</kbd></p><p>Top view <kbd>M</kbd></p><p>Hide controls <kbd>H</kbd></p>
+    <p>Visit a place <kbd>1 – 9</kbd></p><p>Reset view <kbd>R</kbd></p>
+    <hr>
+    <small>Drag to look around. Scroll or pinch to move closer. Double-tap the ground to fly there. Tap a chest to lift the lid. In top view, tap any spot to visit.</small>
+  </section>
+</div>
+<div id="splash" role="status">Getting the island ready…</div>
+<script type="module">
+import { T, V, res, clamp, canvasTex } from './js/art.js';
+import { MAP, inside, groundAt, pushOut } from './js/royale/map-data.js';
+import { buildMap } from './js/royale/map-view.js';
+
+const $ = id => document.getElementById(id);
+const pressed = id => $(id).getAttribute('aria-pressed') === 'true';
+const set = (id, on) => $(id).setAttribute('aria-pressed', on);
+const params = new URLSearchParams(location.search);
+const clean = on => document.body.classList.toggle('clean', on);
+clean(params.has('clean'));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scene = new T.Scene(), eye = new T.PerspectiveCamera(52, 1, .13, 1000);
+const above = new T.OrthographicCamera(-1, 1, 1, -1, .1, 800);
+above.position.set(0, 310, 0); above.up.set(0, 0, -1); above.lookAt(0, 0, 0);
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({ canvas: $('world'), antialias: true, alpha: false });
+} catch (err) {
+  $('splash').textContent = 'WebGL is unavailable. Try turning on hardware acceleration in your browser.';
+  throw err;
+}
+
+// Eigener Himmel nur für die Vorschau. Im Spiel kommt er von der Szene.
+const sky = canvasTex(1024, 512, (g, w, h) => {
+  const sun = g.createLinearGradient(0, 0, 0, h);
+  for (const [at, color] of [[0,'#4148cc'],[.28,'#39affb'],[.42,'#81dcff'],[.5,'#ffedc7'],[.64,'#fff3cf'],[1,'#5ad9ff']])
+    sun.addColorStop(at, color);
+  g.fillStyle = sun; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 18; i++) {
+    const x = 20 + i * 57, y = 210 + 17 * Math.sin(1.67 * i), r = 7 + 3 * Math.cos(i);
+    g.fillStyle = '#fffaffc4'; g.beginPath();
+    for (const [a,b,c,d] of [[0,0,2.8,.6],[.12,-.8,1.12,1.3],[1.3,-.51,.72,.95],[-1.29,-.27,1,.85]]) {
+      g.moveTo(x + (a + c) * r, y + b * r); g.ellipse(x + a*r, y + b*r, c*r, d*r, 0, 0, Math.PI*2);
+    }
+    g.fill();
+  }
+});
+const dome = new T.Mesh(new T.SphereGeometry(440, 40, 28), new T.MeshBasicMaterial({ map: sky, side: T.BackSide }));
+scene.add(dome);
+
+const boxes = new T.Group(), routes = new T.Group(), circles = new T.Group();
+scene.add(boxes, routes, circles);
+const { nav, pois } = MAP;
+const vectors = nav.nodes.map(([x, z, y]) => V(x, y + .16, z));
+routes.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(nav.links.flatMap(([a,b]) => [vectors[a], vectors[b]])),
+  new T.LineBasicMaterial({ color: 0x26325c })));
+routes.add(new T.Points(new T.BufferGeometry().setFromPoints(vectors),
+  new T.PointsMaterial({ size: 4, sizeAttenuation: false, color: 0xf8004d })));
+for (const [x,z] of MAP.finals) {
+  const ring = new T.Mesh(new T.RingGeometry(11.48, 12, 80), new T.MeshBasicMaterial({ color: 0x8412ed }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, .09, z); circles.add(ring);
+  const zone = new T.Mesh(new T.CircleGeometry(11.5, 80),
+    new T.MeshBasicMaterial({ color: 0xc261ff, transparent: true, opacity: .29, depthWrite: false }));
+  zone.rotation.copy(ring.rotation); zone.position.copy(ring.position); circles.add(zone);
+}
+routes.visible = circles.visible = false;
+const radar = $('radar').firstElementChild.getContext('2d');
+let world, tile;
+function load() {
+  boxes.clear(); world?.dispose();
+  const low = pressed('quality');
+  world = buildMap({ quality: low ? 'low' : 'high' });
+  scene.add(world.group); tile = world.minimap(256, 256);
+  for (const c of MAP.chests) {
+    const o = world.chestModel(c.tier);
+    o.position.set(c.x, c.y, c.z); o.rotation.y = c.x * 7 + c.z * 3;
+    boxes.add(o);
+  }
+}
+set('quality', params.get('quality') === 'low');
+load();
+
+// Blickziele relativ zu den Ortsmitten. Die Kamera bleibt frei beweglich.
+const shots = {
+  plaza: [12, 23, 36, 0, 0, 0], lagoon: [19, 15, 18, -9, 1, -5],
+  sugar: [7, 11, 19, 0, 2, -13], pier: [-7, 13, 16, 19, 10, -19],
+  turbo: [14, 18, 25, 0, 1, -6], port: [-15, 12, 2, 16, 6, -2],
+  diner: [12, 11, -10, 0, 3, 14], pixel: [10, 14, -21, -2, 1, 3],
+  ruins: [18, 12, 6, -11, 4, 0],
+};
+const menu = $('places');
+menu.add(new Option('Overview', -1));
+const pins = pois.map((p, i) => {
+  menu.add(new Option(p.name + '  ' + '★'.repeat(p.tier), i));
+  const pin = document.createElement('button'); pin.className = 'pin';
+  pin.append(p.name, document.createElement('small')); pin.lastChild.textContent = '★'.repeat(p.tier);
+  pin.title = p.name + ' · Tier ' + p.tier;
+  pin.onclick = () => visit(i); $('pins').append(pin);
+  return pin;
+});
+let spot = -1, plan = false, walking = false, manual = false, flight;
+let yaw = 0, pitch = 0, feet = 0, t = 0, scale = 1, w, h;
+const velocity = V(), axis = V(), marker = V();
+const keys = new Set();
+const view = () => plan ? above : eye;
+function sync() {
+  document.body.classList.toggle('plan', plan);
+  document.body.classList.toggle('overview', spot === -1 && !manual);
+  document.body.classList.toggle('walk', walking);
+  set('map', plan); set('ground', walking);
+  $('ground').lastElementChild.textContent = walking ? 'Fly' : 'Walk';
+  $('place').textContent = manual ? (walking ? 'On foot' : 'Free flight') : pois[spot]?.name ?? 'Overview';
+  menu.value = manual ? '' : spot;
+  $('hints').innerHTML = plan ? 'Click to visit · Scroll to zoom' :
+    '<kbd>WASD</kbd> Move ' + (walking ? '<kbd>Shift</kbd> Sprint' : '<kbd>Q E</kbd> Height') + ' · Drag to look';
+  $('pins').hidden = !pressed('labels');
+}
+function aim() { eye.rotation.set(pitch, yaw, 0, 'YXZ'); }
+function pose(to, focus, instant) {
+  const d = to.clone().sub(focus);
+  const nextYaw = Math.atan2(d.x, d.z), delta = nextYaw - yaw, nextPitch = -Math.atan2(d.y, Math.hypot(d.x, d.z));
+  velocity.set(0, 0, 0);
+  if (instant || reduced) {
+    eye.position.copy(to); yaw = nextYaw; pitch = nextPitch;
+    flight = null; aim();
+  } else {
+    flight = { from: eye.position.clone(), to, yaw, pitch, angle: Math.atan2(Math.sin(delta), Math.cos(delta)),
+      rise: nextPitch - pitch, time: 0, lift: Math.min(29, eye.position.distanceTo(to) * .32) };
+  }
+}
+function visit(index = -1, instant = false) {
+  flight = null; plan = walking = manual = false; spot = index;
+  if (index === -1) {
+    const tilt = w < h ? 1.12 : .96;
+    const front = V(.19 * Math.cos(tilt), Math.sin(tilt), .982 * Math.cos(tilt));
+    const focus = V(0, 0, 25), tan = Math.tan(eye.fov * Math.PI / 360);
+    const across = V(front.z, 0, -front.x).normalize(), up = front.clone().cross(across);
+    let distance = 0;
+    for (const [x, z] of MAP.bounds) {
+      const v = V(x, 0, z).sub(focus);
+      const margin = h < 520 ? 66 : 97;
+      const dy = Math.abs(v.dot(up)) / (tan * clamp(1 - 2 * margin / h, .45, .84));
+      const dx = Math.abs(v.dot(across)) / (tan * eye.aspect * .93);
+      distance = Math.max(distance, v.dot(front) + Math.max(dx, dy));
+    }
+    pose(front.multiplyScalar(distance).add(focus), focus, instant);
+  } else {
+    const o = pois[index], [x, y, z, u, v, a] = shots[o.id];
+    const k = clamp(1 / eye.aspect, 1, 1.85);
+    const focus = V(o.x + u, v, o.z + a);
+    pose(V(x - u, y - v, z - a).multiplyScalar(k).add(focus), focus, instant);
+  }
+  sync();
+}
+function topView(on) {
+  plan = on; walking = false; flight = null; velocity.set(0,0,0);
+  above.position.set(0,310,0); scale = 1; frameMap(); sync();
+}
+function frameMap() {
+  const pixels = Math.min(w * .96, Math.max(h * .42, h - (h < 510 ? 134 : 196))) / MAP.size * scale;
+  const x = w / (2 * pixels), z = h / (2 * pixels);
+  Object.assign(above, { left:-x, right:x, top:z, bottom:-z });
+  above.updateProjectionMatrix();
+}
+function resize() {
+  w = innerWidth; h = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, pressed('quality') ? 1 : 2));
+  renderer.setSize(w, h, false); res.value.set(w, h);
+  eye.aspect = w / h;
+  eye.fov = eye.aspect < .8 ? 68 : 52;
+  eye.updateProjectionMatrix(); frameMap();
+  if (!plan && !manual) visit(spot, true);
+}
+function takeControl() {
+  flight = null;
+  if (!manual) { manual = true; sync(); }
+}
+function pointAt(x, z) {
+  const pt = pushOut(x, z, groundAt(x, z, Infinity), .42);
+  const target = V(pt.x, groundAt(pt.x, pt.z), pt.z);
+  plan = walking = false; manual = true;
+  pose(target.clone().add(V(0, 15, 16)), target, false); sync();
+}
+function groundMode() {
+  if (plan) topView(false);
+  takeControl(); walking = !walking;
+  if (walking) {
+    const a = eye.position, k = Math.max(0, a.y / Math.max(.01, Math.tan(-pitch)));
+    // Den Standort aus der Blickrichtung wählen, wenn man noch hoch fliegt.
+    const x = a.x - Math.sin(yaw) * Math.min(k, 125), z = a.z - Math.cos(yaw) * Math.min(k, 125);
+    const p = pushOut(x, z, groundAt(x, z), .42);
+    feet = groundAt(p.x, p.z);
+    a.set(p.x, feet + 1.62, p.z);
+    pitch = -.09; aim();
+  } else eye.position.y += 2.75;
+  velocity.set(0, 0, 0); sync();
+}
+function move(dx, dz) {
+  const a = eye.position;
+  const p = pushOut(a.x + dx, a.z + dz, feet, .42);
+  feet = groundAt(p.x, p.z, feet);
+  a.set(p.x, feet + 1.62, p.z);
+}
+function zoom(factor) {
+  if (plan) { scale = clamp(scale * factor, 1, 7); frameMap(); return; }
+  takeControl();
+  const d = (factor - 1) * (walking ? 5 : Math.max(6, eye.position.y));
+  if (walking) {
+    const n = Math.ceil(Math.abs(d) / .13);
+    for (let i = 0; i < n; i++) move(-Math.sin(yaw) * d / n, -Math.cos(yaw) * d / n);
+  } else eye.translateZ(-d);
+}
+function animate(dt) {
+  if (plan) return;
+  const down = code => +keys.has(code);
+  const right = (down('KeyD') || down('ArrowRight')) - (down('KeyA') || down('ArrowLeft'));
+  const back = (down('KeyS') || down('ArrowDown')) - (down('KeyW') || down('ArrowUp'));
+  const lift = walking ? 0 : (down('KeyE') || down('Space')) - down('KeyQ');
+  const fast = down('ShiftLeft') || down('ShiftRight');
+  const speed = walking ? (fast ? 7.8 : 4.7) : (fast ? 48 : 14) * clamp(eye.position.y / 24, 1, 3);
+  if (right || back || lift) takeControl();
+  if (flight) {
+    const f = flight;
+    f.time = Math.min(1, f.time + dt / .88);
+    const s = f.time * f.time * (3 - 2 * f.time);
+    eye.position.lerpVectors(f.from, f.to, s); eye.position.y += Math.sin(s * Math.PI) * f.lift;
+    yaw = f.yaw + f.angle * s; pitch = f.pitch + f.rise * s;
+    if (f.time === 1) flight = null;
+    aim();
+  } else if (manual) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    axis.set(right * c + back * s, lift, back * c - right * s).normalize().multiplyScalar(speed);
+    velocity.lerp(axis, 1 - Math.exp(-17 * dt));
+    if (walking) {
+      const n = Math.ceil(dt * speed / .13);
+      for (let i = 0; i < n; i++) move(dt * velocity.x / n, dt * velocity.z / n);
+    } else {
+      eye.position.addScaledVector(velocity, dt);
+      eye.position.x = clamp(eye.position.x, -176, 176); eye.position.z = clamp(eye.position.z, -176, 176);
+      eye.position.y = clamp(eye.position.y, .7, 345);
+    }
+  }
+}
+const ray = new T.Raycaster(), seaLevel = new T.Plane(V(0, 1, 0), 0);
+const pointers = new Map();
+let drag, gap, tapTime = -1;
+function distance() {
+  const [a, b] = pointers.values(); return Math.hypot(a.x - b.x, a.y - b.y);
+}
+const canvas = $('world');
+canvas.onpointerdown = e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    drag = { d: 0, active: true };
+    if (closePanels()) drag.active = false;
+  } else { gap = distance(); drag.active = false; }
+};
+canvas.onpointermove = e => {
+  const a = pointers.get(e.pointerId);
+  if (!a) return;
+  const dx = e.clientX - a.x, dy = e.clientY - a.y;
+  a.x = e.clientX; a.y = e.clientY;
+  if (pointers.size > 1) {
+    const d = distance(); if (gap > 1) zoom(clamp(d / gap, .7, 1.3)); gap = d; return;
+  }
+  drag.d += Math.hypot(dx, dy);
+  if (drag.d < 4) return;
+  if (plan) {
+    const k = above.right * 2 / w;
+    above.position.x = clamp(above.position.x - dx * k, -120, 120);
+    above.position.z = clamp(above.position.z - dy * k, -120, 120);
+  } else {
+    takeControl(); yaw -= dx * .0044;
+    pitch = clamp(pitch - dy * .0044, -1.56, 1.49); aim();
+  }
+};
+canvas.onlostpointercapture = e => pointers.delete(e.pointerId);
+canvas.onpointerup = e => {
+  pointers.delete(e.pointerId);
+  if (!drag.active || drag.d >= 4) return;
+  if (document.body.classList.contains('clean')) { clean(false); return; }
+  ray.setFromCamera({ x: 2 * e.clientX / w - 1, y: 1 - 2 * e.clientY / h }, view());
+  if (!plan && boxes.visible) {
+    const hit = ray.intersectObject(boxes)[0];
+    if (hit && hit.distance < 70) {
+      let o = hit.object;
+      while (o.parent !== boxes) o = o.parent;
+      o.userData.open = !o.userData.open; return;
+    }
+  }
+  if (plan || t - tapTime < .35) {
+    const p = ray.ray.intersectPlane(seaLevel, marker);
+    if (p && inside(p.x, p.z)) pointAt(p.x, p.z);
+  }
+  tapTime = t;
+};
+canvas.onwheel = e => {
+  e.preventDefault(); zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? .04 : .0017), -.35, .35)));
+};
+for (const [id, code] of [['up','KeyE'], ['down','KeyQ']]) {
+  $(id).onpointerdown = e => { $(id).setPointerCapture(e.pointerId); keys.add(code); };
+  $(id).onlostpointercapture = () => keys.delete(code);
+}
+$('radar').onclick = e => {
+  const b = $('radar').getBoundingClientRect();
+  pointAt(((e.clientX - b.left) / b.width - .5) * MAP.size * 1.02, ((e.clientY - b.top) / b.height - .5) * MAP.size * 1.02);
+};
+function closePanels() {
+  const open = !$('guide').hidden || !$('layers').hidden;
+  for (const id of ['show', 'help']) {
+    $(id).setAttribute('aria-expanded', 'false');
+    $($(id).getAttribute('aria-controls')).hidden = true;
+  }
+  return open;
+}
+for (const id of ['show', 'help']) $(id).onclick = () => {
+  const target = $($(id).getAttribute('aria-controls')), show = target.hidden;
+  closePanels(); target.hidden = !show; $(id).setAttribute('aria-expanded', show);
+};
+for (const [id, object, count] of [['labels', null, pois.length], ['chests', boxes, MAP.chests.length],
+  ['paths', routes, nav.links.length], ['finals', circles, MAP.finals.length]]) {
+  $(id).lastElementChild.textContent = count;
+  $(id).onclick = () => { set(id, !pressed(id)); if (object) object.visible = pressed(id); sync(); };
+}
+$('quality').onclick = () => { set('quality', !pressed('quality')); load(); resize(); };
+$('prev').onclick = () => visit((spot + pois.length + 1) % (pois.length + 1) - 1);
+$('next').onclick = () => visit((spot + 2) % (pois.length + 1) - 1);
+$('home').onclick = () => visit();
+$('ground').onclick = groundMode;
+$('map').onclick = () => topView(!plan);
+$('clear').onclick = () => { closePanels(); clean(true); };
+menu.onchange = () => { visit(+menu.value); menu.blur(); };
+window.onkeydown = e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || (e.target === menu && e.code !== 'Escape')) return;
+  if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return;
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  keys.add(e.code);
+  if (e.repeat) return;
+  if (e.code === 'Escape') { closePanels(); clean(false); }
+  if (e.code === 'KeyH') { closePanels(); clean(!document.body.classList.contains('clean')); }
+  if (e.code === 'KeyM') topView(!plan);
+  if (e.code === 'KeyL') $('show').click();
+  if (e.code === 'KeyG') groundMode();
+  if (e.code === 'KeyR' || e.code === 'Digit0') visit();
+  if (e.key === '?') $('help').click();
+  if (/^Digit[1-9]$/.test(e.code)) visit(+e.code.slice(-1) - 1);
+};
+window.onkeyup = e => keys.delete(e.code);
+window.onblur = () => keys.clear();
+window.onresize = resize;
+
+function overlay() {
+  if (document.body.classList.contains('clean')) return;
+  if (!$('pins').hidden) pois.forEach((p, i) => {
+    marker.set(p.x, plan ? 0 : 7, p.z).project(view());
+    const x = (marker.x + 1) * w / 2, z = (1 - marker.y) * h / 2;
+    const pin = pins[i];
+    pin.hidden = marker.z > 1 || marker.z < -1 || x < 25 || x > w - 25 || z < 45 || z > h;
+    if (!pin.hidden) pin.style.transform = `translate(${x}px,${z}px)`;
+  });
+  if (plan || (spot < 0 && !manual)) return;
+  const u = eye.position, k = radar.canvas.width / (MAP.size * 1.02);
+  radar.drawImage(tile, 0, 0, 376, 376); radar.save();
+  radar.translate(clamp(188 + u.x * k, 15, 361), clamp(188 + u.z * k, 15, 361));
+  radar.rotate(-yaw);
+  const pointer = new Path2D('M0 -23 L16 15 L0 9 L-16 15 Z');
+  radar.strokeStyle = '#1b1f3b'; radar.lineWidth = 9; radar.lineJoin = 'round';
+  radar.stroke(pointer); radar.fillStyle = '#ffffff'; radar.fill(pointer); radar.restore();
+}
+
+resize();
+const place = pois.findIndex(p => p.id === params.get('view'));
+visit(place, true);
+if (params.get('view') === 'top') topView(true);
+if (params.has('labels')) $('labels').click();
+if (params.get('chests') === '0') $('chests').click();
+let then = performance.now();
+function frame(now) {
+  const dt = clamp((now - then) / 1000, 0, .05);
+  then = now; t += dt;
+  animate(dt); world.update(dt, reduced ? 0 : t);
+  if (boxes.visible) for (const o of boxes.children) {
+    const { lid, open } = o.userData;
+    lid.rotation.x += ((open ? -1.9 : 0) - lid.rotation.x) * (reduced ? 1 : 1 - Math.exp(-16 * dt));
+  }
+  renderer.render(scene, view()); overlay();
+  requestAnimationFrame(frame);
+}
+frame(then);
+$('splash').hidden = true;
+</script>
+</body>
+</html>
