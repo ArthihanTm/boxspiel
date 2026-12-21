@@ -15,6 +15,7 @@ import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
+import { FIGHTERS, BASE } from './fighters.js';
 import { lobby } from './lobby.js';
 import { dummyBot, practicePlayers, swap, tryPerk } from './practice.js';
 import { armBots, PERKS } from './perks.js';
@@ -166,7 +167,8 @@ function options(root, value, change) {
   if ('fill' in value) list.push(radio('Empty spots', 'fill', [[true, 'Fill with bots', 'You choose how many fighters.'], [false, 'No bots', 'Only the people in the room.']]));
   if (value.fill && value.mode !== 'team') list.push(radio('Fighters including bots', 'size', [2, 3, 4].map(n => [n, n])));
   if (value.fill !== false) list.push(radio('Bots', 'level', Object.entries(LEVELS).map(([k, l]) => [k, l.label])));
-  if ('fill' in value) for (const [k, r] of Object.entries(RULES)) if (k !== 'random' && k !== 'perks' || value.mode !== 'ladder') list.push(radio(r.name, k, r.list));
+  // Beim Leben steht dabei, wie viel die eigene Figur damit wirklich hat
+  if ('fill' in value) for (const [k, r] of Object.entries(RULES)) if (k !== 'random' && k !== 'perks' || value.mode !== 'ladder') list.push(radio(r.name, k, k === 'health' ? r.list.map(([v, l]) => [v, l, `${Math.round(BASE * FIGHTERS[pick.skin].hp * v)} for ${BOXERS[pick.skin].name}`]) : r.list));
   // Regelgruppen kommen und gehen, etwa bei einem Moduswechsel. Fokus und
   // eigene Zahl auf derselben Regel halten, auch wenn jemand dem Raum beitritt.
   const active = document.activeElement, field = root.contains(active) && active.closest('fieldset');

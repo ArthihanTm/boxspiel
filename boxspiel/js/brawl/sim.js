@@ -6,7 +6,7 @@ import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.j
 import { useAbility, useUltimate, stepChannel, fire } from './skills.js';
 import { bewitched, crash, curse, sheltered, share, stepCurses, stepDoor } from './arsenal-skills.js';
 import { astray, landed, skew, slain, stepLarderZone, stored, tickLarder, torn } from './larder-skills.js';
-import { stats, LOW } from './fighters.js';
+import { stats, LOW, BASE } from './fighters.js';
 import { reviveAt, setupPractice, stepPractice } from './practice.js';
 import { cleanFits } from './perks.js';
 import * as perk from './perk-rules.js';
@@ -61,7 +61,7 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
     kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, gone: false, swing: 0, ...fresh(),
   }));
   for (const f of m.fighters) {
-    f.hp = f.max = Math.round(100 * stats(f).hp * health);
+    f.hp = f.max = Math.round(BASE * stats(f).hp * health);
     if (ults !== 1) f.rate = ults;
     if (m.random) f.weapon = Math.floor(rng() * WEAPONS.length);
     perk.fit(m, f); perk.born(m, f);
@@ -70,14 +70,14 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
   if (practice) setupPractice(m);
   return m;
 }
-export const full = f => f.max ?? 100;
+export const full = f => f.max ?? BASE;
 // Ein anderer Spieler übernimmt den Platz mit seiner Figur, der Anteil am Leben bleibt
 export function reskin(f, skin) {
   const share = f.hp / full(f), unit = full(f) / stats(f).hp;
   f.skin = skin; f.max = Math.round(unit * stats(f).hp); f.hp = f.max * share;
 }
 const fresh = () => ({
-  alive: true, wait: 0, safe: 0, hp: 100, st: 100, ult: 0, cd: 0, lost: 0, bleed: 0, burn: 0, burnBy: -1, stun: 0, slide: 0, giant: 0, rage: 0, slow: 0,
+  alive: true, wait: 0, safe: 0, hp: BASE, st: 100, ult: 0, cd: 0, lost: 0, bleed: 0, burn: 0, burnBy: -1, stun: 0, slide: 0, giant: 0, rage: 0, slow: 0,
   act: null, ch: null, air: false, jumped: 0, sprint: false, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0, streak: 0, multi: 0, multiT: 0, hitBy: -1, hitT: 0, tauntCd: 0,
   blind: undefined, root: undefined, fear: undefined, dizzy: undefined, float: undefined, pain: undefined, mark: undefined, drop: undefined, // undefined kostet im Netz nichts
   frozen: undefined, miss: undefined, chill: undefined, thaw: undefined, thorn: undefined, venom: undefined, orbit: undefined, mirrors: undefined,

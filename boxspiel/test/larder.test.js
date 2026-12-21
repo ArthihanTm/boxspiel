@@ -24,9 +24,9 @@ test('Kein normaler Treffer und keine Fähigkeit tötet aus vollem Leben', () =>
     assert.ok(f.alive && last > 0, `${w.name} auf ${dist}`);
   }
 });
-test('Baguette heilt 20, aber nie über das volle Leben', () => {
-  const m = duel('baguette', 9), f = m.fighters[0]; f.hp = 40; run(m, .1, k => [{ ...still, ability: k === 0 }]); assert.equal(f.hp, 60);
-  f.hp = 95; f.cd = 0; run(m, .1, k => [{ ...still, ability: k === 0 }]); assert.equal(f.hp, 100);
+test('Baguette heilt 40, aber nie über das volle Leben', () => {
+  const m = duel('baguette', 9), f = m.fighters[0]; f.hp = 40; run(m, .1, k => [{ ...still, ability: k === 0 }]); assert.equal(f.hp, 80);
+  f.hp = 190; f.cd = 0; run(m, .1, k => [{ ...still, ability: k === 0 }]); assert.equal(f.hp, 200);
 });
 test('Kaktusstacheln tun nach dem Treffer weiter weh und hören wieder auf', () => {
   const m = duel('cactus', 6), f = m.fighters[1]; hit(m); const a = f.hp; run(m, 1); assert.ok(f.hp < a - 5); run(m, 3); const b = f.hp; run(m, 1); assert.equal(f.hp, b);
@@ -52,11 +52,11 @@ test('Schneebälle treffen aus der Ferne härter', () => {
 });
 test('Die Kiste wartet auf den Gegner und lässt den Besitzer in Ruhe', () => {
   const m = duel('jack', 9), [a, b] = m.fighters; run(m, 1, k => [{ ...still, ability: k === 0 }]); const box = m.zones.find(z => z.kind === 'box'); assert.ok(box);
-  Object.assign(a, { x: box.x, z: box.z }); run(m, .3); assert.ok(m.zones.includes(box)); a.x = -8; Object.assign(b, { x: box.x, z: box.z }); run(m, .1); assert.ok(b.hp < 100 && !m.zones.some(z => z.kind === 'box'));
+  Object.assign(a, { x: box.x, z: box.z }); run(m, .3); assert.ok(m.zones.includes(box)); a.x = -8; Object.assign(b, { x: box.x, z: box.z }); run(m, .1); assert.ok(b.hp < 200 && !m.zones.some(z => z.kind === 'box'));
 });
 test('Im Beutel nimmt man zwei Sekunden lang keinen Schaden', () => {
   const m = duel('roo', 1.8), a = m.fighters[0]; run(m, .1, k => [{ ...still, ability: k === 0 }]);
-  assert.equal(hurt(m, a, 50, 1, { weapon: 0 }, none), false); a.burn = 1; run(m, 1.7); assert.equal(a.hp, 100); run(m, .4); assert.ok(hurt(m, a, 20, 1, { weapon: 0 }, none));
+  assert.equal(hurt(m, a, 50, 1, { weapon: 0 }, none), false); a.burn = 1; run(m, 1.7); assert.equal(a.hp, 200); run(m, .4); assert.ok(hurt(m, a, 20, 1, { weapon: 0 }, none));
 });
 test('Abgerissene Teile kreisen um den Magneten und treffen, wer zu nahe kommt', () => {
   const m = duel('magnet', 2.2), [a, b] = m.fighters; hit(m, 1, { gore: 900 }); assert.equal(a.orbit, 1); b.bleed = 0; const hp = b.hp; run(m, .6); assert.ok(b.hp < hp);

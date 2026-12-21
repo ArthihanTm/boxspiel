@@ -74,6 +74,9 @@ export function makeHud(view, onPick, owned) {
           if (p.ok) { d.t = .7; d.x = p.x + (Math.random() - .5) * 46; d.y = p.y - 34; d.n.textContent = Math.max(1, Math.round(e.dmg)); d.n.className = 'dmg' + (e.dmg > 45 ? ' huge' : ''); }
         }
         break;
+      case 'dot': // Gift und Stacheln: kleine Zahl in eigener Farbe, ohne Trefferanzeige
+        if (e.by === me && e.who !== me) { const d = numbers[next++ % 22], p = view.chest(e.who); if (p.ok) { d.t = .6; d.x = p.x + (Math.random() - .5) * 46; d.y = p.y - 30; d.n.textContent = Math.max(1, Math.round(e.dmg)); d.n.className = 'dmg ' + e.kind; } }
+        break;
       case 'sever': if (e.who === me) say({ 1: 'Left arm gone!', 2: 'Right arm gone!', 4: 'Leg gone!', 8: 'Leg gone!', 16: 'Eye out!', 32: 'Eye out!' }[e.part], 'bad', 1.3); break;
       case 'kill': {
         if (m.practice) { if (e.who === me) { killer = { by: -1, weapon: 'self' }; splat = 1; } else say('Dummy destroyed!', 'good', 1.4); break; }

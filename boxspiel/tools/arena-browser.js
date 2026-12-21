@@ -206,8 +206,8 @@ try {
   await t.locator('#perkTrials button[aria-label="Sharpened"]').click();
   await click(t, 'resume'); await until(t, () => arena.match.fighters[0].perk === 'sharp');
   assert.equal(await me(t, 'weapon'), index('pistol'));
-  await t.keyboard.down('j'); await until(t, () => arena.match.fighters[1].hp < 950); await t.keyboard.up('j'); await shot(t, 'practice-hit'); assert.ok(Number(await t.locator('#clock').textContent()) > 50);
-  await t.keyboard.press('f'); await t.waitForTimeout(500); assert.equal(await me(t, 'hp'), 100); await until(t, () => arena.match.fighters[1].hp === 1000); assert.ok(await dummy('alive'));
+  await t.keyboard.down('j'); await until(t, () => arena.match.fighters[1].hp < 950); await t.keyboard.up('j'); await t.waitForTimeout(150); await shot(t, 'practice-hit'); const shown = Number(await t.locator('#clock').textContent()); assert.ok(shown > 40 && Math.abs(shown - (1000 - await dummy('hp'))) < 2, 'Schaden ' + shown);
+  await t.keyboard.press('f'); await t.waitForTimeout(500); assert.equal(await me(t, 'hp'), 200); await until(t, () => arena.match.fighters[1].hp === 1000); assert.ok(await dummy('alive'));
   await t.keyboard.press('p'); await click(t, 'quit'); await t.waitForSelector('#menu:not([hidden])'); assert.deepEqual(await t.evaluate(() => JSON.parse(localStorage['box-arena-wallet'] ?? '{"owned":[]}').owned.length <= 3), true);
   await t.locator('#weapons button[aria-label^="The Moon"]').click(); await click(t, 'inspectWeapon'); await click(t, 'detailsTry'); await t.waitForTimeout(300); assert.equal(await me(t, 'weapon'), index('moon')); await t.context().close();
   console.log('Übungsplatz bestanden');
@@ -275,7 +275,7 @@ try {
   const number = title => h.locator('#roomOptions fieldset', { has: h.locator('legend', { hasText: title }) }).locator('.own input');
   await number('Time').fill('7'); await number('Time').press('Enter'); await until(v, () => document.querySelector('#roomOptions .own.on input')?.value === '7'); assert(await v.locator('#roomOptions .own input').isDisabled());
   await choose('Match ends', 'By kills'); await number('Goal').fill('3'); await v.locator('#leaveRoom').click(); await until(h, () => document.querySelectorAll('#seats > div:not(.empty)').length === 1); assert.equal(await number('Goal').inputValue(), '3', 'Tippen bleibt erhalten'); await number('Goal').press('Enter'); await h.waitForTimeout(150);
-  await choose('Fighters', '2'); await choose('Random events', 'Off'); await choose('Weapons', 'Random'); await choose('Health', '3x'); await choose('Respawn', 'Fast'); await choose('Ultimates', 'Fast'); await shot(h, 'room-rules');
+  await choose('Fighters', '2'); await choose('Random events', 'Off'); await choose('Weapons', 'Random'); await choose('Health', '150%'); await choose('Respawn', 'Fast'); await choose('Ultimates', 'Fast'); await shot(h, 'room-rules');
   await click(h, 'beginRoom'); await fight(h); assert.deepEqual(await h.evaluate(() => { const m = arena.match; return [m.goal, m.events, m.random, m.fighters.length, m.fighters[0].max, m.back, m.fighters[0].rate]; }), [3, false, true, 2, 300, 1, 3]);
   assert.match(await h.locator('#goalText').textContent(), /Goal: 3 kills/); await shot(h, 'room-rules-fight'); await h.context().close(); await v.context().close();
   console.log('Eigene Regeln im Raum bestanden');

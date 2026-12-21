@@ -130,7 +130,7 @@ export function died(m, f, a, emit) {
   if (has(a, 'crowd') && a.alive && a.multi >= 2) {
     const what = ['hp', 'ult', 'bomb'][Math.floor(m.rng() * 3)], spot = inside(a.x + Math.sin(a.yaw) * 2.4, a.z + Math.cos(a.yaw) * 2.4);
     if (what === 'bomb') put(m, 'zones', { kind: 'grenade', by: a.id, weapon: 'crowd', ...spot, r: 3, t: -.5, time: 1.3, dmg: 45 });
-    else put(m, 'zones', { kind: 'candy', by: a.id, what, n: value(a), skin: 3, ...spot, r: 1, t: -.5, time: 10 });
+    else put(m, 'zones', { kind: 'candy', by: a.id, what, n: what === 'hp' ? value(a) * 2 : value(a), skin: 3, ...spot, r: 1, t: -.5, time: 10 });
     emit('perk', { who: a.id, id: 'crowd', what });
   }
 }
