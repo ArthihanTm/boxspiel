@@ -4,6 +4,7 @@ import { createBrawl, step, snapshot, hurt, placement } from '../js/brawl/sim.js
 import { here, ARENA } from '../js/brawl/place.js';
 import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside } from '../js/royale/rules.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
+import { forPlayer, spot, NEAR } from '../js/royale/wire.js';
 import { WEAPONS } from '../js/brawl/weapons.js';
 import { makeRng } from '../js/rng.js';
 
@@ -117,6 +118,25 @@ test('Der Letzte gewinnt, Plätze nach Ausscheiden', () => {
   assert.equal(m.phase, 'end');
   assert.deepEqual(m.result.winners, [0]);
   assert.deepEqual([0, 3, 1, 2].map(id => placement(m, id).place), [1, 2, 3, 4]);
+});
+
+test('Ferne Ausgeschiedene behalten im Netz ihren Platz', () => {
+  const m = createRoyale({ players: crowd(4), seed: 5 });
+  landed(m); m.t = ROYALE.reload + 1;
+  for (const id of [2, 1, 3]) { const f = m.fighters[id]; f.safe = 0; hurt(m, f, 9999, 0, { weapon: 0 }, none); run(m, .1); }
+  const state = snapshot(m), at = { id: 0, x: 0, z: 0 };
+  for (const f of state.fighters) if (f.id) Object.assign(f, { x: NEAR * 3, z: 0 }); // alle anderen weit weg
+  const seen = forPlayer(state, at);
+  assert.ok(seen.fighters[2].far);
+  assert.deepEqual([0, 3, 1, 2].map(id => placement(seen, id).place), [1, 2, 3, 4]);
+});
+
+test('Strahlen zählen beim Filtern am Ort des Schützen', () => {
+  const m = { fighters: [{ x: 90, z: -80 }] };
+  assert.deepEqual(spot({ type: 'ray', who: 0, x: .6, y: 0, z: .8, d: 12 }, m), { x: 90, z: -80 });
+  assert.deepEqual(spot({ type: 'loot', x: 5, z: 6 }, m), { x: 5, z: 6 });
+  assert.deepEqual(spot({ type: 'hit', who: 0 }, m), { x: 90, z: -80 });
+  assert.equal(spot({ type: 'calm' }, m), null);
 });
 
 test('Events treffen nur ihr Gebiet', () => {

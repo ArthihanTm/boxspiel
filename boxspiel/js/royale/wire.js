@@ -4,7 +4,14 @@ export const NEAR = 40, SEE = 50, RATE = 4; // Meter voll, Meter für Beute und 
 
 const round1 = v => Math.round(v * 10) / 10;
 const far = f => ({ id: f.id, name: f.name, skin: f.skin, team: f.team, far: 1, bot: f.bot, x: round1(f.x), y: round1(f.y), z: round1(f.z), yaw: round1(f.yaw),
-  alive: f.alive, out: f.out, gone: f.gone, chute: f.chute, kills: f.kills, deaths: f.deaths, score: f.score, weapon: f.weapon });
+  alive: f.alive, out: f.out, outAt: f.outAt, gone: f.gone, chute: f.chute, kills: f.kills, deaths: f.deaths, score: f.score, weapon: f.weapon });
+
+// Wo ein Ereignis passiert. Strahlen tragen in x/z ihre Richtung, also zählt dort der Schütze.
+export function spot(e, m) {
+  const f = m.fighters[e.who];
+  if (e.type === 'ray' || e.x === undefined) return f ? { x: f.x, z: f.z } : null;
+  return { x: e.x, z: e.z };
+}
 
 // state ist ein fertiger Schnappschuss, at die Stelle, von der aus geschaut wird
 export function forPlayer(state, at) {

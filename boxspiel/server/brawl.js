@@ -10,7 +10,7 @@ import { BOXERS } from '../js/roster.js';
 import { use } from '../js/brawl/place.js';
 import { createRoyale, ROYALE } from '../js/royale/rules.js';
 import { createRoyaleBot } from '../js/royale/bots.js';
-import { forPlayer, focus, RATE, SEE } from '../js/royale/wire.js';
+import { forPlayer, focus, spot, RATE, SEE } from '../js/royale/wire.js';
 
 const DT = 1 / 60, HELD = 3; // Bits für Angriff und Sprint gelten, solange sie gehalten werden
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -103,7 +103,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
     if (m.phase === 'end' && !ended || m.tick % RATE && !ended) return;
     const base = snapshot(m);
     for (const p of online(room)) {
-      const at = focus(m, p.seat, p.watch), near = e => e.who === undefined && e.x === undefined || SHARED.has(e.type) || Math.hypot((e.x ?? m.fighters[e.who]?.x) - at.x, (e.z ?? m.fighters[e.who]?.z) - at.z) < SEE + 20;
+      const at = focus(m, p.seat, p.watch), near = e => { if (SHARED.has(e.type)) return true; const s = spot(e, m); return !s || Math.hypot(s.x - at.x, s.z - at.z) < SEE + 20; };
       send(p.ws, { type: 'state', state: forPlayer(base, at), events: room.events.filter(near) });
     }
     room.events = [];
