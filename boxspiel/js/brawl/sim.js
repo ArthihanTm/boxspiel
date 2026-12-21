@@ -81,7 +81,13 @@ function toGate(f, i, r) {
   const a = gateAngle(i);
   Object.assign(f, { x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a + Math.PI });
 }
-export const put = (m, list, item) => { m[list].push({ id: m.next++, ...item }); };
+export const put = (m, list, item) => {
+  const o = { id: m.next++, ...item };
+  // Mit Hügeln und Stockwerken braucht alles am Boden eine Höhe. In der Arena ist sie 0 und fehlt.
+  if (!here.arena && o.y === undefined) o.y = here.ground(o.x, o.z, list === 'zones' && m.fighters[o.by] ? m.fighters[o.by].y + .6 : 999);
+  m[list].push(o);
+};
+export const above = (f, z) => f.y - (z.y ?? 0); // wie hoch f über einer Fläche am Boden steht
 export const enemies = (m, f) => m.fighters.filter(o => o.alive && o.id !== f.id && (m.mode !== 'team' || o.team !== f.team));
 export const size = f => f.giant > 0 ? 1.7 : f.tiny ? .5 : 1;
 export const attackOf = f => WEAPONS[f.weapon].atk;
@@ -263,6 +269,7 @@ function move(m, f, input, dt, ev, emit) {
   f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
   collide(m, f);
   const ground = groundAt(f.x, f.z, f.y);
+  if (!here.arena && !f.air && f.vy <= 0 && f.y > ground && f.y - ground < .45) f.y = ground; // bergab am Boden bleiben
   if (f.y <= ground) {
     if (f.air && f.vy < -5) emit('land', { who: f.id });
     f.y = ground; f.vy = 0; f.air = false;
@@ -469,16 +476,16 @@ function stepShots(m, dt, emit) {
       if (s.chain && !--s.chain) return false;
       if (!s.pierce) return false;
     }
-    const { wall, block } = here.arena ? arenaHit(s) : here.hit(s);
+    const low = here.arena ? 0 : here.base(s.x, s.z), { wall, block } = here.arena ? arenaHit(s) : here.hit(s);
     if (s.bounce) {
       if (wall || block) { // an der Fläche spiegeln
         const cx = wall ? 0 : block.x, cz = wall ? 0 : block.z, d = Math.hypot(s.x - cx, s.z - cz) || 1, nx = (s.x - cx) / d, nz = (s.z - cz) / d;
         const dot = s.vx * nx + s.vz * nz;
         if (wall ? dot > 0 : dot < 0) { s.vx -= 1.8 * dot * nx; s.vz -= 1.8 * dot * nz; }
       }
-      if (s.y < .22) { s.y = .22; s.vy = Math.abs(s.vy) * .62; emit('squeak', { x: s.x, z: s.z }); }
-    } else if (s.home) { if (s.y < .25) { s.y = .25; s.vy = Math.abs(s.vy) * .4; }
-    } else if ((wall || block || s.y < .05) && !s.turned) {
+      if (s.y < low + .22) { s.y = low + .22; s.vy = Math.abs(s.vy) * .62; emit('squeak', { x: s.x, z: s.z }); }
+    } else if (s.home) { if (s.y < low + .25) { s.y = low + .25; s.vy = Math.abs(s.vy) * .4; }
+    } else if ((wall || block || s.y < low + .05) && !s.turned) {
       if (!s.back) { if (s.boom) explode(m, s, emit); return false; }
       s.t = Math.max(s.t, s.life / 2);
     }
@@ -506,17 +513,17 @@ function stepZones(m, dt, emit) {
     for (const f of enemies(m, owner)) {
       const dx = z.x - f.x, dz = z.z - f.z, d = Math.hypot(dx, dz) || 1e-6;
       if (mine) {
-        if (d > 1.35 || z.t < .7 || f.y > 1.2 || untouchable(f)) continue;
-        explode(m, { kind: 'gnome', x: z.x, y: .4, z: z.z, boom: z.r, dmg: z.dmg, by: z.by, weapon: z.weapon, gore: 1 }, emit);
+        if (d > 1.35 || z.t < .7 || above(f, z) > 1.2 || above(f, z) < -1.5 || untouchable(f)) continue;
+        explode(m, { kind: 'gnome', x: z.x, y: (z.y ?? 0) + .4, z: z.z, boom: z.r, dmg: z.dmg, by: z.by, weapon: z.weapon, gore: 1 }, emit);
         return false;
       }
-      if (d > z.r) continue;
-      if (honey && f.y < .9 && !f.giant) f.slow = .25;
+      if (d > z.r || above(f, z) < -1.5) continue;
+      if (honey && above(f, z) < .9 && !f.giant) f.slow = .25;
       if (hole && !untouchable(f)) { const p = 80 * dt * (1.1 - d / z.r * .5); f.vx += dx / d * p; f.vz += dz / d * p; }
-      if (tick && (!hole || d < 1.8) && f.y < 1.6) hurt(m, f, z.dps * .2, z.by, { weapon: z.weapon, gore: hole ? 2 : .3, burn: hole || honey ? 0 : .7 }, emit);
+      if (tick && (!hole || d < 1.8) && above(f, z) < 1.6) hurt(m, f, z.dps * .2, z.by, { weapon: z.weapon, gore: hole ? 2 : .3, burn: hole || honey ? 0 : .7 }, emit);
     }
     if (z.t < z.time) return true;
-    if (hole) { emit('boom', { kind: 'hole', x: z.x, y: 0, z: z.z, r: 3 }); blast(m, { x: z.x, z: z.z }, 3, 35, 9, z.by, { weapon: z.weapon, selfless: true }, emit); }
+    if (hole) { emit('boom', { kind: 'hole', x: z.x, y: z.y ?? 0, z: z.z, r: 3 }); blast(m, { x: z.x, y: z.y, z: z.z }, 3, 35, 9, z.by, { weapon: z.weapon, selfless: true }, emit); }
     return false;
   });
 }

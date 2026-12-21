@@ -59,13 +59,13 @@ export function larderView({ scene, gore, world, actors, pooled, effect, ringWav
     },
     zone(z, time, rate) {
       if (z.kind === 'cactus') {
-        const o = get('plant'), k = z.t < .6 ? z.t / .6 * .25 : clamp(Math.min(.25 + (z.t - .6) * 8, (z.time - z.t) * 4)); o.position.set(z.x, 0, z.z); o.scale.setScalar(Math.max(.01, k * (1 + .04 * Math.sin(time * 4 + z.id)))); o.rotation.set(0, z.id * 1.7, Math.sin(time * 2 + z.id) * .04);
-        if (z.t < .7 && rate(40)) gore.puff(tmp.set(z.x + rand(.6), .1, z.z + rand(.6)), 1, { ramp: DUST, speed: 1, y: 3, size: .25, life: .5, rise: -5 });
+        const o = get('plant'), k = z.t < .6 ? z.t / .6 * .25 : clamp(Math.min(.25 + (z.t - .6) * 8, (z.time - z.t) * 4)); o.position.set(z.x, z.y ?? 0, z.z); o.scale.setScalar(Math.max(.01, k * (1 + .04 * Math.sin(time * 4 + z.id)))); o.rotation.set(0, z.id * 1.7, Math.sin(time * 2 + z.id) * .04);
+        if (z.t < .7 && rate(40)) gore.puff(tmp.set(z.x + rand(.6), (z.y ?? 0) + .1, z.z + rand(.6)), 1, { ramp: DUST, speed: 1, y: 3, size: .25, life: .5, rise: -5 });
         return true;
       }
       if (z.kind === 'box') {
-        const o = get('box'), hot = z.pop ? clamp(z.t / z.pop) : 0; o.position.set(z.x, 0, z.z); o.rotation.set(Math.sin(time * 31 + z.id) * .12 * hot, z.id * 1.3, Math.sin(time * 37) * .12 * hot); o.scale.setScalar(Math.max(.01, clamp(z.t * 6)) * (z.pop ? 1.35 : 1));
-        if (z.pop && rate(14)) gore.puff(tmp.set(z.x, .9, z.z), 1, { ramp: PARTY, speed: 1.5, y: 2, size: .1, life: .4, grow: false });
+        const o = get('box'), hot = z.pop ? clamp(z.t / z.pop) : 0; o.position.set(z.x, z.y ?? 0, z.z); o.rotation.set(Math.sin(time * 31 + z.id) * .12 * hot, z.id * 1.3, Math.sin(time * 37) * .12 * hot); o.scale.setScalar(Math.max(.01, clamp(z.t * 6)) * (z.pop ? 1.35 : 1));
+        if (z.pop && rate(14)) gore.puff(tmp.set(z.x, (z.y ?? 0) + .9, z.z), 1, { ramp: PARTY, speed: 1.5, y: 2, size: .1, life: .4, grow: false });
         return true;
       }
       if (z.kind !== 'reflect') return false;
@@ -75,7 +75,7 @@ export function larderView({ scene, gore, world, actors, pooled, effect, ringWav
     },
     strike(s, time) {
       if (s.kind !== 'baguette') return;
-      const o = get('loaf'), left = 1 - clamp(s.t / s.time); o.position.set(s.x, 1 + left * 17, s.z); o.rotation.set(.25, s.id * 1.9 + time * 3, .2);
+      const o = get('loaf'), left = 1 - clamp(s.t / s.time); o.position.set(s.x, (s.y ?? 0) + 1 + left * 17, s.z); o.rotation.set(.25, s.id * 1.9 + time * 3, .2);
     },
     fighter(f, i, own, time, rate) {
       const k = size(f), mine = i === own, s = Math.sin(f.yaw), c = Math.cos(f.yaw), over = y => tmp.set(f.x, f.y + y * k, f.z), id = WEAPONS[f.weapon].id;

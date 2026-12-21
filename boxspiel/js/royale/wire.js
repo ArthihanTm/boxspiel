@@ -1,6 +1,6 @@
 // Battle Royale übers Netz: jeder Spieler bekommt nur, was um ihn herum passiert.
 // Ferne Kämpfer kommen als kurzer Eintrag mit Position, für Karte, Zuschauer und Abschussliste.
-export const NEAR = 40, SEE = 50, RATE = 4; // Meter voll, Meter für Beute und Geschosse, alle 4 Takte senden
+export const NEAR = 75, SEE = 75, RATE = 4; // Meter voll, Meter für Beute und Geschosse, alle 4 Takte senden
 
 const round1 = v => Math.round(v * 10) / 10;
 const far = f => ({ id: f.id, name: f.name, skin: f.skin, team: f.team, far: 1, bot: f.bot, x: round1(f.x), y: round1(f.y), z: round1(f.z), yaw: round1(f.yaw),

@@ -121,7 +121,8 @@ setting('#fullMode', 'full', true, v => { phone.full = v; });
 setting('#buzzMode', 'buzz', true, v => { phone.buzzing = v; phone.buzz(25); });
 setting('#aimMode', 'assist', true, v => { input.assist = v; });
 setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = phone.touch = v; $('copy').lastElementChild.textContent = copyText(); document.body.classList.toggle('touch', v); });
-setting('.noMouse', 'keys', false, v => { input.noMouse = v; $('abi').querySelector('kbd').textContent = v ? 'K' : 'C'; $('ult').querySelector('kbd').textContent = v ? 'L' : 'F'; });
+setting('.noMouse', 'keys', false, v => { input.noMouse = v; keyLabels(); });
+function keyLabels() { const v = input.noMouse; $('abi').querySelector('kbd').textContent = v ? 'K' : 'C'; $('ult').querySelector('kbd').textContent = v ? 'L' : 'F'; }
 function updateSpeed() {
   input.speed = $('speed').valueAsNumber;
   $('speedText').value = $('speed').valueAsNumber.toFixed(1) + '×';
@@ -204,7 +205,7 @@ let lesson = 3; // die ersten drei Kämpfe auf dem Handy erklären kurz die Daum
 function begin(m, seat, net = false) {
   tape.reset(); filmed = false;
   match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
-  if (m.royale) R.enter(); else R?.leave(); // eigene Welt für Battle Royale
+  if (m.royale) R.enter(); else R?.leave(); keyLabels(); // eigene Welt für Battle Royale
   view.reset(); hud.reset(); input.face(m.fighters[me].yaw); startAudio(); screen('play');
   lesson = input.touch ? storage.get('lessons', 0) : 3; if (lesson < 3) storage.set('lessons', lesson + 1);
 }
@@ -318,7 +319,7 @@ function autoTarget(dt) {
   if (!now || chosen <= 0 && list[0][1] < 5 && now[1] > 9) input.target = list[0]?.[0] ?? null;
 }
 function lockOn() {
-  if (!match) return;
+  if (!match || match.royale) return; // im Battle Royale gibt es kein Anvisieren
   if (input.noMouse) { nextTarget(); return; }
   const f = match.fighters[me], aim = input.aim(f), list = enemies(match, f).map(o => { const a = Math.atan2(o.x - f.x, o.z - f.z) - aim.yaw; return [Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 8 + Math.hypot(o.x - f.x, o.z - f.z) * .3, o.id]; }).sort((a, b) => a[0] - b[0]);
   input.target = input.target === null ? list[0]?.[1] ?? null : null;
@@ -485,6 +486,7 @@ function hint() {
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
   if (match.practice) return 'Scroll or V / B to switch · P for weapons and perks';
+  if (match.royale) return f.ult >= 100 ? 'F: Ultimate' : match.t < 25 ? 'E: open chests and take weapons · 1 to 3: switch weapon · M: map' : '';
   return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
 function noise(m = match) { // Motoren und Wind nach Entfernung

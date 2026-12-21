@@ -1159,3 +1159,4 @@ body:not(.touch) .touchOnly { display: none; }
 .royaleKeys kbd { background: var(--ink, #1b1f3b); color: #fff6e3; border-radius: 6px; padding: 0 6px; }
 #royaleBox .btn.wide + .btn.wide { margin-top: 10px; }
 body.royale #feed { top: calc(min(200px,26vw) + 104px); } /* Platz für die Minimap */
+body.royale #touchLock { display: none; } /* kein Anvisieren im Battle Royale */

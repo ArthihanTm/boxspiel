@@ -169,7 +169,7 @@ export function makeGore(scene, target) {
       p.v.y -= 15 * dt; o.addScaledVector(p.v, dt);
       p.obj.rotation.x += p.w.x * dt; p.obj.rotation.y += p.w.y * dt; p.obj.rotation.z += p.w.z * dt;
       const d = Math.hypot(o.x, o.z);
-      if (!here.arena) { const q = here.clamp(o.x, o.z, .2), dx = q.x - o.x, dz = q.z - o.z, n = Math.hypot(dx, dz); if (n > 1e-4) { const nx = dx / n, nz = dz / n, k = p.v.x * nx + p.v.z * nz; if (k < 0) { p.v.x -= 1.5 * k * nx; p.v.z -= 1.5 * k * nz; } o.x = q.x; o.z = q.z; } }
+      if (!here.arena) { const q = here.clamp(o.x, o.z, .2, o.y - .3), dx = q.x - o.x, dz = q.z - o.z, n = Math.hypot(dx, dz); if (n > 1e-4) { const nx = dx / n, nz = dz / n, k = p.v.x * nx + p.v.z * nz; if (k < 0) { p.v.x -= 1.5 * k * nx; p.v.z -= 1.5 * k * nz; } o.x = q.x; o.z = q.z; } }
       else if (d > R - .2) { const nx = o.x / d, nz = o.z / d, k = p.v.x * nx + p.v.z * nz; if (k > 0) { p.v.x -= 1.5 * k * nx; p.v.z -= 1.5 * k * nz; } o.x = nx * (R - .2); o.z = nz * (R - .2); if (gore && p.wet && k > 2) spray(o, 6, 2); }
       if (here.arena) for (const b of BLOCKS) { const dx = o.x - b.x, dz = o.z - b.z, q = Math.hypot(dx, dz) || 1; if (o.y < b.h - .1 && q < b.r + p.r) { o.x = b.x + dx / q * (b.r + p.r); o.z = b.z + dz / q * (b.r + p.r); } }
       if (gore && p.wet && (p.drip -= dt) < 0) { p.drip = .05 + Math.random() * .05; if (o.y > g + .1) spray(o, 1, .6); else floor.stamp(o.x, o.z, .35 + p.r * 1.6); }

@@ -44,7 +44,19 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 
 ## Map
 
-Knockout Cay von ChatGPT (nach `map-prompt.md`): neun Viertel von Paw Plaza bis Rumble Ruins. Daten in `js/royale/map-data.js`, Optik in `js/royale/map-view.js`, eingehängt über `map.js` und `look.js`. Die Platzhalter-Insel (`stub-map.js`) bleibt als Ersatz liegen. `royale-map.html` zeigt die Map allein.
+Eigene Insel, rund 600 m breit, mit Biomen von Stadt, Wiese, Strand, Wüste und Schnee bis zu Vulkan, Pilzsumpf und Fleischland. Nichts steht im Raster: Paw City ist ein Pfotenabdruck aus krummen Straßen, und Häuser, Autos und Kleinkram werden mit festem Startwert zufällig an die Wege gestellt. Wahrzeichen: Jahrmarkt, Ufo-Absturz, Riesengerippe, Riesenente. Sprungpilze und Trampoline schleudern Spieler hoch.
+
+- `land.js`: Gelände, Biome, Fluss, Buchten, Straßen (`ROADS`, Stadtstraßen mit `city`, Feldwege mit `dirt`).
+- `map-data.js`: Häuser, Orte, Truhen, Hindernisse, Wegenetz der Bots. Rein rechnerisch, läuft auf Server und Client gleich.
+- `ground.js`, `houses.js`, `things.js`, `wonders.js`, `chest.js`, `pen.js`, `map-view.js`: nur Optik.
+
+Die Insel selbst ist in jeder Runde gleich. Aus der Zahl `roll` der Runde folgen fehlende Truhen (etwa 30 %), der Hotspot mit bester Beute und der Himmel; die Zone zieht zufällig zur Seite. So sehen alle Spieler dasselbe, ohne dass mehr übertragen wird.
+
+Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgelöst. Die Testseite `royale-map.html` gehört noch zu ihr. Die Platzhalter-Insel (`stub-map.js`) bleibt als Ersatz im Ordner.
+
+## Zielen
+
+Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle Royale zielt jeder selbst.
 
 ## Offen für später
 
