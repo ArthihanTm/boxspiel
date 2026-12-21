@@ -6,6 +6,11 @@ import { WEAPONS, MODES, ENDS, RULES, DEFAULTS, cleanGoal, isTime, weaponId } fr
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
 import { armBots, cleanFits, tidyFits } from '../js/brawl/perks.js';
+import { BOXERS } from '../js/roster.js';
+import { use } from '../js/brawl/place.js';
+import { createRoyale, ROYALE } from '../js/royale/rules.js';
+import { createRoyaleBot } from '../js/royale/bots.js';
+import { forPlayer, focus, RATE, SEE } from '../js/royale/wire.js';
 
 const DT = 1 / 60, HELD = 3; // Bits für Angriff und Sprint gelten, solange sie gehalten werden
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -13,7 +18,7 @@ const makeCode = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphab
 const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 * 1024) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) : '') || 'Gladiator';
 
-export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } = {}) {
+export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, royaleWait = 30000 } = {}) {
   const rooms = new Map(), tokens = new Map();
   const humans = room => room.seats.filter(p => p);
   const online = room => humans(room).filter(p => p.ws);
@@ -39,7 +44,21 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
     for (const p of humans(room)) { tokens.delete(p.token); if (p.ws) { p.ws.player = null; p.ws.close(1000); } }
     rooms.delete(room.code);
   }
+  // Battle Royale: jeder sieht nur seine Umgebung
+  const stateFor = (room, p) => room.royale ? forPlayer(snapshot(room.match), focus(room.match, p.seat, p.watch)) : snapshot(room.match);
+  function beginRoyale(room) {
+    const seed = randomInt(2 ** 32), base = botNames(8, seed);
+    const players = room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, bot: !p.ws }
+      : { name: base[i % 8] + (i >= 8 ? ' ' + (1 + Math.floor(i / 8)) : ''), skin: randomInt(BOXERS.length), bot: true });
+    room.match = createRoyale({ players, seed });
+    room.match.key = randomBytes(6).toString('hex');
+    room.bots = players.map((_, i) => createRoyaleBot(room.options.level, seed + i + 1));
+    room.events = []; room.over = 0;
+    for (const p of humans(room)) p.input = { b: 0 };
+    for (const p of online(room)) send(p.ws, { type: 'start', state: stateFor(room, p) });
+  }
   function begin(room) {
+    if (room.royale) return beginRoyale(room);
     const { options } = room, seed = randomInt(2 ** 32), names = botNames(SEATS, seed);
     room.strict = !options.fill;
     const count = options.mode === 'team' ? SEATS : Math.max(options.size, humans(room).length);
@@ -59,6 +78,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
     broadcast(room, { type: 'start', state: snapshot(room.match) });
   }
   function simulate(room) {
+    use(room.match.place); // Bots vor dem Schritt brauchen schon den richtigen Ort
     const m = room.match, inputs = m.fighters.map((_, i) => {
       const p = room.seats[i];
       if (!p?.ws) return room.bots[i](m, i, DT);
@@ -67,14 +87,26 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
       return input;
     });
     room.events.push(...step(m, inputs, DT));
-    if (m.tick % 3 === 0 && m.phase !== 'end' || room.events.some(e => e.type === 'end')) {
+    if (room.royale) shareRoyale(room);
+    else if (m.tick % 3 === 0 && m.phase !== 'end' || room.events.some(e => e.type === 'end')) {
       broadcast(room, { type: 'state', state: snapshot(m), events: room.events });
       room.events = [];
     }
     if (m.phase === 'end') {
       room.over ||= Date.now() + after;
-      if (Date.now() > room.over) { room.match = null; room.begin = Date.now() + wait; if (room.open) shuffle(room); info(room); }
+      if (Date.now() > room.over) { room.match = null; room.begin = Date.now() + (room.royale ? royaleWait : wait); if (room.open && !room.royale) shuffle(room); info(room); }
     }
+  }
+  const SHARED = new Set(['kill', 'left', 'end', 'spawn', 'warning', 'event', 'calm', 'zone', 'final']);
+  function shareRoyale(room) {
+    const m = room.match, ended = room.events.some(e => e.type === 'end');
+    if (m.phase === 'end' && !ended || m.tick % RATE && !ended) return;
+    const base = snapshot(m);
+    for (const p of online(room)) {
+      const at = focus(m, p.seat, p.watch), near = e => e.who === undefined && e.x === undefined || SHARED.has(e.type) || Math.hypot((e.x ?? m.fighters[e.who]?.x) - at.x, (e.z ?? m.fighters[e.who]?.z) - at.z) < SEE + 20;
+      send(p.ws, { type: 'state', state: forPlayer(base, at), events: room.events.filter(near) });
+    }
+    room.events = [];
   }
 
   function assign(ws, room, msg) {
@@ -85,7 +117,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
     const f = room.match?.fighters[seat];
     if (f && !room.strict) { // Nachzügler übernehmen einen Bot, ohne Bots warten sie auf den nächsten Kampf
       reskin(f, p.skin); room.match.fits[seat] = cleanFits(p.perks); Object.assign(f, { bot: false, name: p.name, pick: p.weapon, before: f.kills });
-      send(ws, { type: 'start', state: snapshot(room.match), late: true });
+      send(ws, { type: 'start', state: stateFor(room, p), late: true });
     }
     info(room);
   }
@@ -104,7 +136,8 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
     const p = ws.player, error = reason => send(ws, { type: 'error', reason });
     if (p) {
       const { room } = p, host = online(room)[0] === p;
-      if (msg.type === 'input') { p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & 255 : 0) }; return; }
+      if (msg.type === 'input') { p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & (room.royale ? 511 : 255) : 0), s: room.royale ? msg.s : undefined }; return; }
+      if (msg.type === 'watch' && room.royale && Number.isInteger(msg.id)) { p.watch = msg.id; return; }
       if (msg.type === 'leave') { away(p, true); ws.close(1000); return; }
       if (msg.type === 'pick') {
         p.weapon = weaponId(msg.weapon); if ('skin' in msg && !room.match) p.skin = skinId(msg.skin);
@@ -135,7 +168,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
       const f = back.room.match?.fighters[back.seat];
       if (f && !f.gone) {
         f.bot = false;
-        send(ws, { type: 'start', state: snapshot(back.room.match), late: true });
+        send(ws, { type: 'start', state: stateFor(back.room, back), late: true });
       }
       return info(back.room);
     }
@@ -145,17 +178,19 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000 } 
       if (!room.seats.includes(null)) return error('taken');
       return assign(ws, room, msg);
     }
-    if (msg.type !== 'create' && msg.type !== 'search') return;
-    const open = msg.type === 'search';
-    if (open) {
-      const room = [...rooms.values()].find(r => r.open && r.seats.includes(null) && r.match?.phase !== 'end');
+    if (msg.type !== 'create' && msg.type !== 'search' && msg.type !== 'royale') return;
+    const open = msg.type !== 'create', royale = msg.type === 'royale';
+    if (open) { // Battle Royale: Nachzügler nur, solange es noch Respawns gibt
+      const room = [...rooms.values()].find(r => r.open && !!r.royale === royale && r.seats.includes(null) && (royale ? !r.match || r.match.phase !== 'end' && r.match.t < ROYALE.reload - 60 : r.match?.phase !== 'end'));
       if (room) return assign(ws, room, msg);
     }
     if (rooms.size >= 128) return error('full');
     let code;
     do { code = makeCode(); } while (rooms.has(code));
-    const room = { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', end: 'time', goal: 15, time: 180, level: 'mittel', fill: true, size: SEATS, ...DEFAULTS }, match: null, begin: Date.now() + wait, events: [] };
-    if (open) shuffle(room);
+    const room = royale
+      ? { code, open, royale, seats: Array(ROYALE.seats).fill(null), options: { mode: 'royale', level: 'mittel', fill: true, size: ROYALE.seats }, match: null, begin: Date.now() + royaleWait, events: [] }
+      : { code, open, seats: Array(SEATS).fill(null), options: { mode: 'ffa', end: 'time', goal: 15, time: 180, level: 'mittel', fill: true, size: SEATS, ...DEFAULTS }, match: null, begin: Date.now() + wait, events: [] };
+    if (open && !royale) shuffle(room);
     rooms.set(code, room);
     assign(ws, room, msg);
   }
