@@ -1,4 +1,5 @@
 // Blut, Innereien, Rauch und Feuer. Reine Darstellung, keine Spielregeln.
+import { here } from './place.js';
 import { T, V, C, group, canvasTex, clamp } from '../art.js';
 import { makeRng } from '../rng.js';
 import { BLOCKS, R, groundAt } from './sim.js';
@@ -30,7 +31,7 @@ function stamper(target) {
   // Altes Blut trocknet langsam weg, sonst wäre nach einer Minute alles rot
   const fade = new T.Scene(); fade.add(new T.Mesh(new T.PlaneGeometry(SPREAD * 2, SPREAD * 2), new T.MeshBasicMaterial({ color: new T.Color(1 / 255, 1 / 255, 0), transparent: true, blending: T.CustomBlending, blendEquation: T.ReverseSubtractEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, depthTest: false, depthWrite: false })));
   return {
-    stamp(x, z, size, kind = 'blood', stretch = 1, angle = Math.random() * 6.3) { if (queue.length < 1500 && Math.hypot(x, z) < R + .6) queue.push([x, z, size, kind, stretch, angle]); },
+    stamp(x, z, size, kind = 'blood', stretch = 1, angle = Math.random() * 6.3) { if (queue.length < 1500 && here.stains(x, z)) queue.push([x, z, size, kind, stretch, angle]); },
     clear() { queue.length = 0; wipe = true; },
     flush(renderer, dt) {
       dry += dt; const fading = dry > .3; if (fading) dry = 0;
@@ -168,8 +169,9 @@ export function makeGore(scene, target) {
       p.v.y -= 15 * dt; o.addScaledVector(p.v, dt);
       p.obj.rotation.x += p.w.x * dt; p.obj.rotation.y += p.w.y * dt; p.obj.rotation.z += p.w.z * dt;
       const d = Math.hypot(o.x, o.z);
-      if (d > R - .2) { const nx = o.x / d, nz = o.z / d, k = p.v.x * nx + p.v.z * nz; if (k > 0) { p.v.x -= 1.5 * k * nx; p.v.z -= 1.5 * k * nz; } o.x = nx * (R - .2); o.z = nz * (R - .2); if (gore && p.wet && k > 2) spray(o, 6, 2); }
-      for (const b of BLOCKS) { const dx = o.x - b.x, dz = o.z - b.z, q = Math.hypot(dx, dz) || 1; if (o.y < b.h - .1 && q < b.r + p.r) { o.x = b.x + dx / q * (b.r + p.r); o.z = b.z + dz / q * (b.r + p.r); } }
+      if (!here.arena) { const q = here.clamp(o.x, o.z, .2), dx = q.x - o.x, dz = q.z - o.z, n = Math.hypot(dx, dz); if (n > 1e-4) { const nx = dx / n, nz = dz / n, k = p.v.x * nx + p.v.z * nz; if (k < 0) { p.v.x -= 1.5 * k * nx; p.v.z -= 1.5 * k * nz; } o.x = q.x; o.z = q.z; } }
+      else if (d > R - .2) { const nx = o.x / d, nz = o.z / d, k = p.v.x * nx + p.v.z * nz; if (k > 0) { p.v.x -= 1.5 * k * nx; p.v.z -= 1.5 * k * nz; } o.x = nx * (R - .2); o.z = nz * (R - .2); if (gore && p.wet && k > 2) spray(o, 6, 2); }
+      if (here.arena) for (const b of BLOCKS) { const dx = o.x - b.x, dz = o.z - b.z, q = Math.hypot(dx, dz) || 1; if (o.y < b.h - .1 && q < b.r + p.r) { o.x = b.x + dx / q * (b.r + p.r); o.z = b.z + dz / q * (b.r + p.r); } }
       if (gore && p.wet && (p.drip -= dt) < 0) { p.drip = .05 + Math.random() * .05; if (o.y > g + .1) spray(o, 1, .6); else floor.stamp(o.x, o.z, .35 + p.r * 1.6); }
       if (o.y < g) {
         o.y = g;

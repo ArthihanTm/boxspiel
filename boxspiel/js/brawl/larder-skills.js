@@ -1,11 +1,13 @@
 // Dritte Waffenlieferung. Die meisten dieser Waffen haben statt einer Fähigkeit eine Wirkung, die von selbst läuft (abi.passive).
+import { here } from './place.js';
 import { WEAPONS, indexOf } from './weapons.js';
 import { aimAt, blast, enemies, full, groundAt, hurt, melee, put, wound, SPIN, R } from './sim.js';
 import { ahead, cast, channel, rotate, shoot } from './skills.js';
 import { curse } from './arsenal-skills.js';
 
 const idOf = f => WEAPONS[f.weapon].id, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const inside = (x, z, r = R - 1) => { const k = Math.min(1, r / (Math.hypot(x, z) || 1)); return { x: x * k, z: z * k }; };
+// Punkt bis kurz vor den Rand des Kampfplatzes zurückholen
+const inside = (x, z, margin = 1) => here.clamp(x, z, margin);
 export const FREEZE = 4, ORBIT = 5, VENOM = 6, COPY = .3; // Treffer bis zum Einfrieren, kreisende Teile, Giftstapel, Anteil des Spiegelbilds
 const THAW = 2.5; // so lange nach dem Auftauen friert niemand wieder ein
 
@@ -105,7 +107,7 @@ export function landed(m, a, f, o, dmg, emit) {
 }
 // Das Spiegelbild steht auf der anderen Seite des Opfers und schlägt kurz nach seinem Besitzer zu
 function reflect(m, a, f, dmg, wait, emit, turn = 0) {
-  const q = Math.atan2(f.x - a.x, f.z - a.z) + turn, at = inside(f.x + Math.sin(q) * 1.6, f.z + Math.cos(q) * 1.6, R - .5);
+  const q = Math.atan2(f.x - a.x, f.z - a.z) + turn, at = inside(f.x + Math.sin(q) * 1.6, f.z + Math.cos(q) * 1.6, .5);
   put(m, 'zones', { kind: 'reflect', by: a.id, weapon: a.weapon, skin: a.skin, to: f.id, ...at, y: groundAt(at.x, at.z, f.y + .4), yaw: Math.atan2(f.x - at.x, f.z - at.z), t: 0, time: wait + .3, wait, dmg });
 }
 // Wer mit diesen Waffen tötet oder zuschaut, wie Teile fliegen

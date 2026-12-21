@@ -11,7 +11,9 @@ import { reviveAt, setupPractice, stepPractice } from './practice.js';
 import { cleanFits } from './perks.js';
 import * as perk from './perk-rules.js';
 
-export const SPIN = Math.PI * 2, R = 17, GATE = 15.2, SEATS = 4;
+import { here, R, GATE, BLOCKS } from './place.js';
+export { R, GATE, BLOCKS };
+export const SPIN = Math.PI * 2, SEATS = 4;
 // Der Countdown läuft beim Einlaufen. Ist man drin, beginnt der Kampf.
 export const INTRO = 3.4, WALK = 2.6, RESPAWN = 2.6;
 export const MOVE = { walk: 4.7, sprint: 7.8, jump: 7.2, gravity: 19, radius: .42 };
@@ -22,19 +24,9 @@ export const ARMS = 3, LEGS = 12, EYES = 48;
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
-// Runde Hindernisse. Niedrige kann man betreten.
-export const BLOCKS = [{ x: 0, z: 0, r: 3.1, h: .7 }];
-for (let i = 0; i < 4; i++) {
-  const a = (i + .5) * Math.PI / 2, b = a + .42;
-  BLOCKS.push({ x: Math.sin(a) * 10.5, z: Math.cos(a) * 10.5, r: .95, h: 6 });
-  BLOCKS.push({ x: Math.sin(b) * 7, z: Math.cos(b) * 7, r: 1.25, h: 1 });
-}
 export const gateAngle = i => i * Math.PI / 2;
-export const groundAt = (x, z, y) => {
-  let h = 0;
-  for (const b of BLOCKS) if (y >= b.h - .3 && Math.hypot(x - b.x, z - b.z) < b.r + .15) h = Math.max(h, b.h);
-  return h;
-};
+// Boden unter einem Punkt, je nach Ort (Arena oder Battle-Royale-Map)
+export const groundAt = (x, z, y) => here.ground(x, z, y);
 
 const IDLE = Object.freeze({ move: [0, 0] });
 export function cleanInput(d) {
@@ -272,15 +264,7 @@ function move(m, f, input, dt, ev, emit) {
   } else if (f.y > ground + .12) f.air = true;
 }
 
-function collide(m, f) {
-  for (const b of BLOCKS) {
-    if (f.y >= b.h - .3) continue;
-    const dx = f.x - b.x, dz = f.z - b.z, d = Math.hypot(dx, dz) || 1e-6, min = b.r + MOVE.radius;
-    if (d < min) { f.x = b.x + dx / d * min; f.z = b.z + dz / d * min; }
-  }
-  const d = Math.hypot(f.x, f.z), max = R - MOVE.radius;
-  if (d > max && !(m.phase === 'intro')) { f.x *= max / d; f.z *= max / d; }
-}
+function collide(m, f) { here.push(f, m.phase === 'intro'); }
 function separate(m) {
   const list = m.fighters.filter(f => f.alive);
   for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
@@ -450,9 +434,9 @@ function stepShots(m, dt, emit) {
     if (s.grav) s.vy -= s.grav * dt;
     s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
     if (s.roll) { // rollt oder läuft auf dem Boden und über niedrige Hindernisse
-      const floor = s.roll + BLOCKS.reduce((h, b) => b.h < 2 && Math.hypot(s.x - b.x, s.z - b.z) < b.r ? Math.max(h, b.h) : h, 0), d = Math.hypot(s.x, s.z);
+      const floor = s.roll + (here.arena ? BLOCKS.reduce((h, b) => b.h < 2 && Math.hypot(s.x - b.x, s.z - b.z) < b.r ? Math.max(h, b.h) : h, 0) : here.ground(s.x, s.z, s.y - s.roll + .6));
       if (s.home || s.y < floor) { s.y = floor; s.vy = 0; }
-      if (s.home && d > R - .5) { s.x *= (R - .5) / d; s.z *= (R - .5) / d; }
+      if (s.home && !here.inside(s.x, s.z, .5)) Object.assign(s, here.clamp(s.x, s.z, .5));
     }
     for (const f of enemies(m, owner)) {
       if (s.hit[f.id] || Math.hypot(f.x - s.x, f.z - s.z) > s.r + MOVE.radius * size(f) || s.y < f.y - .15 || s.y > f.y + 2 * size(f)) continue;
@@ -474,7 +458,7 @@ function stepShots(m, dt, emit) {
       if (s.chain && !--s.chain) return false;
       if (!s.pierce) return false;
     }
-    const wall = Math.hypot(s.x, s.z) > R - .2, block = !s.plow && BLOCKS.find(b => s.y < b.h && !(s.roll && b.h < 2) && Math.hypot(s.x - b.x, s.z - b.z) < b.r);
+    const { wall, block } = here.arena ? arenaHit(s) : here.hit(s);
     if (s.bounce) {
       if (wall || block) { // an der Fläche spiegeln
         const cx = wall ? 0 : block.x, cz = wall ? 0 : block.z, d = Math.hypot(s.x - cx, s.z - cz) || 1, nx = (s.x - cx) / d, nz = (s.z - cz) / d;
@@ -491,6 +475,10 @@ function stepShots(m, dt, emit) {
     if (s.boom) explode(m, s, emit);
     return false;
   });
+}
+// Trifft ein Geschoss den Ring (wall) oder eine Säule (block)? Andere Orte liefern dasselbe über hit().
+function arenaHit(s) {
+  return { wall: Math.hypot(s.x, s.z) > R - .2, block: !s.plow && BLOCKS.find(b => s.y < b.h && !(s.roll && b.h < 2) && Math.hypot(s.x - b.x, s.z - b.z) < b.r) };
 }
 function explode(m, s, emit) {
   emit('boom', { kind: s.kind, x: s.x, y: s.y, z: s.z, r: s.boom });

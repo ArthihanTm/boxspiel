@@ -1,4 +1,5 @@
 // Tastatur, Maus und Touch für die Arena. Liefert dieselben Eingaben wie ein Bot.
+import { here } from './place.js';
 import { $ } from '../menu.js';
 import { clamp } from '../art.js';
 import { BLOCKS } from './sim.js';
@@ -12,7 +13,7 @@ const EYE = 1.62, HAND = 1.25, FAR = 14;
 export function pathAssist(f, yaw, move, foe) {
   const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), n = Math.hypot(...move); let heading = yaw - Math.atan2(move[0], move[1]), jump = false;
   if (n < .2) return { move, jump };
-  for (const b of BLOCKS) {
+  for (const b of here.posts) {
     const dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), gap = d - b.r, off = turn(Math.atan2(dx, dz) - heading);
     if (f.y >= b.h - .3 || gap > 1.4 || Math.abs(off) > 1.2 || foe && Math.hypot(foe.x - f.x, foe.z - f.z) < gap + .4) continue;
     if (b.h < 1.1) jump ||= gap < 1; else heading += (off > 0 ? -1 : 1) * (1.45 - Math.abs(off));
@@ -30,10 +31,7 @@ export function aimPull(f, yaw, pitch, foes, reach) {
     if (d > reach || d < .2) continue;
     const off = Math.atan2(Math.sin(a), Math.cos(a)), near = 1 - Math.abs(off) / Math.min(.55, .13 + 1.15 / d);
     if (near <= (best?.near ?? 0)) continue;
-    const hidden = BLOCKS.some(b => {
-      const t = ((b.x - f.x) * dx + (b.z - f.z) * dz) / (d * d);
-      return b.h > 2 && t > 0 && t < 1 && Math.hypot(f.x + dx * t - b.x, f.z + dz * t - b.z) < b.r;
-    });
+    const hidden = here.hidden(f, o);
     if (!hidden) best = { near, off, lift: clamp(Math.atan2(o.y + 1.15 - f.y - EYE, Math.max(1, d)), -.7, .7) - pitch };
   }
   return best;

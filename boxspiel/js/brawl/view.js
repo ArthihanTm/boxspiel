@@ -17,6 +17,7 @@ import { perkView } from './perk-view.js';
 import { PERKS } from './perks.js';
 import { perkModel } from './perk-icons.js';
 import { BLOCKS, R, SEATS, size } from './sim.js';
+import { here } from './place.js';
 
 const TAU = Math.PI * 2, Y = V(0, 1, 0), rand = (a = 1) => (Math.random() - .5) * 2 * a;
 const flat = (color, opacity = 1, o = {}) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: T.DoubleSide, ...o });
@@ -56,7 +57,11 @@ export function createView(canvas, first = []) {
     while (shots && performance.now() < end) if (shots.next().done) shots = null;
   }
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1.5, .08, 150), target = stains();
-  const world = makeWorld(scene, target.texture), gore = makeGore(scene, target);
+  // Die Arena ist der Standard. Ein anderer Ort (Battle Royale) bringt eine eigene Welt mit
+  // denselben Aufrufen mit, die Effekte sprechen immer mit world.
+  const arena = makeWorld(scene, target.texture), gore = makeGore(scene, target);
+  let stage3d = arena, far = 150;
+  const world = { cheer: x => stage3d.cheer(x), flash: x => stage3d.flash(x), openGate: yaw => stage3d.openGate?.(yaw), update: (...a) => stage3d.update(...a) };
   const actors = Array.from({ length: SEATS }, () => gladiator(scene)), corpses = [];
   const hands = makeHands();
   const stage = makeStage();
@@ -64,11 +69,14 @@ export function createView(canvas, first = []) {
   const eye = V(0, 3, 8), look = V(0, 1, 0), tmp = V(), tmp2 = V(), right = V(), shade = new T.Color();
 
   // Schatten und farbiger Ring unter jedem Kämpfer
-  const marks = actors.map(() => {
+  const mark = () => {
     const g = group(scene), s = new T.Mesh(new T.CircleGeometry(.62, 24), flat(0x2a1840, .42)), ring = new T.Mesh(new T.RingGeometry(.6, .72, 32), flat(0xffffff, .85));
     for (const m of [s, ring]) { m.rotation.x = -Math.PI / 2; g.add(m); } ring.position.y = .004;
     return { g, ring };
-  });
+  };
+  const marks = actors.map(mark);
+  // Mehr Kämpfer als Plätze in der Arena: Figuren erst bei Bedarf bauen
+  function enough(n) { while (actors.length < n) { actors.push(gladiator(scene)); marks.push(mark()); } }
   const prize = crown(scene); prize.visible = false;
 
   // Wiederverwendbare Objekte je Art
@@ -291,7 +299,7 @@ export function createView(canvas, first = []) {
     roll = lerp(roll, lean * soft, 1 - Math.exp(-16 * dt));
     fov = lerp(fov, (f.sprint ? 80 : 72) + (f.ch?.kind === 'rush' ? 12 : 0), 1 - Math.exp(-8 * dt));
   }
-  const clear = (x, y, z) => Math.hypot(x, z) < R - .2 && y > .25 && !BLOCKS.some(b => y < b.h + .2 && Math.hypot(x - b.x, z - b.z) < b.r + .25);
+  const clear = (x, y, z) => here.open(x, y, z);
   // Wiederholung: schräg hinter dem Sieger, sein Opfer im Blick
   let film = 0;
   function shoot(m, c, dt, snap) {
@@ -318,7 +326,7 @@ export function createView(canvas, first = []) {
     const open = q => clear(at.x - sy * cp * q, at.y - sp * q + .25, at.z - cy * cp * q);
     while (d < dist && open(d + .12)) d += .12; // von der Figur aus nach hinten tasten
     tmp2.set(at.x - sy * cp * d, Math.max(.3, at.y - sp * d + .25), at.z - cy * cp * d);
-    const out = Math.hypot(tmp2.x, tmp2.z); if (out > R - .2) { tmp2.x *= (R - .2) / out; tmp2.z *= (R - .2) / out; }
+    if (!here.inside(tmp2.x, tmp2.z, .2)) { const q = here.clamp(tmp2.x, tmp2.z, .2); tmp2.x = q.x; tmp2.z = q.z; }
     eye.lerp(tmp2, 1 - Math.exp(-5 * dt));
     look.set(eye.x + sy * cp, eye.y + sp, eye.z + cy * cp);
     if (m.fighters[o.killer]?.alive) { const e = m.fighters[o.killer]; look.copy(eye).add(tmp.set(e.x, e.y + 1.1, e.z).sub(eye).setLength(1).lerp(tmp2.set(sy * cp, sp, cy * cp), .45)); }
@@ -346,7 +354,7 @@ export function createView(canvas, first = []) {
     cam.fov = cam.aspect < 1 ? fov + (first ? 10 : 16) : fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     if (first) hands.worldMuzzle(cam, actors[own].muzzle);
     for (let i = fx.length; i--;) { const e = fx[i]; e.t += dt; const k = e.t / e.life; if (k >= 1) { scene.remove(e.o); e.o.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); fx.splice(i, 1); } else e.step(e.o, k); }
-    for (const b of BLOCKS) if (b.h > 2 && Math.random() < dt * 22) gore.puff(tmp.set(b.x + rand(.3), b.h + .4, b.z + rand(.3)), 1, { ramp: FIRE, speed: .3, y: 1.6, size: .42, life: .6, rise: 2 });
+    if (here.arena) for (const b of BLOCKS) if (b.h > 2 && Math.random() < dt * 22) gore.puff(tmp.set(b.x + rand(.3), b.h + .4, b.z + rand(.3)), 1, { ramp: FIRE, speed: .3, y: 1.6, size: .42, life: .6, rise: 2 });
     world.update(dt, time, kind, dir, intro, eye, calm); gore.update(dt); gore.flush(renderer, dt);
     renderer.render(scene, cam); if (first) hands.render(renderer); prepare();
   }
@@ -355,14 +363,15 @@ export function createView(canvas, first = []) {
     if (lobby || needsResize()) resize();
     time += dt;
     const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1;
+    enough(m.fighters.length);
     const thrown = drawWorld(m, dt);
     actors.forEach((a, i) => {
-      const f = m.fighters[i], k = marks[i]; if (!f) { a.holder.visible = k.g.visible = false; return; }
+      const f = m.fighters[i], k = marks[i]; if (!f || f.far) { a.holder.visible = k.g.visible = false; return; }
       const c = f.alive ? (corpses[i] && gore.remains(corpses[i].f, corpses[i].how, corpses[i].lost, V(corpses[i].f.x, .4, corpses[i].f.z)), corpses[i] = null) : corpse(i, dt);
       const cheer = ended && m.result?.winners.includes(i);
       a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: f.dummy || thrown.has(i) }); if (i === own || f.alive && (f.ch?.kind === 'pouch' || f.ch?.truck)) a.holder.visible = false;
       k.g.visible = f.alive; k.g.position.set(f.x, (f.ground ?? 0) + .02, f.z);
-      const under = BLOCKS.reduce((h, b) => f.y >= b.h - .3 && Math.hypot(f.x - b.x, f.z - b.z) < b.r + .15 ? Math.max(h, b.h) : h, 0); k.g.position.y = under + .02;
+      const under = here.ground(f.x, f.z, f.y); k.g.position.y = under + .02;
       k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i]); k.ring.visible = i !== me;
     });
     prize.visible = !!m.crown && m.phase !== 'intro';
@@ -371,7 +380,7 @@ export function createView(canvas, first = []) {
       if (king && king.id === own) prize.visible = false; prize.rotation.y = time * 2; prize.scale.setScalar(king?.alive ? 1 : 1.8);
       if (prize.visible && Math.random() < dt * 12) gore.puff(prize.position, 1, { ramp: [C.yellow, 0xffffff, 0xffec9c], speed: 1, size: .06, life: .6, grow: false });
     }
-    if (ended) { const w = m.fighters[m.result.winners[0] ?? me], a = time * .35; tmp.set(w.x + Math.sin(a) * 4.6, 2.5, w.z + Math.cos(a) * 4.6); const r = Math.hypot(tmp.x, tmp.z); if (r > R - .3) { tmp.x *= (R - .3) / r; tmp.z *= (R - .3) / r; } eye.lerp(tmp, 1 - Math.exp(-3 * dt)); look.lerp(tmp2.set(w.x, w.y + 1.2, w.z), 1 - Math.exp(-6 * dt)); fov = lerp(fov, 55, .05); }
+    if (ended) { const w = m.fighters[m.result.winners[0] ?? me], a = time * .35; tmp.set(w.x + Math.sin(a) * 4.6, 2.5, w.z + Math.cos(a) * 4.6); if (!here.inside(tmp.x, tmp.z, .3)) { const q = here.clamp(tmp.x, tmp.z, .3); tmp.x = q.x; tmp.z = q.z; } eye.lerp(tmp, 1 - Math.exp(-3 * dt)); look.lerp(tmp2.set(w.x, w.y + 1.2, w.z), 1 - Math.exp(-6 * dt)); fov = lerp(fov, 55, .05); }
     else if (o.film) shoot(m, o.film, dt, o.snap);
     else follow(m, me, aim, dt, o);
     if (first) {
@@ -405,7 +414,13 @@ export function createView(canvas, first = []) {
   }
   const screen = V();
   return {
-    draw, menu, develop, needsResize, onEvent, watchSpeed, renderer, eye, cam,
+    draw, menu, develop, needsResize, onEvent, watchSpeed, renderer, eye, cam, scene, gore,
+    // Anderer Ort: eigene Welt zeigen und weiter sehen. Ohne Angabe wieder die Arena.
+    setStage(other = null, distance = 150) {
+      const next = other ?? arena; if (next === stage3d) return;
+      stage3d.root.visible = false; next.root.visible = true; stage3d = next;
+      far = distance; cam.far = far; cam.updateProjectionMatrix();
+    },
     taunt() { still = null; stage.taunt(); }, swing: i => stage.swing(i, calm), whenHit: stage.whenHit,
     reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),

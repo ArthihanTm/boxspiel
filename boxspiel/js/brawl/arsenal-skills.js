@@ -1,4 +1,5 @@
 // Angriffe, Fähigkeiten und Ultimates der zweiten Waffenlieferung, dazu Flüche wie Blindheit oder Furcht.
+import { here } from './place.js';
 import { WEAPONS } from './weapons.js';
 import { aimAt, blast, enemies, groundAt, hurt, melee, put, sever, untouchable, SPIN, R, BLOCKS, full } from './sim.js';
 import { astray } from './larder-skills.js';
@@ -6,7 +7,8 @@ import { ahead, cast, channel, onTarget, rotate, shoot, shot, wave } from './ski
 
 const idOf = f => WEAPONS[f.weapon].id, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
-const inside = (x, z, r = R - 1) => { const k = Math.min(1, r / (Math.hypot(x, z) || 1)); return { x: x * k, z: z * k }; };
+// Punkt bis kurz vor den Rand des Kampfplatzes zurückholen
+const inside = (x, z, margin = 1) => here.clamp(x, z, margin);
 
 // --- Flüche: laufen von selbst ab und stehen nur im Zustand, solange sie wirken ---
 export const CURSES = ['blind', 'root', 'fear', 'dizzy', 'float', 'pain', 'frozen', 'miss'];
@@ -38,11 +40,7 @@ export function bewitched(m, f, input) {
 }
 
 // Säulen schützen vor dem Mond
-export const sheltered = (at, f) => BLOCKS.some(b => {
-  if (b.h < 2) return false;
-  const dx = f.x - at.x, dz = f.z - at.z, l = dx * dx + dz * dz || 1, k = ((b.x - at.x) * dx + (b.z - at.z) * dz) / l;
-  return k > 0 && k < 1 && Math.hypot(at.x + dx * k - b.x, at.z + dz * k - b.z) < b.r + .1;
-});
+export const sheltered = (at, f) => here.shelter(at, f);
 
 // --- Normale Angriffe. Gibt zurück, ob die Waffe hier zu Hause ist. ---
 export function fireNew(m, f, a, emit) {
