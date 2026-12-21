@@ -1,2 +1,2 @@
-// Die Optik zur Map aus map.js. Ist die richtige Map fertig, zeigt diese Zeile auf './map-view.js'.
-export { buildMap } from './stub-map-view.js';
+// Die Optik bleibt im Browser, damit der Server kein Three.js lädt.
+export { buildMap } from './map-view.js';

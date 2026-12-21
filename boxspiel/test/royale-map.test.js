@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-import { MAP, inside, blocked, pushOut, groundAt } from '../js/royale/map-data.js';
+import { MAP, inside, blocked, pushOut, groundAt } from '../js/royale/map.js';
 
 const R = .42, EPS = 1e-5;
 const near = (a, b, note) => assert.ok(Math.abs(a - b) < EPS, `${note}: ${a} vs ${b}`);
@@ -15,6 +15,7 @@ function free(x, z, y, name, radius = R) {
 }
 
 test('Royale map is portable, bounded and uses valid solid dimensions', () => {
+  assert.equal(MAP.id, 'knockout-cay');
   assert.equal(MAP.size, 240);
   assert.deepEqual(JSON.parse(JSON.stringify(MAP)), MAP);
   assert.ok(inside(0, 0) && !inside(120, 120));

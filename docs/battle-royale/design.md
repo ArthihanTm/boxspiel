@@ -19,7 +19,6 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 ## Nicht-Ziele (jetzt)
 
 - Handy-Steuerung für Battle Royale (kommt später).
-- Die endgültige Map. ChatGPT baut sie nach `map-prompt.md`; bis dahin steht eine Platzhalter-Insel.
 
 ## Anti-Ziele
 
@@ -43,8 +42,11 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 - Server (`server/brawl.js`): eigene Royale-Suche getrennt von der Arena, Einstieg bis 1 Minute vor 6:00, 15 Updates pro Sekunde mit gefiltertem Stand (unter 14 KB).
 - Steuerung: `E` öffnet Truhen und nimmt Waffen, `1` bis `3` oder das Mausrad wechseln den Platz.
 
+## Map
+
+Knockout Cay von ChatGPT (nach `map-prompt.md`): neun Viertel von Paw Plaza bis Rumble Ruins. Daten in `js/royale/map-data.js`, Optik in `js/royale/map-view.js`, eingehängt über `map.js` und `look.js`. Die Platzhalter-Insel (`stub-map.js`) bleibt als Ersatz liegen. `royale-map.html` zeigt die Map allein.
+
 ## Offen für später
 
-- ChatGPTs Map in `map.js` und `look.js` einhängen.
 - Handy-Steuerung.
 - Vercel trennt Verbindungen nach 5 Minuten; das Spiel verbindet sich neu und macht weiter. In einer 10-Minuten-Runde gibt es dadurch einmal einen kurzen Ruckler.
