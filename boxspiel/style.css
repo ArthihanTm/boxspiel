@@ -43,6 +43,7 @@ h1,h2,p,dl,dd,fieldset,legend { margin: 0; padding: 0; }
 }
 .yellow { --fill: var(--yellow); --shade: #ee982c; }
 .teal { --fill: #50e0ce; --shade: #21acac; }
+.coral { --fill: #ff8a6b; --shade: #d9573a; }
 .btn.round, .btn.close { padding: 0 0 .11em; width: 54px; min-height: 0; aspect-ratio: 1; border-radius: 50%; font-size: 1.38rem; flex: none; }
 .btn.close { position: absolute; top: 15px; right: 16px; width: 39px; border-width: 2.5px; --lift: 2px; font-size: 1rem; }
 .btn.wide { display: flex; width: 100%; min-height: 55px; margin-top: 16px; font-size: 1.3rem; }

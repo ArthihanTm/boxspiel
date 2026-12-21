@@ -1,10 +1,12 @@
 // Wirkung der Perks im Kampf. sim.js ruft diese Funktionen an wenigen festen Stellen auf.
 // Am Kämpfer stehen perk (Kennung) und lv (Stufe) für die Waffe, die er gerade hält.
+import { here } from './place.js';
 import { PERKS } from './perks.js';
 import { ARMS, PART, R, SPIN, blast, enemies, full, hurt, put } from './sim.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const inside = (x, z, r = R - 1) => { const k = Math.min(1, r / (Math.hypot(x, z) || 1)); return { x: x * k, z: z * k }; };
+// Punkt bis kurz vor den Rand des Kampfplatzes zurückholen
+const inside = (x, z, margin = 1) => here.clamp(x, z, margin);
 const AT = Object.fromEntries(PERKS.map(p => [p.id, p.at]));
 export const has = (f, id) => f.perk === id;
 const value = f => AT[f.perk][f.lv - 1];
@@ -124,7 +126,7 @@ export function died(m, f, a, emit) {
     const q = (i + m.rng() * .6) / 3 * SPIN; put(m, 'zones', { kind: 'candy', by: a.id, what: 'hp', n: value(a), skin: i, ...inside(f.x + Math.sin(q) * 1.6, f.z + Math.cos(q) * 1.6), r: .8, t: 0, time: 9 });
   }
   if (has(a, 'rope')) { // quer zur Schlagrichtung gespannt
-    const q = Math.atan2(f.x - a.x, f.z - a.z) + Math.PI / 2, p = inside(f.x + Math.sin(q) * 2, f.z + Math.cos(q) * 2, R - .6), o = inside(f.x - Math.sin(q) * 2, f.z - Math.cos(q) * 2, R - .6);
+    const q = Math.atan2(f.x - a.x, f.z - a.z) + Math.PI / 2, p = inside(f.x + Math.sin(q) * 2, f.z + Math.cos(q) * 2, .6), o = inside(f.x - Math.sin(q) * 2, f.z - Math.cos(q) * 2, .6);
     put(m, 'zones', { kind: 'rope', by: a.id, x: p.x, z: p.z, x2: o.x, z2: o.z, r: .4, t: 0, time: value(a), hit: {} });
   }
   if (has(a, 'crowd') && a.alive && a.multi >= 2) {

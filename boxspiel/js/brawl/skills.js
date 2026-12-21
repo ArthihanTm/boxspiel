@@ -1,5 +1,6 @@
 // Angriffe, Fähigkeiten und Ultimates aller Waffen.
 import { WEAPONS } from './weapons.js';
+import { here } from './place.js';
 import { aimAt, attackOf, untouchable, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
 import { fireNew, abilityNew, ultimateNew, channelNew } from './arsenal-skills.js';
 import { abilityLarder, channelLarder, fireLarder, skew, ultimateLarder } from './larder-skills.js';
@@ -30,7 +31,7 @@ function ray(m, f, dir, range, dmg, width, pierce, emit, struck) {
   let end = range;
   for (let d = 1; d < range; d += .25) {
     const x = ox + dir.x * d, y = oy + dir.y * d, z = oz + dir.z * d;
-    if (y < 0 || Math.hypot(x, z) > R || BLOCKS.some(b => y < b.h && Math.hypot(x - b.x, z - b.z) < b.r)) { end = d; break; }
+    if (y < 0 || here.solid(x, y, z)) { end = d; break; }
   }
   const hits = [];
   for (const e of enemies(m, f)) {
@@ -73,8 +74,7 @@ export function fire(m, f, emit) {
 }
 
 export function ahead(f, d) {
-  const x = f.x + Math.sin(f.yaw) * d, z = f.z + Math.cos(f.yaw) * d, k = Math.min(1, (R - 1) / (Math.hypot(x, z) || 1));
-  return { x: x * k, z: z * k };
+  return here.clamp(f.x + Math.sin(f.yaw) * d, f.z + Math.cos(f.yaw) * d, 1);
 }
 export const onTarget = (m, f, range, d) => { const { target } = aimAt(m, f, range, .5); return target ? { x: target.x, z: target.z } : ahead(f, d); };
 export const channel = (f, kind, time, o = {}) => { f.ch = { kind, t: 0, time, next: 0, hit: {}, ...o }; };
@@ -104,7 +104,7 @@ export function useAbility(m, f, emit) {
     case 'bees': put(m, 'zones', { kind: 'honey', by: f.id, weapon: f.weapon, ...onTarget(m, f, 10, 5), r: 3.2, t: 0, time: 5, dps: 14 }); cast(f, .3); break;
     case 'guitar': channel(f, 'leap', 2, { r: 3.8, dmg: 58 }); Object.assign(f, { vx: Math.sin(f.yaw) * 10, vz: Math.cos(f.yaw) * 10, vy: 7, air: true, slide: .8 }); break;
     case 'tesla': shoot(m, f, 'orb', aimAt(m, f, 14), { speed: 5.5, dmg: 13, life: 2.6, r: 1, gore: .4, pierce: true, again: .28 }); cast(f, .35); break;
-    case 'gnome': for (const a of [-.6, 0, .6]) { const x = f.x + Math.sin(f.yaw + a) * 3, z = f.z + Math.cos(f.yaw + a) * 3; if (Math.hypot(x, z) < R - .5) put(m, 'zones', { kind: 'mine', by: f.id, weapon: f.weapon, x, z, r: 2.4, t: 0, time: 14, dps: 0, dmg: 60 }); } cast(f, .35); break;
+    case 'gnome': for (const a of [-.6, 0, .6]) { const x = f.x + Math.sin(f.yaw + a) * 3, z = f.z + Math.cos(f.yaw + a) * 3; if (here.inside(x, z, .5)) put(m, 'zones', { kind: 'mine', by: f.id, weapon: f.weapon, x, z, r: 2.4, t: 0, time: 14, dps: 0, dmg: 60 }); } cast(f, .35); break;
     case 'lance': channel(f, 'rush', .7, { speed: 17, every: 0, dmg: 56 }); break;
     case 'bone':
       bones(m, f, aimAt(m, f, 8), 8);
@@ -173,7 +173,7 @@ export function stepChannel(m, f, dt, emit) {
       const k = Math.round(c.t / .5), n = 4 + k * 4, r = 2.4 + k * 2.6;
       for (let i = 0; i < n; i++) {
         const a = i / n * SPIN, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r;
-        if (Math.hypot(x, z) < R) put(m, 'zones', { kind: 'fire', by: f.id, weapon: f.weapon, x, z, r: 1.7, t: 0, time: 2.8, dps: 45 });
+        if (here.inside(x, z)) put(m, 'zones', { kind: 'fire', by: f.id, weapon: f.weapon, x, z, r: 1.7, t: 0, time: 2.8, dps: 45 });
       }
     } break;
     case 'beam': if (pulse(.1)) { const d = aimAt(m, f, 24, .08); Object.assign(c, { x: d.x, y: d.y, z: d.z, d: ray(m, f, d, 26, 14, .5, true, emit) }); } break;

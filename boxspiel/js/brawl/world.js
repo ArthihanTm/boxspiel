@@ -295,4 +295,4 @@ export function makeWorld(scene, decals) {
     },
   };
 }
-export { SPREAD };
+export { SPREAD, sky, weather, LOOK, surface }; // auch für die Battle-Royale-Welt

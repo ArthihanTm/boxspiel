@@ -1,0 +1,52 @@
+# Battle Royale: Design
+
+## Warum
+
+Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine Insel, Truhen, eine schrumpfende Zone und das chaotische Gefühl des Spiels mit Events und verrückten Waffen. Vorbilder sind Warzone und Fortnite Reload. Die Arena bleibt so, wie sie ist.
+
+## Ziele
+
+- 25 Spieler pro Runde. Die Schnellsuche funktioniert wie in der Arena; nach etwa 30 Sekunden füllen Bots die leeren Plätze.
+- Solo-Runde gegen 24 Bots.
+- Absprung mit Gleiten; mit Sprint stürzt man schneller.
+- Alle starten mit der Holzaxt. Truhen geben eine der 40 Waffen (seltener Stufe für Stufe), dazu Snacks (Heilung) und Schildstücke. Es gibt 3 Waffenplätze.
+- 200 HP plus bis zu 100 Schild.
+- Bis 6:00 kommt man nach dem Tod nach 5 Sekunden aus der Luft zurück, ohne Beute. Danach ist jeder Tod endgültig, und Ausgeschiedene schauen anderen zu.
+- Die Zone schrumpft in 6 Stufen; eine Runde dauert etwa 8 bis 10 Minuten.
+- Arena-Events laufen in einem Gebiet der Insel, nicht überall.
+- Münzen: wie in der Arena pro Kill, dazu ein Bonus für Sieg und Top 3.
+
+## Nicht-Ziele (jetzt)
+
+- Handy-Steuerung für Battle Royale (kommt später).
+
+## Anti-Ziele
+
+- Nichts an der Arena ändern. Gesetzte Arena-Matches müssen vor und nach dem Umbau denselben Ablauf haben.
+
+## Ansätze
+
+1. **Royale als Regelschicht auf dem Arena-Kampf (gewählt).** Dieselbe Simulation, Waffen und Bots; ein Orts-Layer (`place.js`) tauscht Stadion gegen Insel, und Regel-Hooks (`tick`, `act`, `died`, `respawn`, `judge`, `area`) fügen Zone, Truhen und Leben hinzu. Vorteil: alle 40 Waffen und Effekte funktionieren sofort, Arena-Code bleibt gleich.
+2. Eigene Simulation für Royale. Mehr Freiheit, aber jede Waffe und jeder Effekt müsste doppelt gepflegt werden.
+3. Royale als großer Arena-Modus ohne eigenen Ort. Einfach, aber ohne Häuser, Höhen und Wege fühlt es sich nicht wie Battle Royale an.
+
+## Umsetzung
+
+- `js/brawl/place.js`: aktueller Ort (`here`), Arena als Standard. Die Simulation ruft vor jedem Schritt `use(m.place)` auf.
+- `js/royale/`:
+  - `rules.js`: Runde, Zone, Truhen, Beute, Schild, Leben;
+  - `bots.js`: Wege per A*, Truhen suchen, Zone meiden; gekämpft wird mit dem Arena-Bot;
+  - `wire.js`: pro Spieler gefilterter Stand, weit entfernte Kämpfer nur als kurze Einträge;
+  - `map.js` und `look.js`: Umschaltpunkte für die Map-Daten und die Map-Ansicht;
+  - `scene.js` und `client.js`: Ansicht und Anzeige im Browser, nur bei Bedarf geladen.
+- Server (`server/brawl.js`): eigene Royale-Suche getrennt von der Arena, Einstieg bis 1 Minute vor 6:00, 15 Updates pro Sekunde mit gefiltertem Stand (unter 14 KB).
+- Steuerung: `E` öffnet Truhen und nimmt Waffen, `1` bis `3` oder das Mausrad wechseln den Platz.
+
+## Map
+
+Knockout Cay von ChatGPT (nach `map-prompt.md`): neun Viertel von Paw Plaza bis Rumble Ruins. Daten in `js/royale/map-data.js`, Optik in `js/royale/map-view.js`, eingehängt über `map.js` und `look.js`. Die Platzhalter-Insel (`stub-map.js`) bleibt als Ersatz liegen. `royale-map.html` zeigt die Map allein.
+
+## Offen für später
+
+- Handy-Steuerung.
+- Vercel trennt Verbindungen nach 5 Minuten; das Spiel verbindet sich neu und macht weiter. In einer 10-Minuten-Runde gibt es dadurch einmal einen kurzen Ruckler.

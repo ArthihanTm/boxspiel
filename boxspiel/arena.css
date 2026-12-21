@@ -293,6 +293,7 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   /* Alle drei Startknöpfe in einer Zeile, damit die Waffen den Platz bekommen */
   nav, #extras { position: absolute; bottom: calc(var(--safe) + 3px); margin: 0; }
   nav { left: calc(50% - var(--content) / 2); width: calc(var(--content) - var(--test) - 8px); grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  nav { grid-template-columns: repeat(3,minmax(0,1fr)); } #royale .long { display: none; } /* drei Startknöpfe nebeneinander */
   .btn.big { font-size: min(4.6vw,2.45dvh,26px); padding-inline: .62em; height: var(--play); border-width: 3px; --lift: 3px; }
   .btn.big { min-width: 0; } .btn.big svg:last-child { display: none; }
   #extras { right: calc(50% - var(--content) / 2); width: var(--test); }
@@ -491,8 +492,8 @@ dialog.roomy { width: min(600px,calc(100vw - 28px)); }
 }
 #setup, #online:has(#room:not([hidden])) { width: min(790px,calc(100vw - 26px)); }
 #setup[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden; padding-block: 21px 24px; }
-#setupTitle, #onlineTitle { display: flex; align-items: center; gap: .4em; margin-bottom: 16px; }
-#setupTitle svg, #onlineTitle svg { width: 1.23em; height: 1.23em; color: var(--ink); }
+#setupTitle, #onlineTitle, #royaleTitle { display: flex; align-items: center; gap: .4em; margin-bottom: 16px; }
+#setupTitle svg, #onlineTitle svg, #royaleTitle svg { width: 1.23em; height: 1.23em; color: var(--ink); }
 .setupBody { margin: 0 -8px; padding: 5px 8px 7px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 #soloOptions, #roomOptions, .setupSwitches {
   display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: clamp(12px,2vw,22px);
@@ -1151,3 +1152,10 @@ body[data-mode=play].captured #c { cursor: none; }
 body:not(.touch) .touchOnly { display: none; }
 /* Auf dem kleinen Bild zählt nach dem KO die Waffenwahl */
 .touch #game:has(#dead:not([hidden])) #say { display: none; }
+
+/* Battle Royale */
+.royaleText { margin: 0 0 12px; line-height: 1.35; }
+.royaleKeys { margin: 0 0 6px; padding-left: 1.1em; line-height: 1.7; }
+.royaleKeys kbd { background: var(--ink, #1b1f3b); color: #fff6e3; border-radius: 6px; padding: 0 6px; }
+#royaleBox .btn.wide + .btn.wide { margin-top: 10px; }
+body.royale #feed { top: calc(min(200px,26vw) + 104px); } /* Platz für die Minimap */
