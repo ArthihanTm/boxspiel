@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createBrawl, step, snapshot, hurt, placement } from '../js/brawl/sim.js';
+import { here, ARENA } from '../js/brawl/place.js';
+import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside } from '../js/royale/rules.js';
+import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
+import { WEAPONS } from '../js/brawl/weapons.js';
+import { makeRng } from '../js/rng.js';
+
+const DT = 1 / 60, none = () => {};
+const crowd = n => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, skin: i % 4, weapon: 5, bot: true }));
+const run = (m, seconds, input = () => ({ move: [0, 0] })) => {
+  const all = [];
+  for (let t = 0; t < seconds; t += DT) all.push(...step(m, m.fighters.map((f, i) => input(f, i)), DT));
+  return all;
+};
+const landed = m => run(m, 12);
+
+test('Map: Umriss, Boden, Hindernisse und Truhen passen zusammen', () => {
+  assert.ok(MAP.bounds.length >= 3 && MAP.chests.length > 40 && MAP.pois.length >= 4);
+  assert.ok(inside(0, 0) && !inside(MAP.size, MAP.size));
+  for (const c of MAP.chests) {
+    assert.ok(inside(c.x, c.z), 'Truhe auf der Map');
+    assert.ok(!blocked(c.x, c.y + .5, c.z), 'Truhe nicht in einer Wand');
+    assert.ok(Math.abs(groundAt(c.x, c.z, c.y + .5) - c.y) < .05, 'Truhe steht auf dem Boden');
+  }
+  const house = MAP.boxes.find(b => b.kind === 'house');
+  assert.ok(blocked(house.x, 1, house.z));
+  const p = pushOut(house.x, house.z, 0, .42);
+  assert.ok(!blocked(p.x, 1, p.z), 'aus dem Haus geschoben');
+  assert.equal(groundAt(house.x, house.z, house.h + .1), house.h, 'Dach ist begehbar');
+});
+
+test('Battle Royale: 25 Plätze, alle springen ab und landen mit der Startwaffe', () => {
+  const m = createRoyale({ players: crowd(25), seed: 4 });
+  assert.equal(m.fighters.length, 25);
+  assert.equal(here, m.place);
+  assert.ok(m.fighters.every(f => f.chute && f.y > 60 && f.weapon === ROYALE.start));
+  landed(m);
+  assert.ok(m.fighters.every(f => !f.chute && f.alive), 'alle gelandet');
+  assert.ok(m.fighters.every(f => inside(f.x, f.z) && !blocked(f.x, f.y + .5, f.z)), 'niemand steckt fest');
+});
+
+test('Truhe öffnen, Waffe aufheben, drei Plätze, wechseln', () => {
+  const m = createRoyale({ players: crowd(2), seed: 7 });
+  landed(m);
+  const [f] = m.fighters, c = MAP.chests.find(c => c.y === 0);
+  Object.assign(f, { x: c.x, z: c.z, y: 0, vx: 0, vz: 0 });
+  const ev = run(m, .2, (o, i) => (i === 0 ? { move: [0, 0], use: true } : { move: [0, 0] }));
+  assert.ok(ev.some(e => e.type === 'chest'));
+  assert.equal(m.opened.length, 1);
+  assert.ok(f.bag.filter(w => w >= 0).length >= 2, 'freier Platz: Waffe wird sofort eingesteckt');
+  assert.equal(f.weapon, f.bag[f.slot]);
+  run(m, .1, (o, i) => (i === 0 ? { move: [0, 0], slot: 0 } : { move: [0, 0] }));
+  assert.equal(f.weapon, ROYALE.start);
+  // Volle Taschen: die gehaltene Waffe fliegt raus
+  f.bag = [ROYALE.start, 10, 11]; f.slot = 1; f.weapon = 10; f.useCd = 0;
+  m.loot.push({ id: 999, kind: 'gun', weapon: 12, x: f.x, z: f.z, y: f.y });
+  run(m, .1, (o, i) => (i === 0 ? { move: [0, 0], use: true } : { move: [0, 0] }));
+  assert.deepEqual(f.bag, [ROYALE.start, 12, 11]);
+  assert.ok(m.loot.some(l => l.kind === 'gun' && l.weapon === 10));
+});
+
+test('Schild fängt Schaden zuerst ab, Heilung und Schild werden eingesammelt', () => {
+  const m = createRoyale({ players: crowd(2), seed: 2 });
+  landed(m);
+  const [f, g] = m.fighters;
+  f.safe = 0; f.armor = 50; const hp = f.hp;
+  hurt(m, f, 30, g.id, { weapon: 'test' }, none);
+  assert.equal(f.armor, 20); assert.equal(f.hp, hp);
+  hurt(m, f, 30, g.id, { weapon: 'test' }, none);
+  assert.equal(f.armor, 0); assert.equal(f.hp, hp - 10);
+  m.loot.push({ id: 900, kind: 'plate', x: f.x, z: f.z, y: f.y }, { id: 901, kind: 'snack', x: f.x, z: f.z, y: f.y });
+  run(m, .1);
+  assert.equal(f.armor, ITEMS.plate.armor); assert.equal(f.hp, hp);
+  f.armor = 90; m.loot.push({ id: 902, kind: 'plate', x: f.x, z: f.z, y: f.y }); run(m, .1);
+  assert.equal(f.armor, ARMOR);
+});
+
+test('Reload: bis zur Grenze zurück ins Spiel, danach ist der Tod endgültig', () => {
+  const m = createRoyale({ players: crowd(3), seed: 3 });
+  landed(m);
+  const [f, g] = m.fighters;
+  f.bag = [ROYALE.start, 20, -1]; f.safe = 0; f.armor = 0;
+  const before = m.loot.length;
+  hurt(m, f, 9999, g.id, { weapon: 0 }, none);
+  assert.ok(!f.alive && !f.out);
+  assert.ok(m.loot.length > before && m.loot.some(l => l.weapon === 20), 'Beute fällt');
+  run(m, ROYALE.back + .2);
+  assert.ok(f.alive && f.chute && f.y > 30 && f.weapon === ROYALE.start, 'neu abgesprungen ohne Beute');
+  m.t = ROYALE.reload + 1; run(m, 12);
+  f.safe = 0; hurt(m, f, 9999, g.id, { weapon: 0 }, none);
+  run(m, ROYALE.back + 1);
+  assert.ok(!f.alive && f.out);
+  assert.equal(placement(m, f.id).place, 3);
+});
+
+test('Zone schrumpft in Stufen und tut draußen weh', () => {
+  const m = createRoyale({ players: crowd(2), seed: 9 });
+  landed(m);
+  const r0 = m.storm.r;
+  run(m, STAGES[0].wait + STAGES[0].shrink + 1);
+  assert.equal(m.storm.stage, 1);
+  assert.ok(Math.abs(m.storm.r - STAGES[0].r) < .01 && m.storm.r < r0);
+  const [f] = m.fighters, s = m.storm;
+  const p = here.clamp(s.x + s.r + 20, s.z, 2);
+  Object.assign(f, { x: p.x, z: p.z, y: groundAt(p.x, p.z, 50), safe: 0, armor: 50, hp: 200 });
+  assert.ok(outside(m, f));
+  run(m, 2);
+  assert.ok(f.hp < 200, 'Zone schadet'); assert.equal(f.armor, 50, 'Zone geht am Schild vorbei');
+});
+
+test('Der Letzte gewinnt, Plätze nach Ausscheiden', () => {
+  const m = createRoyale({ players: crowd(4), seed: 5 });
+  landed(m); m.t = ROYALE.reload + 1;
+  for (const id of [2, 1, 3]) { const f = m.fighters[id]; f.safe = 0; hurt(m, f, 9999, 0, { weapon: 0 }, none); run(m, .1); }
+  assert.equal(m.phase, 'end');
+  assert.deepEqual(m.result.winners, [0]);
+  assert.deepEqual([0, 3, 1, 2].map(id => placement(m, id).place), [1, 2, 3, 4]);
+});
+
+test('Events treffen nur ihr Gebiet', () => {
+  const m = createRoyale({ players: crowd(4), seed: 6 });
+  landed(m);
+  let warn;
+  run(m, 90, () => ({ move: [0, 0] })).forEach(e => { if (e.type === 'warning') warn ??= e; });
+  assert.ok(warn?.area && warn.area.r > 0 && warn.area.r < 60);
+});
+
+test('Truheninhalt: höhere Stufen geben bessere Waffen', () => {
+  const rng = makeRng(1), order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+  const avg = tier => { let s = 0; for (let i = 0; i < 400; i++) s += order.indexOf(WEAPONS[lootWeapon(rng, tier)].rarity); return s / 400; };
+  const [a, b, c] = [1, 2, 3].map(avg);
+  assert.ok(a < b && b < c);
+});
+
+test('Schnappschuss ohne Map und Regeln, Arena danach wieder normal', () => {
+  const m = createRoyale({ players: crowd(25), seed: 1 });
+  landed(m);
+  const s = snapshot(m);
+  assert.equal(s.place, undefined); assert.equal(s.rules, undefined);
+  assert.ok(s.storm && Array.isArray(s.loot));
+  const arena = createBrawl({ players: crowd(4) });
+  assert.equal(here, ARENA);
+  step(arena, [], DT);
+  assert.equal(here, ARENA);
+  step(m, [], DT);
+  assert.equal(here, m.place);
+});
+
+test('Eine ganze Runde mit 25 Bots endet mit einem Sieger', async () => {
+  const { createRoyaleBot } = await import('../js/royale/bots.js');
+  const m = createRoyale({ players: crowd(25), seed: 11 }), bots = m.fighters.map((_, i) => createRoyaleBot('mittel', 500 + i));
+  let chests = 0, final = 0;
+  while (m.phase !== 'end' && m.t < 900) for (const e of step(m, m.fighters.map((_, i) => bots[i](m, i, DT)), DT)) { if (e.type === 'chest') chests++; if (e.out) final++; }
+  assert.equal(m.phase, 'end');
+  assert.equal(m.result.winners.length, 1);
+  assert.equal(final, 24);
+  assert.ok(chests > 30, 'Bots plündern');
+});

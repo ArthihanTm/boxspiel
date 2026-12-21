@@ -1,7 +1,8 @@
 // Computergegner. Sie benutzen dieselben Eingaben wie Menschen.
 import { makeRng } from '../rng.js';
 import { WEAPONS } from './weapons.js';
-import { BLOCKS, R, attackOf, enemies, full } from './sim.js';
+import { attackOf, enemies, full } from './sim.js';
+import { here } from './place.js';
 import { HARMLESS } from './perks.js';
 
 export const LEVELS = {
@@ -48,7 +49,7 @@ export function createBot(level, seed) {
     const go = (a, k) => { x += Math.sin(a) * k; z += Math.cos(a) * k; };
     if (d > near + .25) go(to, 1); else if (d < near - 1) go(to + Math.PI, .8);
     if (foe && d < near + 3) go(to + Math.PI / 2 * side, .7);
-    for (const b of BLOCKS) {
+    for (const b of here.posts) {
       const gap = dist(b) - b.r, dir = bearing(b);
       if (f.y >= b.h - .3 || gap > 1.6 || Math.abs(turn(dir - Math.atan2(x, z))) > 1.2) continue;
       if (b.h < 1.1) { if (gap < 1) hop = true; }
@@ -57,12 +58,14 @@ export function createBot(level, seed) {
     if (L.skill > .3) for (const s of [...m.strikes, ...m.zones]) if (s.by !== id && !HARMLESS.has(s.kind) && s.t > L.react * 2 && dist(s) < s.r + 1) {
       if (!s.cover) { go(bearing(s) + Math.PI, 2.4); continue; }
       // Vor dem Mond hinter die nächste Säule
-      const b = BLOCKS.filter(b => b.h > 2).sort((p, q) => dist(p) - dist(q))[0], a = Math.atan2(b.x - s.x, b.z - s.z), spot = { x: b.x + Math.sin(a) * 1.7, z: b.z + Math.cos(a) * 1.7 };
+      const b = here.posts.filter(b => b.h > 2).sort((p, q) => dist(p) - dist(q))[0];
+      if (!b) { go(bearing(s) + Math.PI, 2.4); continue; }
+      const a = Math.atan2(b.x - s.x, b.z - s.z), spot = { x: b.x + Math.sin(a) * 1.7, z: b.z + Math.cos(a) * 1.7 };
       if (dist(spot) > .3) go(bearing(spot), 4);
     }
     if (f.hp < .7 * full(f)) for (const s of m.zones) if ((s.kind === 'candy' || s.kind === 'limb' && f.perk === 'parts') && dist(s) < 5) go(bearing(s), 1.3);
     for (const s of m.saws) if (Math.hypot(s.x + s.vx * .25 - f.x, s.z + s.vz * .25 - f.z) < 1.9 && rng() < L.dodge) hop = true;
-    if (Math.hypot(f.x, f.z) > R - 1.4) go(Math.atan2(-f.x, -f.z), .6);
+    if (!here.inside(f.x, f.z, 1.4)) { const q = here.arena ? { x: 0, z: 0 } : here.clamp(f.x, f.z, 3); go(Math.atan2(q.x - f.x, q.z - f.z), .6); }
     // Festgelaufen: kurz seitlich ausbrechen
     if ((stuck += dt) > .6) {
       if (Math.hypot(f.x - px, f.z - pz) < .25 && d > near + .6) { detour = .7; side = rng() < .5 ? 1 : -1; hop = true; }
