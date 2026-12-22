@@ -22,6 +22,7 @@ const of = (list, i) => list[((i ?? 0) % list.length + list.length) % list.lengt
 
 // pen steht im Hausmittelpunkt mit y = 0. near bekommt Teile, die nur aus der Nähe zählen.
 export function drawHouse(pen, near, b, signs) {
+  pen = pen.crisp(); // Wände und Böden stoßen lückenlos aneinander
   const L = LOOKS[b.style] ?? LOOKS.suburb, wall = of(L.wall, b.tone), roof = of(L.roof, b.tone), H = b.stock, half = [b.d / 2, b.w / 2, b.d / 2, b.w / 2], top = b.base + b.floors * H;
   // Sockel und Böden
   pen.box(0x9a93b0, 0, b.y - .55, 0, b.w + .3, 1.3, b.d + .3, 0);

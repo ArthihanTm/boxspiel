@@ -90,7 +90,10 @@ export const put = (m, list, item) => {
 export const above = (f, z) => f.y - (z.y ?? 0); // wie hoch f über einer Fläche am Boden steht
 export const enemies = (m, f) => m.fighters.filter(o => o.alive && o.id !== f.id && (m.mode !== 'team' || o.team !== f.team));
 export const size = f => f.giant > 0 ? 1.7 : f.tiny ? .5 : 1;
-export const attackOf = f => WEAPONS[f.weapon].atk;
+// Nahe Gegner, für Wirkungen auf alle. Im Ring sind das alle, auf der Insel nur der Umkreis.
+export const crowd = (m, f) => here.crowd ? enemies(m, f).filter(e => Math.hypot(e.x - f.x, e.z - f.z) < here.crowd) : enemies(m, f);
+export const attackOf = f => (here.arms ?? WEAPONS)[f.weapon].atk;
+export const nearOf = f => (here.arms ?? WEAPONS)[f.weapon].near;
 // Einhändig geht es langsamer. Ohne Arme steckt die Waffe zwischen den Zähnen.
 export const handicap = f => [1, 1.18, 1.18, 1.45][f.lost & ARMS];
 
@@ -309,7 +312,7 @@ export function hurt(m, f, dmg, by, o, emit) {
   if (active(m, f) === 'frenzy') dmg *= 1.4;
   if (a?.giant) dmg *= 1.7;
   if (f.giant) dmg *= .45;
-  if (o.far && WEAPONS[f.weapon].atk.kind === 'melee') dmg *= .65; // Nahkämpfer halten Beschuss besser aus
+  if (o.far && attackOf(f).kind === 'melee') dmg *= .65; // Nahkämpfer halten Beschuss besser aus
   // Werte der Figur. Sie machen aus einem Treffer, den 100 Leben aushalten, nie einen sofortigen Tod.
   const base = dmg, max = full(f);
   if (a && a !== f && !o.even) { const s = stats(a); dmg *= s.dmg * (f.hp < LOW * max ? s.finish : 1); if (armed) dmg *= perk.power(a, f); if (a.headless) dmg *= .25; }
@@ -398,13 +401,15 @@ function respawn(m, f, emit) {
 export function aimAt(m, f, range, cone = .14) {
   if (f.miss) return { ...skew(m, { x: Math.sin(f.yaw) * Math.cos(f.pitch), y: Math.sin(f.pitch), z: Math.cos(f.yaw) * Math.cos(f.pitch) }), target: null };
   let best = null, off = Infinity;
-  for (const o of enemies(m, f)) {
+  // Auf der Insel zielt jeder selbst: nur Bots werden auf ihr Ziel gezogen. Gesucht wird ein Ziel nur für Fähigkeiten, die eins brauchen.
+  const free = here.royale && !f.bot, cut = free ? cone > .3 : true;
+  if (cut) for (const o of enemies(m, f)) {
     const d = Math.hypot(o.x - f.x, o.z - f.z);
     if (d > range + 2) continue;
     const a = Math.abs(turn(Math.atan2(o.x - f.x, o.z - f.z) - f.yaw));
     if (a < cone + .4 / Math.max(1, d) && a < off) { off = a; best = o; }
   }
-  if (!best) return { x: Math.sin(f.yaw) * Math.cos(f.pitch), y: Math.sin(f.pitch), z: Math.cos(f.yaw) * Math.cos(f.pitch), target: null };
+  if (!best || free) return { x: Math.sin(f.yaw) * Math.cos(f.pitch), y: Math.sin(f.pitch), z: Math.cos(f.yaw) * Math.cos(f.pitch), target: best };
   const dx = best.x - f.x, dy = best.y + 1.05 * size(best) - f.y - 1.25 * size(f), dz = best.z - f.z, d = Math.hypot(dx, dy, dz) || 1;
   return { x: dx / d, y: dy / d, z: dz / d, target: best };
 }

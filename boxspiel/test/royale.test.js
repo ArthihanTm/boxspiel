@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrawl, step, snapshot, hurt, placement } from '../js/brawl/sim.js';
 import { here, ARENA } from '../js/brawl/place.js';
-import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside, missing, hotspot } from '../js/royale/rules.js';
+import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside, missing, hotspot, chestWeapons } from '../js/royale/rules.js';
+import { ARMS, falloff } from '../js/royale/arms.js';
+import { DRAW } from '../js/royale/things.js';
+import { VIEW } from '../js/royale/map-data.js';
+import { Batch, Pen } from '../js/royale/pen.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
 import { forPlayer, spot, NEAR } from '../js/royale/wire.js';
 import { WEAPONS } from '../js/brawl/weapons.js';
@@ -204,4 +208,63 @@ test('Eine ganze Runde mit 25 Bots endet mit einem Sieger', async () => {
   assert.equal(m.result.winners.length, 1);
   assert.equal(final, 24);
   assert.ok(chests > 30, 'Bots plündern');
+});
+
+test('Jede Waffe aus Truhen trifft auf ihrem üblichen Abstand', () => {
+  for (const id of chestWeapons()) {
+    const m = createRoyale({ players: crowd(2), seed: 7 });
+    landed(m); stand(m); m.loot.length = 0;
+    const [a, b] = m.fighters, gap = Math.min(ARMS[id].near, 14);
+    Object.assign(a, { bag: [id, -1, -1], slot: 0, weapon: id, safe: 0 }); Object.assign(b, { x: a.x, z: a.z + gap, safe: 0 });
+    b.y = groundAt(b.x, b.z, 60);
+    const ev = run(m, 4, (f, i) => {
+      if (i) return { move: [0, 0] };
+      const d = Math.hypot(b.x - a.x, b.z - a.z); // hinschauen und im Nahkampf nachrücken
+      return { move: [0, d > Math.max(1.6, gap) ? 1 : 0], yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y - a.y, d), attack: true };
+    });
+    assert.ok(ev.some(e => e.type === 'hit' && e.who === b.id), `${WEAPONS[id].name} trifft auf ${gap} m`);
+  }
+});
+
+test('Truhen geben keine Waffen, die nur in der Arena Sinn ergeben', () => {
+  const ids = chestWeapons().map(i => WEAPONS[i].id);
+  for (const id of ['wood', 'voodoo', 'baguette', 'goose', 'roo', 'mirror', 'zombie']) assert.ok(!ids.includes(id), id);
+  assert.ok(ids.length > 25);
+});
+
+test('Strahlen werden auf Entfernung schwächer, Arena-Werte bleiben gleich', () => {
+  assert.equal(falloff(5, 40), 1);
+  assert.equal(falloff(40, 40), .5);
+  assert.ok(falloff(30, 40) < 1 && falloff(30, 40) > .5);
+  assert.equal(ARENA.arms, undefined);
+});
+
+test('Beute und Wahrzeichen aus Blender haben Fläche und Tusche', () => {
+  for (const kind of ['snack', 'feast', 'shard', 'plate']) { const b = new Batch(); new Pen(b).sculpt(kind); const { fill, ink } = b.build(); assert.ok(fill.geometry.attributes.position.count > 100 && ink.geometry.attributes.position.count > 100, kind); }
+  assert.throws(() => new Pen(new Batch()).sculpt('nothing'));
+  assert.ok(DRAW.duck && DRAW.skull);
+});
+
+test('Waffe in der Hand und gewählter Platz stimmen immer überein', () => {
+  const m = createRoyale({ players: crowd(12), seed: 3 }), rng = makeRng(8);
+  landed(m); stand(m); let swaps = 0, spawns = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    if (i % 90 === 0) { const f = m.fighters[Math.floor(rng() * 12)]; if (f.alive) m.loot.push({ id: 5000 + i, kind: 'gun', weapon: Math.floor(rng() * WEAPONS.length), x: f.x, z: f.z, y: f.y }); }
+    if (i % 200 === 199) { const f = m.fighters[Math.floor(rng() * 12)]; f.safe = 0; hurt(m, f, 999, -1, {}, none); }
+    const ev = step(m, m.fighters.map(() => ({ move: [0, 0], attack: rng() < .3, use: rng() < .1, ...(rng() < .1 ? { slot: Math.floor(rng() * 3) } : {}) })), DT);
+    swaps += ev.filter(e => e.type === 'loot').length; spawns += ev.filter(e => e.type === 'spawn').length;
+    for (const f of m.fighters) if (f.alive) assert.equal(f.weapon, f.bag[f.slot], `Spieler ${f.id} bei ${m.t.toFixed(2)} s`);
+  }
+  assert.ok(swaps > 10 && spawns > 3);
+});
+
+test('Sprungpilze sind so hoch gezeichnet, wie sie abspringen lassen', () => {
+  const caps = VIEW.props.filter(o => o.kind === 'shroom');
+  assert.ok(caps.length > 5);
+  for (const o of caps) {
+    const b = new Batch(); DRAW.shroom(new Pen(b), o);
+    const { geometry } = b.build().fill; geometry.computeBoundingBox();
+    const pad = MAP.pads.find(p => Math.hypot(p.x - o.x, p.z - o.z) < .1), top = o.y + geometry.boundingBox.max.y;
+    assert.ok(Math.abs(top - pad.y) < .15, `Pilz ${top.toFixed(2)}, Absprung ${pad.y}`);
+  }
 });

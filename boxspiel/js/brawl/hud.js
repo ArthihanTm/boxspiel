@@ -1,6 +1,7 @@
 // Anzeigen während des Kampfes.
 import { $ } from '../menu.js';
 import { clamp } from '../art.js';
+import { here } from './place.js';
 import { WEAPONS, MODES, LIMIT, SORTED, RARITY } from './weapons.js';
 import { EVENTS, active } from './events.js';
 import { ranking, placement, INTRO } from './sim.js';
@@ -127,7 +128,10 @@ export function makeHud(view, onPick, owned) {
 
     while (tags.length < m.fighters.length) tags.push(tag());
     tags.forEach((t, i) => {
-      const a = m.fighters[i], p = a?.alive && !a.far && !a.chute && i !== me && m.phase !== 'end' ? view.tag(i) : null, ok = !!p?.ok && !(active(m) === 'dark' && p.d > 12);
+      const a = m.fighters[i];
+      // Auf der Insel verrät kein Name, wer hinter einer Wand oder weit weg steht. Die Prüfung reicht ein paar Mal je Sekunde.
+      if (m.royale && a) { if ((m.tick + i) % 8 === 0 || t.lost === undefined) { const v = m.fighters[o.eye ?? me]; t.lost = Math.hypot(a.x - v.x, a.z - v.z) > 45 || here.hidden(v, a); } if (t.lost) { put(t.t, 'hidden', true); return; } }
+      const p = a?.alive && !a.far && !a.chute && i !== me && m.phase !== 'end' ? view.tag(i) : null, ok = !!p?.ok && !(active(m) === 'dark' && p.d > 12);
       put(t.t, 'hidden', !ok); if (!ok) return;
       t.t.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.25 - p.d * .022, .62, 1.1).toFixed(2)})`;
       put(t.t, '--c', color(m, a)); put(t.t, '.target', o.target === i); put(t.name, 'text', (m.crown?.by === i ? '♛ ' : '') + (f.perk === 'grudge' && f.foe === i ? '☠ ' : '') + a.name + (a.dummy ? ` ${Math.ceil(a.hp)}` : a.streak > 2 ? ` ×${a.streak}` : '')); put(t.hp, 'width', Math.max(0, a.hp / (a.max ?? 100) * 100).toFixed(0) + '%');

@@ -83,7 +83,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
       const p = room.seats[i];
       if (!p?.ws) return room.bots[i](m, i, DT);
       const input = cleanInput(p.input);
-      p.input.b &= HELD;
+      p.input.b &= HELD; p.input.s = undefined; // jeder Platzwechsel zählt genau einmal
       return input;
     });
     room.events.push(...step(m, inputs, DT));
@@ -136,7 +136,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
     const p = ws.player, error = reason => send(ws, { type: 'error', reason });
     if (p) {
       const { room } = p, host = online(room)[0] === p;
-      if (msg.type === 'input') { p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & (room.royale ? 511 : 255) : 0), s: room.royale ? msg.s : undefined }; return; }
+      if (msg.type === 'input') { p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & (room.royale ? 511 : 255) : 0), s: room.royale ? msg.s ?? p.input.s : undefined }; return; }
       if (msg.type === 'watch' && room.royale && Number.isInteger(msg.id)) { p.watch = msg.id; return; }
       if (msg.type === 'leave') { away(p, true); ws.close(1000); return; }
       if (msg.type === 'pick') {

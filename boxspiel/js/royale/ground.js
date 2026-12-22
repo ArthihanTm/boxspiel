@@ -121,29 +121,41 @@ export function skyDome() {
   const mesh = new T.Mesh(new T.SphereGeometry(850, 32, 20), material); mesh.renderOrder = -10; mesh.frustumCulled = false; return { mesh, material };
 }
 
-// Übersichtskarte. Maßstab wie in client.js.
+// Übersichtskarte als Comic: flache Farben, Tuschelinien, helle Wege. Maßstab wie in client.js.
 export function minimap(w, h) {
   const canvas = document.createElement('canvas'), k = Math.min(w, h) / (SIZE * 1.02), g = canvas.getContext('2d'); canvas.width = w; canvas.height = h;
-  const n = 200, small = document.createElement('canvas'), s = small.getContext('2d'), img = s.createImageData(n, n), rgb = Object.fromEntries(BIOMES.map(b => [b, SOIL[b][0]]));
-  small.width = small.height = n; const step = SIZE / n;
+  const n = 420, step = SIZE / n, small = document.createElement('canvas'), s = small.getContext('2d'), img = s.createImageData(n, n), kind = new Int8Array(n * n).fill(-1), INK = '#1b1f3b';
+  const FLAT = { meadow: 0x9be05c, city: 0xcfc6de, snow: 0xf1f6ff, ash: 0x857082, desert: 0xffd07f, swamp: 0x63b39c, meat: 0xff9db0, beach: 0xffe6a6 }, rgb = BIOMES.map(b => [FLAT[b] >> 16, FLAT[b] >> 8 & 255, FLAT[b] & 255]);
+  small.width = small.height = n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) * step - HALF, z = (j + .5) * step - HALF; if (heightAt(x, z) < WATER) continue; const b = biomes(x, z); let q = 0; for (let e = 1; e < b.length; e++) if (b[e] > b[q]) q = e; kind[j * n + i] = q; }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = (i + .5) * step - HALF, z = (j + .5) * step - HALF, y = heightAt(x, z), o = (j * n + i) * 4, nn = normalAt(x, z), light = .78 + .34 * (nn[0] * -.6 + nn[1] * .5 + nn[2] * .6); let c = [58, 170, 222];
-    if (y >= WATER) { const b = biomes(x, z); c = [0, 0, 0]; BIOMES.forEach((name, q) => { const v = rgb[name]; c[0] += b[q] * (v >> 16); c[1] += b[q] * (v >> 8 & 255); c[2] += b[q] * (v & 255); }); c = c.map(v => Math.min(255, v * light)); if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < 9) c = [255, 122, 40]; if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r) c = [178, 228, 255]; }
-    img.data.set([...c, 255], o);
+    const at = j * n + i, q = kind[at]; if (q < 0) continue;
+    const x = (i + .5) * step - HALF, z = (j + .5) * step - HALF, nn = normalAt(x, z), lean = nn[0] * -.6 + nn[2] * .6; let f = lean > .1 ? 1.07 : lean < -.16 ? .84 : lean < -.07 ? .93 : 1, c = rgb[q];
+    if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < 9) c = [255, 122, 40]; else if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r) { c = [168, 226, 255]; f = 1; }
+    else if ([1, n].some(d => kind[at + d] >= 0 && kind[at + d] !== q)) f *= .72; // Grenze zwischen zwei Gegenden
+    img.data.set([Math.min(255, c[0] * f), Math.min(255, c[1] * f), Math.min(255, c[2] * f), 255], at * 4);
   }
   s.putImageData(img, 0, 0);
-  g.fillStyle = '#3aaade'; g.fillRect(0, 0, w, h); g.setTransform(k, 0, 0, k, w / 2, h / 2); g.lineJoin = g.lineCap = 'round'; g.imageSmoothingQuality = 'high';
-  g.beginPath(); bounds.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); g.lineWidth = 14; g.strokeStyle = '#8fe4f0'; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#1b1f3b'; g.stroke();
+  g.fillStyle = '#2f9fe0'; g.fillRect(0, 0, w, h); g.setTransform(k, 0, 0, k, w / 2, h / 2); g.lineJoin = g.lineCap = 'round'; g.imageSmoothingQuality = 'high';
+  const shore = () => { g.beginPath(); bounds.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
+  // Meer in Stufen mit kleinen Wellen
+  g.strokeStyle = '#ffffff55'; g.lineWidth = 1.6; for (let i = 0; i < 150; i++) { const a = i * 2.399, r = 215 + i % 11 * 11, x = Math.cos(a) * r * 1.05, z = Math.sin(a) * r * 1.05; g.beginPath(); g.arc(x - 3, z, 3, Math.PI, 0); g.arc(x + 3, z, 3, Math.PI, 0); g.stroke(); }
+  for (const [width, c] of [[34, '#55bdf0'], [20, '#8fe4f6'], [6.5, INK]]) { shore(); g.lineWidth = width; g.strokeStyle = c; g.stroke(); }
   g.save(); g.clip(); g.drawImage(small, -HALF, -HALF, SIZE, SIZE);
   const line = (pts, width, c) => { g.lineWidth = width; g.strokeStyle = c; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); };
-  line(RIVER, 9, '#3aaade');
-  for (const r of ROADS) { line(r.pts, r.w + 3, '#1b1f3b66'); line(r.pts, r.w, r.dirt ? '#dba775' : '#fff6e3'); }
-  for (const o of VIEW.props) if (['tent', 'ufo', 'mesa', 'donut', 'ham', 'duck', 'skull', 'temple'].includes(o.kind) && o.y < heightAt(o.x, o.z) + 1) { g.beginPath(); g.arc(o.x, o.z, o.kind === 'temple' ? o.w / 2 : o.w, 0, TAU); g.fillStyle = { tent: '#f63c52', ufo: '#8fffd0', mesa: '#d9824f', donut: '#ff84ad', ham: '#c9304a', duck: '#ffd45e', skull: '#fff0d2', temple: '#a9ad96' }[o.kind]; g.fill(); g.lineWidth = 1.4; g.strokeStyle = '#1b1f3b'; g.stroke(); }
-  for (const o of MAP.pads) { g.beginPath(); g.arc(o.x, o.z, 2.6, 0, TAU); g.fillStyle = '#ff84ad'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#1b1f3b'; g.stroke(); }
+  line(RIVER, 12, INK); line(RIVER, 9, '#55bdf0');
+  for (const r of ROADS) line(r.pts, r.w + 2.6, r.dirt ? '#1b1f3b55' : INK); for (const r of ROADS) line(r.pts, r.w * .92, r.dirt ? '#e9b87f' : '#fff6e3');
   const at = (o, use) => { g.save(); g.translate(o.x, o.z); g.rotate(-(o.rot ?? 0)); use(); g.restore(); };
-  for (const o of VIEW.streets) at(o, () => { g.fillStyle = o.field || o.dust ? '#c99a63' : o.yard ? '#b9b8cb' : '#fff6e3'; g.fillRect(-o.w / 2, -o.d / 2, o.w, o.d); });
-  for (const o of VIEW.bridges) at(o, () => { g.fillStyle = '#9b6a45'; g.fillRect(-o.w / 2, -o.d / 2, o.w, o.d); });
+  const tile = (o, e, r, c) => { g.beginPath(); g.roundRect(-o.w / 2 - e, -o.d / 2 - e, o.w + 2 * e, o.d + 2 * e, r); g.fillStyle = c; g.fill(); };
+  for (const o of VIEW.streets) at(o, () => { if (o.field) tile(o, 1.1, 3, INK); tile(o, 0, 2.5, o.field ? '#d9a55f' : o.dust ? '#e9b87f' : o.yard ? '#bcb9d0' : '#fff6e3'); if (o.field) { g.fillStyle = '#7ccb4e'; for (let q = -2; q <= 2; q++) g.fillRect(-o.w / 2 + 2, q * o.d / 5.4 - 1, o.w - 4, 2); } });
+  // Bäume als kleine Tupfer
+  const LEAF = { oak: '#5fb545', pine: '#3f8f78', palm: '#6fc257', mushroom: '#9364dc', drumstick: '#c9304a', cactus: '#4f9f55', dead: '#5a4658' };
+  for (const [r, off] of [[2.7, null], [2, 1]]) for (const o of VIEW.plants) if (LEAF[o.kind]) { g.beginPath(); g.arc(o.x, o.z, r, 0, TAU); g.fillStyle = off ? LEAF[o.kind] : INK; g.fill(); }
+  for (const o of VIEW.props) if (['mesa', 'temple', 'tank', 'cooling'].includes(o.kind) && o.y < heightAt(o.x, o.z) + 1) { g.beginPath(); g.arc(o.x, o.z, o.kind === 'temple' ? o.w / 2 : o.w, 0, TAU); g.fillStyle = { mesa: '#e08a55', temple: '#b9bda4', tank: '#f4efe4', cooling: '#d6d2e6' }[o.kind]; g.fill(); g.lineWidth = 1.6; g.strokeStyle = INK; g.stroke(); }
+  for (const o of MAP.pads) { g.beginPath(); g.arc(o.x, o.z, 3, 0, TAU); g.fillStyle = '#ff84ad'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(o.x, o.z, 1, 0, TAU); g.fillStyle = '#fff'; g.fill(); }
   g.restore();
-  for (const o of VIEW.buildings) at(o, () => { g.fillStyle = '#1b1f3b'; g.fillRect(-o.w / 2 - 1, -o.d / 2 - 1, o.w + 2, o.d + 2); g.fillStyle = o.top ? '#ffd45e' : { tower: '#aab6dc', shop: '#ff9d7a', hut: '#c98d58', cabin: '#a9683f', barn: '#e0483e', factory: '#8f86ad', warehouse: '#6f9fd8', chalet: '#b06a44', western: '#d98f57', hotel: '#ff84ad' }[o.style] ?? '#ff7a59'; g.fillRect(-o.w / 2, -o.d / 2, o.w, o.d); });
+  for (const o of VIEW.bridges) at(o, () => { tile(o, 1.1, 1.5, INK); tile(o, 0, 1, '#c98d58'); });
+  const ROOF = { tower: '#8fa2dc', shop: '#ff9d7a', hut: '#d99a5c', cabin: '#b5713f', barn: '#f0483e', factory: '#9a8fc0', warehouse: '#6fa6ea', chalet: '#c07a4c', western: '#e59a5c', hotel: '#ff84ad' };
+  for (const o of VIEW.buildings) at(o, () => { tile(o, 1.3, 2.6, INK); tile(o, 0, 1.6, o.top ? '#ffd45e' : ROOF[o.style] ?? '#ff7a59'); g.fillStyle = '#ffffff4d'; g.beginPath(); g.roundRect(-o.w / 2 + 1, -o.d / 2 + 1, o.w - 2, o.d * .3, 1); g.fill(); });
   return canvas;
 }

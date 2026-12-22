@@ -1,7 +1,7 @@
 // Angriffe, Fähigkeiten und Ultimates der zweiten Waffenlieferung, dazu Flüche wie Blindheit oder Furcht.
 import { here } from './place.js';
 import { WEAPONS } from './weapons.js';
-import { aimAt, blast, enemies, groundAt, hurt, melee, put, sever, untouchable, SPIN, R, BLOCKS, full } from './sim.js';
+import { aimAt, blast, crowd, enemies, groundAt, hurt, melee, put, sever, untouchable, SPIN, R, BLOCKS, full } from './sim.js';
 import { astray } from './larder-skills.js';
 import { ahead, cast, channel, onTarget, rotate, shoot, shot, wave } from './skills.js';
 
@@ -119,8 +119,8 @@ export function ultimateNew(m, f, emit) {
     case 'bowling': shoot(m, f, 'bigball', aimAt(m, f, 18), { speed: 15, dmg: 150, life: 2.6, r: 1.9, roll: 1.8, grav: 14, gore: .5, pierce: true, plow: true, knock: 9 }); cast(f, .6); break;
     case 'shark': for (const a of [-1.2, 0, 1.2]) shoot(m, f, 'fin', rotate(aimAt(m, f, 16), a), { speed: 9, dmg: 34, life: 5, r: .7, roll: .12, gore: 1.5, home: 10.5, pierce: true, again: .9, lift: 6, knock: 1 }); cast(f, .5); break;
     case 'trident':
-      for (const e of enemies(m, f)) if (!untouchable(e)) {
-        Object.assign(e, { y: 11, vx: 0, vz: 0, vy: -1, air: true, act: null, ch: null, drop: { by: f.id, weapon: f.weapon } });
+      for (const e of crowd(m, f)) if (!untouchable(e)) {
+        Object.assign(e, { y: here.arena ? 11 : e.y + 11, vx: 0, vz: 0, vy: -1, air: true, act: null, ch: null, drop: { by: f.id, weapon: f.weapon } });
         emit('curse', { who: e.id, by: f.id, kind: 'drop' });
       }
       cast(f, .5); break;
@@ -153,7 +153,7 @@ export function channelNew(m, f, c, pulse, dt, emit) {
       }
       if (pulse(.1)) { melee(m, f, { range: 2.1, arc: 1, dmg: 9, knock: 0, gore: 1.6 }, emit); shoot(m, f, 'meat', rotate(aimAt(m, f, 16, .1), (m.rng() - .5) * .28, (m.rng() - .5) * .12), { speed: 24, dmg: 11, life: .6, r: .22, gore: .9 }); }
       break;
-    case 'ritual': if (pulse(.4)) for (const e of enemies(m, f)) { emit('stab', { who: f.id, to: e.id }); hurt(m, e, 10 / WEAPONS[f.weapon].power, f.id, { weapon: f.weapon, gore: 0, far: true, even: true }, emit); } break; // genau 10 je Stich, ohne Abtrennen, sonst kämen Blutungen dazu
+    case 'ritual': if (pulse(.4)) for (const e of crowd(m, f)) { emit('stab', { who: f.id, to: e.id }); hurt(m, e, 10 / WEAPONS[f.weapon].power, f.id, { weapon: f.weapon, gore: 0, far: true, even: true }, emit); } break; // genau 10 je Stich, ohne Abtrennen, sonst kämen Blutungen dazu
     case 'harvest': if (pulse(.9)) {
       emit('reap', { who: f.id, r: 7.5 });
       for (const e of enemies(m, f)) if (gap(e, f) < 7.5) { const low = e.hp < full(e) / 2; hurt(m, e, low ? 999 : 54, f.id, { weapon: f.weapon, gore: 1.2, how: low ? 'head' : undefined }, emit); }
@@ -182,5 +182,5 @@ export function crash(m, f, emit) {
 }
 // Geteilter Schmerz: was der Puppenspieler abbekommt, spüren alle Gegner
 export function share(m, f, dmg, emit) {
-  for (const e of enemies(m, f)) hurt(m, e, dmg, f.id, { weapon: f.weapon, gore: .5, far: true, echo: true }, emit);
+  for (const e of crowd(m, f)) hurt(m, e, dmg, f.id, { weapon: f.weapon, gore: .5, far: true, echo: true }, emit);
 }

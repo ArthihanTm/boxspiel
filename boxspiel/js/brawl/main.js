@@ -477,7 +477,7 @@ function advance(real, now) {
   let eyeOf = me; // Battle Royale: Ausgeschiedene schauen anderen über die Schulter
   if (match.royale) { R.sync(match); eyeOf = R.eye(match, me); if (eyeOf !== me) { const w = match.fighters[eyeOf]; aim = { yaw: w.yaw, pitch: w.pitch ?? 0, face: w.yaw, tilt: w.pitch ?? 0 }; } }
   view.draw(match, freeze > 0 ? real * .15 : real, eyeOf, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
-  hud.update(match, me, real, { time, target: input.target, hint: hint(), pick: match.practice ? f.weapon : pick.weapon, touch: input.touch }); if (match.royale) R.update(match, me, real); if (match.phase === 'end') settle(real); noise();
+  hud.update(match, me, real, { time, eye: match.royale ? R.eye(match, me) : me, target: input.target, hint: hint(), pick: match.practice ? f.weapon : pick.weapon, touch: input.touch }); if (match.royale) R.update(match, me, real); if (match.phase === 'end') settle(real); noise();
 }
 function hint() {
   const p = match.fighters[me]; if (p.alive && p.potato && match.phase === 'fight') return `Bomb goes off in ${Math.max(1, Math.ceil(p.potato.t))}. Touch someone to pass it on!`;

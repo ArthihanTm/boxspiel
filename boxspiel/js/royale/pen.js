@@ -1,6 +1,7 @@
 // Zeichnet sehr viele kleine Teile direkt in gemeinsame Geometrien. Eine Insel mit tausenden
 // Kisten, Balken und Blättern baut sich so ohne Umweg über einzelne Szenenobjekte auf.
 import { T, batched } from '../art.js';
+import { SCULPTS } from './sculpts.js';
 
 const rgb = new Map(), color = c => { if (!rgb.has(c)) { const k = new T.Color(c).convertLinearToSRGB(); rgb.set(c, [k.r, k.g, k.b]); } return rgb.get(c); };
 const shapes = new Map(), shape = (id, make) => { if (!shapes.has(id)) shapes.set(id, prepare(make())); return shapes.get(id); };
@@ -11,6 +12,46 @@ function prepare(g) {
   for (let i = 0; i < p.length; i += 3) { const k = key(i), s = sum.get(k) ?? [0, 0, 0]; s[0] += n[i]; s[1] += n[i + 1]; s[2] += n[i + 2]; sum.set(k, s); }
   for (let i = 0; i < p.length; i += 3) { const s = sum.get(key(i)), l = Math.hypot(...s) || 1; edge[i] = s[0] / l; edge[i + 1] = s[1] / l; edge[i + 2] = s[2] / l; }
   return { p, n, edge, count, index: g.index ? g.index.array : Uint32Array.from({ length: count }, (_, i) => i) };
+}
+
+// Kasten mit runden Kanten: gleich viele Ecken wie ein harter Kasten, aber die Kanten sind abgeschrägt
+// und die Normalen laufen weich darüber. r ist die Rundung in Metern, w h d sind die Maße.
+function roundBox(w, h, d, r) {
+  const q = v => Math.min(.46, Math.round(r / v * 50) / 50), X = .5 - q(w), Y = .5 - q(h), Z = .5 - q(d);
+  return shape('round' + [X, Y, Z].map(v => v.toFixed(2)), () => {
+    const p = [], n = [], index = [], S = [-1, 1], at = (a, i, j, k) => (i * 4 + j * 2 + k) * 3 + a;
+    // Je Ecke drei Punkte, einer auf jeder angrenzenden Seite
+    for (const i of S) for (const j of S) for (const k of S) { p.push(i * .5, j * Y, k * Z, i * X, j * .5, k * Z, i * X, j * Y, k * .5); n.push(i, 0, 0, 0, j, 0, 0, 0, k); }
+    const face = (list, out) => { // Drehsinn so wählen, dass die Fläche nach außen zeigt
+      const v = list.map(e => p.slice(e * 3, e * 3 + 3)), a = v[1].map((x, e) => x - v[0][e]), b = v[2].map((x, e) => x - v[0][e]);
+      if ((a[1] * b[2] - a[2] * b[1]) * out[0] + (a[2] * b[0] - a[0] * b[2]) * out[1] + (a[0] * b[1] - a[1] * b[0]) * out[2] < 0) list.reverse();
+      for (let e = 2; e < list.length; e++) index.push(list[0], list[e - 1], list[e]);
+    };
+    for (const s of [0, 1]) for (const [a, f] of [[0, (u, v) => at(0, s, u, v)], [1, (u, v) => at(1, u, s, v)], [2, (u, v) => at(2, u, v, s)]]) { const o = [0, 0, 0]; o[a] = s * 2 - 1; face([f(0, 0), f(1, 0), f(1, 1), f(0, 1)], o); }
+    for (const u of [0, 1]) for (const v of [0, 1]) { const U = u * 2 - 1, V = v * 2 - 1; face([at(1, 0, u, v), at(1, 1, u, v), at(2, 1, u, v), at(2, 0, u, v)], [0, U, V]); face([at(0, u, 0, v), at(0, u, 1, v), at(2, u, 1, v), at(2, u, 0, v)], [U, 0, V]); face([at(0, u, v, 0), at(0, u, v, 1), at(1, u, v, 1), at(1, u, v, 0)], [U, V, 0]); }
+    for (const i of [0, 1]) for (const j of [0, 1]) for (const k of [0, 1]) face([at(0, i, j, k), at(1, i, j, k), at(2, i, j, k)], [i * 2 - 1, j * 2 - 1, k * 2 - 1]);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(index); return g;
+  });
+}
+// Zylinder mit gerundetem Rand
+const roundCyl = (n, k, e, f) => shape(`can${n}/${k}/${e}/${f}`, () => {
+  const g = new T.LatheGeometry([[0, -.5], [1 - e * 1.1, -.5], [1 - e * .3, -.5 + f * .3], [1, -.5 + f], [k, .5 - f], [k - e * .3, .5 - f * .3], [k - e * 1.1, .5], [0, .5]].map(([x, y]) => new T.Vector2(Math.max(0, x), y)), n); return g;
+});
+
+// Modelle aus Blender (tools/blender/models.py), einmal ausgepackt
+const sculpts = new Map();
+function sculpture(name) {
+  if (sculpts.has(name)) return sculpts.get(name);
+  const [head, low, k, text] = SCULPTS[name], raw = Uint8Array.from(atob(text), c => c.charCodeAt(0)), verts = head.reduce((s, h) => s + h[2], 0), total = head.reduce((s, h) => s + h[3], 0);
+  const P = new Uint16Array(raw.buffer, 0, verts * 3), I = new Uint16Array(raw.buffer, verts * 6, total), N = new Int8Array(raw.buffer, verts * 6 + total * 2, verts * 3), out = [];
+  let v = 0, i = 0;
+  for (const [color, line, count, indices] of head) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(Float32Array.from(P.subarray(v * 3, (v + count) * 3), (x, j) => x * k + low[j % 3]), 3));
+    g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(N.subarray(v * 3, (v + count) * 3), x => x / 127), 3)); g.setIndex(new T.BufferAttribute(I.slice(i, i + indices), 1));
+    out.push([color, line, prepare(g)]); v += count; i += indices;
+  }
+  sculpts.set(name, out); return out;
 }
 
 export class Batch {
@@ -46,8 +87,12 @@ export class Batch {
 
 // Stift mit eigenem Koordinatensystem. m sind drei Achsen und die Verschiebung.
 export class Pen {
-  constructor(batch, m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]) { this.batch = batch; this.m = m; }
-  into(batch) { return new Pen(batch, this.m); }
+  // hard: scharfe Kanten, für Wände und Böden, die lückenlos aneinanderstoßen
+  constructor(batch, m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], hard = false) { this.batch = batch; this.m = m; this.hard = hard; }
+  into(batch) { return new Pen(batch, this.m, this.hard); }
+  crisp() { return new Pen(this.batch, this.m, true); }
+  // Ein in Blender gebautes Modell. tone färbt die Teile, deren Farbe offen ist.
+  sculpt(name, tone, s = 1, high = s) { const m = this.place(0, 0, 0, 0, 0, 0, s, high, s); for (const [c, line, g] of sculpture(name)) this.batch.push(g, m, c < 0 ? tone : c, line); return this; }
   place(x, y, z, rx, ry, rz, sx, sy, sz) { // erst skalieren, dann um x, z, y drehen, dann verschieben
     const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), m = this.m;
     // R = Ry * Rz * Rx
@@ -56,16 +101,19 @@ export class Pen {
     for (let i = 0; i < 3; i++) out[9 + i] = m[i] * x + m[3 + i] * y + m[6 + i] * z + m[9 + i];
     return out;
   }
-  at(x, y, z, ry = 0, s = 1, rx = 0, rz = 0) { return new Pen(this.batch, this.place(x, y, z, rx, ry, rz, s, s, s)); }
+  at(x, y, z, ry = 0, s = 1, rx = 0, rz = 0) { return new Pen(this.batch, this.place(x, y, z, rx, ry, rz, s, s, s), this.hard); }
   // Alle Teile nennen ihre Mitte. w, h, d sind volle Maße.
-  box(c, x, y, z, w, h, d, line = 0, ry = 0, rx = 0, rz = 0) { this.batch.push(shape('box', () => new T.BoxGeometry(1, 1, 1)), this.place(x, y, z, rx, ry, rz, w, h, d), c, line); return this; }
+  box(c, x, y, z, w, h, d, line = 0, ry = 0, rx = 0, rz = 0) {
+    const r = this.hard ? 0 : Math.min(.2, Math.min(w, h, d) * .24);
+    this.batch.push(r > .012 ? roundBox(w, h, d, r) : shape('box', () => new T.BoxGeometry(1, 1, 1)), this.place(x, y, z, rx, ry, rz, w, h, d), c, line); return this; }
   // Kasten von Unterkante bis Oberkante
   slab(c, x, z, w, d, y0, y1, line = 0) { return this.box(c, x, (y0 + y1) / 2, z, w, y1 - y0, d, line); }
-  cyl(c, x, y, z, r, h, line = 0, o = {}) { const n = o.n ?? 10, k = o.top ?? 1; this.batch.push(shape('cyl' + n + '/' + k, () => new T.CylinderGeometry(k, 1, 1, n)), this.place(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, r, h, o.rd ?? r), c, line); return this; }
-  cone(c, x, y, z, r, h, line = 0, n = 8, ry = 0) { this.batch.push(shape('cone' + n, () => new T.ConeGeometry(1, 1, n)), this.place(x, y, z, 0, ry, 0, r, h, r), c, line); return this; }
-  orb(c, x, y, z, w, h = w, d = w, line = 0, ry = 0) { this.batch.push(shape('orb', () => new T.SphereGeometry(1, 9, 6)), this.place(x, y, z, 0, ry, 0, w, h, d), c, line); return this; }
+  cyl(c, x, y, z, r, h, line = 0, o = {}) { const n = Math.max(o.n ?? 10, r > .35 ? r > 1.5 ? 28 : 16 : 0), k = o.top ?? 1, soft = !this.hard && line && r > .25 && h > .15; if (soft) { const q = Math.min(.25, r * .25, h * .3); this.batch.push(roundCyl(n, k, Math.round(q / r * 20) / 20 || .05, Math.round(q / h * 40) / 40 || .025), this.place(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, r, h, o.rd ?? r), c, line); return this; }
+    this.batch.push(shape('cyl' + n + '/' + k, () => new T.CylinderGeometry(k, 1, 1, n)), this.place(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, r, h, o.rd ?? r), c, line); return this; }
+  cone(c, x, y, z, r, h, line = 0, n = 8, ry = 0) { if (n > 4 && r > .5) n = 14; this.batch.push(shape('cone' + n, () => new T.ConeGeometry(1, 1, n)), this.place(x, y, z, 0, ry, 0, r, h, r), c, line); return this; }
+  orb(c, x, y, z, w, h = w, d = w, line = 0, ry = 0) { const big = Math.max(w, h, d), n = big > 1 ? 24 : big > .4 ? 15 : 10; this.batch.push(shape('orb' + n, () => new T.SphereGeometry(1, n, Math.round(n * .65))), this.place(x, y, z, 0, ry, 0, w, h, d), c, line); return this; }
   gem(c, x, y, z, w, h = w, d = w, line = 0, ry = 0, rx = 0) { this.batch.push(shape('gem', () => new T.IcosahedronGeometry(1, 0)), this.place(x, y, z, rx, ry, 0, w, h, d), c, line); return this; }
-  ring(c, x, y, z, r, t, line = 0, rx = 0, ry = 0) { this.batch.push(shape('ring' + Math.round(t / r * 50), () => new T.TorusGeometry(1, t / r, 6, 20)), this.place(x, y, z, rx, ry, 0, r, r, r), c, line); return this; }
+  ring(c, x, y, z, r, t, line = 0, rx = 0, ry = 0) { this.batch.push(shape('ring' + Math.round(t / r * 50), () => new T.TorusGeometry(1, t / r, 8, 32)), this.place(x, y, z, rx, ry, 0, r, r, r), c, line); return this; }
   rod(c, a, b, r, line = 0, n = 6) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], flat = Math.hypot(dx, dz), l = Math.hypot(flat, dy);
     this.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(dx, dz), 1, Math.atan2(flat, dy)).cyl(c, 0, 0, 0, r, l, line, { n }); return this;
