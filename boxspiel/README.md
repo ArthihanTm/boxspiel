@@ -65,6 +65,8 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 
 ## On a phone
 
+- The game always lies sideways, in the menu too, even when you hold the phone upright or have rotation locked. Turn the phone to the left.
+- In Battle Royale, tap Open or Take for loot, tap a slot to switch weapon, heal or shield, hold Dive to fall faster and tap the small map for the whole island.
 - Put your left thumb anywhere on the left half to move, and swipe on the right to look. Push all the way up to sprint. Dragging while you hold Attack, Ability or Ult also turns the camera. Roll goes the way you are moving.
 - **Aim assist** gently pulls towards an enemy near the crosshair, never through a pillar. **Vibration** and **Full screen** only show up where the browser supports them. All three can be turned off in the settings.
 - The back gesture pauses a fight instead of leaving the page, and the screen stays on while you play. Invite opens the share menu of the phone.

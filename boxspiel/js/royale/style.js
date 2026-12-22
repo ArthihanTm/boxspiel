@@ -21,7 +21,7 @@ export const STYLE = `
 #rBig canvas{display:block;width:100%;aspect-ratio:1;border-radius:15px;box-shadow:0 0 0 3px var(--ink)}
 #rShield{position:relative;height:15px;width:min(230px,24vw);margin-top:6px;border:3px solid var(--ink);border-radius:9px;background:#3a2a4d;overflow:hidden}
 #rShield i{position:absolute;inset:0;background:linear-gradient(#ffffff55 34%,transparent 34%) #4f9bff;transform-origin:left;transform:scaleX(0)}
-#rSlots{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));right:clamp(214px,24vw,262px);display:flex;gap:9px}
+#rSlots{position:absolute;bottom:max(20px,var(--inset-bottom));right:clamp(214px,24vw,262px);display:flex;gap:9px}
 #rSlots div{position:relative;width:64px;height:64px;background:color-mix(in srgb,var(--r,#fff6e3) 34%,#fff6e3);border:3px solid var(--ink);border-radius:15px;box-shadow:inset 0 -6px var(--r,#d9cbb0),0 4px var(--ink);transition:transform 120ms cubic-bezier(.23,1,.32,1)}
 #rSlots div.empty{background:#fff6e366;box-shadow:0 4px #1b1f3b55;border-color:#1b1f3b99}
 #rSlots div.on{transform:translateY(-7px) scale(1.08);outline:3px solid #ffd45e}
@@ -39,15 +39,37 @@ export const STYLE = `
 #rWatch{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);padding:8px 18px 10px;font-size:17px;font-weight:600;text-align:center;width:max-content;max-width:92vw}
 #rWatch b{font:400 20px Titan,sans-serif}
 body.royale #weaponBox{display:none} body.royale #arms{grid-template-columns:repeat(2,minmax(0,1fr));width:clamp(168px,20vw,220px)}
-body.royale #feed{top:calc(clamp(178px,22vmin,208px) + 138px)}
+body.royale:not(.touch) #feed{top:calc(clamp(178px,22vmin,208px) + 138px)}
 body.royale #scores{display:none} body.royale:not(.touch) #timer{left:50%;right:auto;transform:translateX(-50%)}
 body.royale:not(.touch) #hintLine{bottom:182px}
 @media (max-width:980px){#rSlots{right:16px;bottom:138px;gap:7px}#rSlots div{width:54px;height:54px}#rName{right:149px;bottom:210px;width:176px;font-size:14px}body.royale:not(.touch) #hintLine{bottom:252px}}
 @media (max-width:980px){body:not(.touch) #rPrompt{top:51%}body:not(.touch) #rSip{top:calc(51% + 66px)}}
 @media (max-height:480px){body:not(.touch) #rSlots{right:206px;bottom:16px;gap:6px}body:not(.touch) #rSlots div{width:44px;height:44px}body:not(.touch) #rName{display:none}}
 @media (max-width:600px){body.royale .gauge{width:38vw}}
-@media (max-height:560px){#rZone p:nth-of-type(2){display:none}body.royale #feed{top:calc(clamp(178px,22vmin,208px) + 112px)}}
-body.touch #royaleHud{--m:128px;--edge:10px} body.touch #rZone{padding:4px 7px 9px} body.touch #rZone p{gap:4px;font-size:11px} body.touch #rZone p b{font-size:13px}
-body.touch #rSlots{bottom:auto;right:auto;top:12px;left:12px;flex-wrap:wrap;width:156px;gap:11px 9px} body.touch #rSlots div,body.touch #rPrompt{pointer-events:auto;touch-action:none} body.touch #rSlots .pouch:nth-child(4){margin-left:0} body.touch #rSlots div{width:46px;height:46px} body.touch #rSlots kbd,body.touch #rPrompt kbd,body.touch #rMap kbd,body.touch #rName{display:none}
+@media (max-height:560px){#rZone p:nth-of-type(2){display:none}body.royale:not(.touch) #feed{top:calc(clamp(178px,22vmin,208px) + 112px)}}
+/* Handy, immer quer: links oben Karte, links unten Stick, unten Mitte Leben und Plätze, rechts die Knöpfe.
+   --mid rückt die Mitte nach links, wenn die Knöpfe sonst zu nahe kommen. */
+body.royale.touch{--u:clamp(.82px,.26vmin,1.3px);--low:max(9px,var(--inset-bottom));--cell:clamp(31px,min(13vh,calc((100vw - 337*var(--u) - 96px - var(--inset-left) - var(--inset-right))/5)),58px);--row:calc(5*var(--cell) + 32px);--mid:min(50vw,calc(100vw - 14px - 217*var(--u) - var(--inset-right) - var(--row)/2))}
+body.touch #rSide{--m:clamp(120px,33vmin,190px);left:max(10px,var(--inset-left));right:auto;top:calc(max(10px,var(--inset-top)));gap:7px}
+body.touch #rMap{padding:3px;border-radius:15px;pointer-events:auto;touch-action:none} body.touch #rMap::after{content:'';position:absolute;inset:-6px}
+body.touch #rZone{padding:2px 7px 8px;border-radius:12px;box-shadow:0 3px var(--ink)} body.touch #rZone p{gap:4px;font-size:11px} body.touch #rZone p b{font-size:13px} body.touch #rZone i{height:5px}
+body.touch #rSlots{bottom:var(--low);left:var(--mid);right:auto;translate:-50% 0;gap:6px;width:max-content} body.touch #rSlots .pouch:nth-child(4){margin-left:8px}
+body.touch #rSlots div{width:var(--cell);height:var(--cell);border-radius:12px;pointer-events:auto;touch-action:none} body.touch #rSlots div::after{content:'';position:absolute;inset:-8px -5px}
+body.touch #rSlots div.on{transform:translateY(-3px) scale(1.05)} body.touch #rSlots .pouch b{min-width:21px;right:-4px;bottom:-5px;border-width:2px;font-size:13px;line-height:16px}
+body.touch #rSlots kbd,body.touch #rPrompt kbd,body.touch #rMap kbd,body.touch #rBig kbd,body.touch #rName{display:none}
+body.royale.touch #vitals{top:auto;bottom:calc(var(--low) + var(--cell) + 10px);left:var(--mid);translate:-50% 0;width:var(--row);gap:7px;align-items:center} body.royale.touch #vitals>div{flex:1}
+body.royale.touch #body{width:30px;height:42px} body.royale.touch .gauge{width:100%;height:21px;margin:0;border-width:2.5px;border-radius:9px} body.royale.touch .gauge b{left:8px;top:0;font-size:14px;line-height:16px;-webkit-text-stroke-width:3px}
+body.royale.touch .gauge.thin,body.royale.touch #rShield{width:100%;height:10px;margin-top:3px;border-width:2.5px;border-radius:6px}
+body.touch #rPrompt,body.touch #rSip{top:auto;bottom:calc(var(--low) + var(--cell) + 63px);left:var(--mid);border-width:2.5px;border-radius:13px;box-shadow:0 3px var(--ink)}
+body.touch #rPrompt{padding:2px 11px 3px 6px;gap:7px;font-size:14px;pointer-events:auto;touch-action:none} body.touch #rPrompt img{width:30px;height:30px;border-width:2px;border-radius:8px} body.touch #rPrompt small{font-size:11px}
+body.touch #rSip{padding:3px 15px 10px;font-size:14px} body.touch #rSip i{height:6px} body.touch #rSip:not([hidden])~#rPrompt{display:none}
+body.touch #rBig{display:flex;align-items:stretch;gap:12px;width:max-content;max-width:96vw;padding:8px;border-width:3px;border-radius:20px;box-shadow:0 5px var(--ink);pointer-events:auto;touch-action:none}
+body.touch #rBig[hidden]{display:none} body.touch #rBig header{order:1;flex-direction:column;align-items:flex-start;width:min(130px,19vw);padding:6px 4px} body.touch #rBig canvas{width:calc(100dvh - 36px - var(--inset-bottom));max-width:72vw;height:auto;align-self:center;border-radius:12px}
+body.touch #rBig header span{padding:7px 14px 9px;background:var(--yellow);border:2.5px solid var(--ink);border-radius:12px;box-shadow:0 3px var(--ink)}
+body.royale.touch #pauseKey{top:calc(10px + var(--inset-top));left:auto;right:max(12px,var(--inset-right))}
+body.royale.touch #feed{top:calc(12px + var(--inset-top));right:calc(max(12px,var(--inset-right)) + 54px);max-width:calc(50vw - 130px);font-size:12px;gap:3px} body.royale.touch #feed div{min-height:26px;padding:0 9px} body.royale.touch #feed img{width:22px;height:22px} body.royale.touch #feed div:nth-last-child(n+3){display:none}
+body.royale.touch #timer{left:50%;right:auto;transform:translateX(-50%)} body.touch #rWatch{bottom:calc(var(--low) + 6px);font-size:15px;pointer-events:none}
+body.royale.touch #hintLine{max-width:44vw} body.royale.touch #say{font-size:min(3.4vw,6.2vh);max-width:58vw} body.royale.touch #say.big{font-size:min(5.2vw,10vh)} body.royale #touch #stick{bottom:calc(var(--low) + 7px)}
+@media (min-height:500px){body.touch #rZone p{font-size:13px} body.touch #rZone p b{font-size:16px}}
 @media (prefers-reduced-motion:reduce){#rSlots div{transition:none}}
 `;

@@ -155,7 +155,8 @@
       <button id="touchLock" data-do="lock"><svg aria-hidden="true"><use href="assets/icons.svg#practice"/></svg>Target</button>
       <button id="touchAbility" data-do="ability"><b></b><svg aria-hidden="true"><use href="assets/icons.svg#star"/></svg><span>Ability</span></button>
       <button id="touchUlt" data-do="ult"><b></b><svg aria-hidden="true"><use href="assets/icons.svg#bolt"/></svg>Ult</button>
-      <button data-do="jump"><svg aria-hidden="true"><use href="assets/icons.svg#jump"/></svg>Jump</button>
+      <button data-do="jump"><svg aria-hidden="true"><use href="assets/icons.svg#jump"/></svg><span>Jump</span></button>
+      <button id="touchUse" data-do="use" hidden><img alt="" hidden><svg aria-hidden="true"><use href="assets/icons.svg#bag"/></svg><span>Open</span></button>
       <button data-do="attack" class="main"><img id="touchWeapon" alt="">Attack</button>
     </div>
   </div>
@@ -233,7 +234,8 @@
   <h2 id="royaleTitle"><svg><use href="assets/icons.svg#crown"/></svg>Battle Royale</h2>
   <div class="setupBody">
     <p class="royaleText">25 fighters drop onto an island. Open chests for weapons, snacks and shields. Supply drops fall from the sky with the best loot. Until 6:00 you come back after every death. After that, every death is final. The zone closes in. Last one standing wins.</p>
-    <ul class="royaleKeys"><li><kbd>E</kbd> Open chests and drops, take weapons</li><li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or mouse wheel: switch weapon</li><li><kbd>4</kbd> Heal, <kbd>5</kbd> Shield</li><li><kbd>Shift</kbd> while falling: dive</li><li><kbd>M</kbd> Island map</li></ul>
+    <ul class="royaleKeys touchOnly"><li><b>Open</b> or <b>Take</b>: chests, drops, weapons</li><li>Tap a slot: switch weapon, heal, shield</li><li>Hold <b>Dive</b> while falling: drop faster</li><li>Tap the small map: whole island</li></ul>
+    <ul class="royaleKeys keysOnly"><li><kbd>E</kbd> Open chests and drops, take weapons</li><li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or mouse wheel: switch weapon</li><li><kbd>4</kbd> Heal, <kbd>5</kbd> Shield</li><li><kbd>Shift</kbd> while falling: dive</li><li><kbd>M</kbd> Island map</li></ul>
     <p id="royaleError" class="error" role="alert" hidden></p>
   </div>
   <button class="btn yellow wide" id="royaleOnline"><svg><use href="assets/icons.svg#search"/></svg>Quick match</button>
@@ -323,6 +325,10 @@
         <div><dt>Ultimate</dt><dd>Tap the gold lightning bolt</dd></div>
         <div><dt>Next life</dt><dd>Tap a weapon after a KO</dd></div>
         <div><dt>Training gear</dt><dd>Tap pause to change gear</dd></div>
+        <div><dt>Royale: loot</dt><dd>Tap Open or Take</dd></div>
+        <div><dt>Royale: heal, shield</dt><dd>Tap the slot</dd></div>
+        <div><dt>Royale: fall faster</dt><dd>Hold Dive</dd></div>
+        <div><dt>Royale: island map</dt><dd>Tap the small map</dd></div>
       </dl>
       <p>Drag the fighter in the lobby to rotate. Tap to taunt. Tap a weapon twice to see its attack.</p>
       <p>To play in full screen on an iPhone, tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>.</p>
@@ -368,7 +374,9 @@
 <dialog id="connection" aria-labelledby="netTitle"><h2 id="netTitle">Connection lost</h2><p>A bot fights for you until you’re back.</p><button class="btn wide" id="exitNet">Leave</button></dialog>
 <div id="loading" role="status"><img alt="" src="assets/skull.svg"><b>Sweeping the arena …</b></div>
 <script type="module">
-  import('./js/brawl/main.js').catch(error => {
+  // Auf dem Handy steckt das Spiel in einem Rahmen, der immer quer liegt (turn.js).
+  const phone = self === top && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  (phone ? import('./js/brawl/turn.js').then(m => m.embed()) : import('./js/brawl/main.js')).catch(error => {
     console.error(error);
     const l = document.getElementById('loading');
     l.hidden = false;

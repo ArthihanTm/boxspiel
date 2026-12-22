@@ -18,7 +18,6 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 
 ## Nicht-Ziele (jetzt)
 
-- Handy-Steuerung für Battle Royale (kommt später).
 
 ## Anti-Ziele
 
@@ -87,11 +86,18 @@ Wahrzeichen, Pflanzen und die Beute für Heilung und Schild entstehen in Blender
 
 `pen.js` zeichnet sie mit derselben Schattierung und Tuschelinie wie die Figuren und rundet auch die Kanten einfacher Kästen. Waffen am Boden sind die echten Modelle aus `js/brawl/models.js`.
 
+## Handy
+
+- Das Spiel liegt auf dem Handy immer quer, auch im Menü und wenn die Bildschirmdrehung gesperrt ist. Weil eine Webseite den Bildschirm auf dem iPhone nicht drehen darf, läuft das Spiel in einem Rahmen, den `js/brawl/turn.js` dreht. Auf Android stellt das Vollbild den Bildschirm zusätzlich richtig quer. Tablets und Computer haben keinen Rahmen.
+- Links oben Karte und Zone, links unten der Stick, unten in der Mitte Leben und die fünf Plätze, rechts die Knöpfe.
+- `Open` oder `Take` erscheint neben dem Angriff, sobald etwas in Reichweite ist. Am Schirm wird `Jump` zu `Dive`: halten fällt schneller.
+- Die kleine Karte antippen öffnet die ganze Insel. Wer ausgeschieden ist, tippt für den nächsten Kämpfer.
+- Abstände zu Kamera und Leisten immer über `--inset-top` und die drei anderen nehmen, nie über `env()`: Im Rahmen meldet der Browser dort nichts.
+
 ## Zielen
 
 Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle Royale zielt jeder selbst.
 
 ## Offen für später
 
-- Handy-Steuerung.
 - Vercel trennt Verbindungen nach 5 Minuten; das Spiel verbindet sich neu und macht weiter. In einer 10-Minuten-Runde gibt es dadurch einmal einen kurzen Ruckler.

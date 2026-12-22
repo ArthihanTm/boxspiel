@@ -1,3 +1,4 @@
+import { unlink } from './turn.js';
 import { BOXERS, skinId } from '../roster.js';
 import { $, storage, showDialog, closeAll, tileKeys } from '../menu.js';
 import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.js';
@@ -39,7 +40,7 @@ const phone = device({ playing, busy: () => mode === 'play' || mode === 'pause' 
 let R = null;
 const loadRoyale = async () => R ??= (await import('../royale/client.js')).royaleClient({ view, hud, choose: i => input.choose(i), grab: () => input.grab() });
 const spectate = () => { if (!match?.royale || !match.fighters[me]?.out) return false; const id = R.next(match, me); if (online && id != null) net.send({ type: 'watch', id }); return true; };
-const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
+const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, gliding: () => !!match?.royale && !!match.fighters[me]?.chute, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
@@ -259,7 +260,7 @@ function showTrials() {
 }
 function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showTrials(); showDialog('pause'); }
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); phone.begin(); }
-function leave() { R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); history.replaceState(null, '', location.pathname); screen('menu'); }
+function leave() { R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); unlink(); screen('menu'); }
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
 $('pause').addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -378,7 +379,7 @@ function showLobby() {
   $('room').hidden = true; $('lobby').hidden = false;
   $('online').setAttribute('aria-labelledby', 'onlineTitle');
 }
-const exitRoom = () => { net.stop(); room = null; showLobby(); history.replaceState(null, '', location.pathname); };
+const exitRoom = () => { net.stop(); room = null; showLobby(); unlink(); };
 $('leaveRoom').onclick = exitRoom; $('online').addEventListener('close', () => { if (room && mode === 'menu' && !online) exitRoom(); });
 $('copy').onclick = async () => { const link = `${location.origin}${location.pathname}?room=${room.code}`; if (input.touch && phone.can.share) { try { await navigator.share({ title: 'Rampaws', text: `Join my Rampaws room ${room.code}`, url: link }); } catch { /* Teilen abgebrochen */ } return; } try { await navigator.clipboard.writeText(link); $('copy').lastElementChild.textContent = 'Copied!'; } catch { $('copyFallback').hidden = false; $('copyFallback').value = link; $('copyFallback').select(); } setTimeout(() => { $('copy').lastElementChild.textContent = copyText(); }, 1600); };
 
@@ -482,6 +483,7 @@ function advance(real, now) {
 function hint() {
   const p = match.fighters[me]; if (p.alive && p.potato && match.phase === 'fight') return `Bomb goes off in ${Math.max(1, Math.ceil(p.potato.t))}. Touch someone to pass it on!`;
   if (match.phase !== 'fight') return '';
+  if (input.touch && match.royale) return p.alive && p.chute && lesson < 3 ? 'Left thumb steers · Swipe right to look · Hold Dive to drop faster' : '';
   if (input.touch) return !p.alive || match.t > 16 ? '' : match.practice ? 'Tap pause for all weapons and perks' : lesson < 3 ? 'Left thumb moves · Swipe right to look · Hold Attack and drag to aim' : '';
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
