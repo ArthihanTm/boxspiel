@@ -5,6 +5,7 @@ import { PERKS, LEVELS, PERK_COST, REFUND, perkIndex, drawPerk } from './perks.j
 export const COST = 50;
 export const PRIZE = { leicht: 60, mittel: 100, schwer: 150, online: 150 }; // für den Sieg
 export const PLACES = { 2: 20, 3: 10 }; // kleiner Trost, der letzte Platz geht leer aus
+const crowdPrize = p => PLACES[p] ?? (p <= 5 ? 8 : p <= 10 ? 5 : 0); // unter vielen lohnt sich auch ein Platz in den besten zehn
 export const PER_KILL = 1;
 
 // Macht aus gespeicherten oder kaputten Daten einen gültigen Stand
@@ -65,7 +66,7 @@ export function roll(state, rng = Math.random) {
 // key kennzeichnet einen Online-Kampf, damit Neuladen den Sieg nicht zweimal auszahlt
 export function reward(state, kind, { won, place, of, kills }, key = null, share = 1) {
   if (key && state.paid === key) return null;
-  const forKills = kills * PER_KILL, forPlace = Math.round(share * (won ? PRIZE[kind] ?? PRIZE.mittel : place < of ? PLACES[Math.max(2, place)] ?? 0 : 0));
+  const forKills = kills * PER_KILL, forPlace = Math.round(share * (won ? PRIZE[kind] ?? PRIZE.mittel : place >= of ? 0 : of > 4 ? crowdPrize(Math.max(2, place)) : PLACES[Math.max(2, place)] ?? 0));
   state.money += forKills + forPlace;
   if (key) state.paid = key;
   return { kills: forKills, place: forPlace, total: forKills + forPlace };

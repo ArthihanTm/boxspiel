@@ -192,8 +192,30 @@ export const MODES = {
   ffa:    { name: 'Free for all', text: 'Everyone for themselves, every kill counts.', unit: 'kills', goals: [10, 15, 25, 40], range: [1, 100], timed: 'Most kills win' },
   ladder: { name: 'Gun Game', text: 'Work through 10, 20, 30 or 40 weapons. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [10, 20, 30, 40], range: [2, 40] },
   team:   { name: 'Team Carnage', text: 'Two against two. Kills count for the team.', unit: 'kills', goals: [20, 35, 50], range: [1, 200], timed: 'Most kills win' },
-  crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you.', unit: 'seconds', goals: [30, 60, 90], range: [5, 600], timed: 'Longest reign wins' },
+  crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you. Kill the king to take it.', unit: 'seconds', goals: [30, 60, 90], range: [5, 600], timed: 'Longest reign wins' },
   lives:  { name: 'Last Meat Standing', text: 'Limited lives. The last one left wins.', unit: 'lives', goals: [3, 5, 8], range: [1, 20] },
+};
+// Wo Sterben teuer ist oder die Krone zählt, sind andere Waffen stark als in Free for all.
+// Faktor auf power, damit jede Waffe in jedem Modus fair ist. Fehlt eine, gilt 1.
+export const MODE_POWER = {
+  team: {
+    saw: 1.06, axe: 1.03, machete: 0.89, hammer: 0.95, flame: 1.25, pizza: 1.06, duck: 0.95, bone: 1.04, wood: 1.03, pistol: 1.05,
+    shield: 0.76, nailer: 0.92, guitar: 0.97, tesla: 1.08, gnome: 1.15, lance: 1.07, plunger: 0.94, stapler: 0.97, goose: 0.98, shark: 1.19,
+    trident: 1.02, voodoo: 1.15, moon: 1.26, baguette: 0.97, cactus: 1.08, blowgun: 0.96, jack: 1.09, snow: 1.07, roo: 0.81, magnet: 1.16,
+    icecream: 0.84, zombie: 1.42, mirror: 0.98,
+  },
+  lives: {
+    saw: 1.13, axe: 1.06, machete: 0.98, hammer: 1.13, hook: 1.03, flame: 1.24, laser: 0.92, pizza: 1.15, duck: 0.78, bone: 0.92,
+    wood: 1.08, pistol: 0.88, shield: 0.84, pan: 1.16, nailer: 0.71, bees: 0.83, guitar: 0.97, tesla: 1.08, gnome: 1.18, lance: 1.07,
+    stapler: 0.83, goose: 1.12, mower: 1.08, bowling: 0.96, shark: 1.48, trident: 1.2, voodoo: 0.96, scythe: 1.12, moon: 1.29, baguette: 0.93,
+    cactus: 1.15, jack: 1.09, snow: 0.98, roo: 0.92, magnet: 1.21, icecream: 0.65, zombie: 1.54, mirror: 1.1,
+  },
+  crown: {
+    saw: 1.03, axe: 0.94, machete: 0.97, hammer: 0.89, flame: 1.15, laser: 0.9, pizza: 1.08, bone: 1.03, wood: 0.96, pistol: 0.97,
+    pan: 0.98, nailer: 0.97, bees: 1.05, guitar: 0.94, tesla: 1.04, gnome: 1.08, lance: 0.98, plunger: 1.02, stapler: 0.94, goose: 1.06,
+    shark: 1.12, trident: 1.03, voodoo: 1.05, moon: 1.15, baguette: 0.96, cactus: 1.06, blowgun: 1.02, jack: 1.02, snow: 0.98, roo: 1.06,
+    magnet: 1.04, icecream: 0.86, zombie: 1.18, mirror: 1.02,
+  },
 };
 export const TIMES = [120, 180, 300, 600];
 // Ein Kampf endet nach Zeit oder beim Ziel, nie nach beidem. Modi ohne timed gehen immer aufs Ziel.

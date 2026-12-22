@@ -108,8 +108,8 @@ export function royaleClient({ view, hud, choose, grab }) {
     get loaded() { return !!stage; },
     // Spiel gegen 24 Bots
     solo({ name, skin, level = 'mittel' }) {
-      const seed = Math.floor(Math.random() * 2 ** 32), names = botNames(8, seed);
-      const players = [{ name, skin }, ...Array.from({ length: ROYALE.seats - 1 }, (_, i) => ({ name: names[(i + 1) % 8] + (i + 1 >= 8 ? ' ' + (1 + Math.floor((i + 1) / 8)) : ''), skin: (skin + 1 + i) % BOXERS.length, bot: true }))];
+      const seed = Math.floor(Math.random() * 2 ** 32), names = botNames(ROYALE.seats, seed);
+      const players = [{ name, skin }, ...Array.from({ length: ROYALE.seats - 1 }, (_, i) => ({ name: names[i], skin: (skin + 1 + i) % BOXERS.length, bot: true }))];
       const match = createRoyale({ players, seed });
       return { match, bots: players.map((p, i) => (p.bot ? createRoyaleBot(level, seed + i) : null)) };
     },
@@ -146,7 +146,7 @@ export function royaleClient({ view, hud, choose, grab }) {
       const item = near(m, f); prompt.hidden = useKey.hidden = !item || !big.hidden; set(jumpText, f.chute ? 'Dive' : 'Jump');
       if (item) { set(what, item.text); set(detail, item.detail); picture.hidden = !item.image; if (item.image) { if (picture.src !== item.image) picture.src = item.image; prompt.style.setProperty('--r', item.tone); } usePic.hidden = !item.gun; if (item.gun && usePic.src !== item.image) usePic.src = item.image; set(useText, item.gun ? 'Take' : 'Open'); }
       watching.hidden = !f.out || m.phase === 'end';
-      if (!watching.hidden && eye && eye !== f && watched !== eye.id) { watched = eye.id; watching.replaceChildren('Watching ', el('b', '', null, eye.name), ` · ${document.body.classList.contains('touch') ? 'Tap' : 'Click'} for the next fighter`); }
+      if (!watching.hidden && eye && eye !== f && watched !== eye.id) { watched = eye.id; watching.replaceChildren('Watching ', el('b', '', null, eye.name), ` · ${document.body.classList.contains('touch') ? 'Tap for the next fighter' : 'Click for the next fighter · P: menu'}`); }
       if ((drawn -= dt) <= 0 && base) { drawn = .1; drawMap(ctx, m, eye, CLOSE); if (!big.hidden) drawMap(wide, m, eye, FULL); }
     },
     onEvent(e, m, me) {

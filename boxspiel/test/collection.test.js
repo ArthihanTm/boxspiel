@@ -39,6 +39,7 @@ test('Ein Online-Sieg zahlt nur einmal', () => {
 test('Kills und Plätze bringen Geld, der letzte Platz nur das für Kills', () => {
   const pay = (place, of, kills, won = false) => reward(collection(null), 'mittel', { won, place, of, kills }).total;
   assert.deepEqual([pay(1, 4, 12, true), pay(2, 4, 7), pay(3, 4, 5), pay(4, 4, 3), pay(2, 2, 6), pay(1, 4, 4)], [112, 27, 15, 3, 6, 24]);
+  assert.deepEqual([pay(2, 25, 0), pay(5, 25, 0), pay(10, 25, 0), pay(11, 25, 2)], [20, 8, 5, 2], 'unter 25 lohnen sich die besten zehn');
 });
 
 test('Drei Waffen kommen mit, immer eigene und nie doppelt', () => {

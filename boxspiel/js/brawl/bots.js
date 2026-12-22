@@ -10,7 +10,8 @@ export const LEVELS = {
   mittel: { label: 'Medium', turn: 5.5, miss: .18, react: .3,  lazy: .2, skill: .6,  dodge: .35 },
   schwer: { label: 'Hard', turn: 10,  miss: .06, react: .14, lazy: 0,   skill: 1,   dodge: .7 },
 };
-const NAMES = ['Hacksaw Hank', 'Goulash Gabby', 'Bonesaw Bill', 'Meaty Martha', 'Spleen Steve', 'Gutsy Gary', 'Liver Lottie', 'Sausage Sid'];
+const NAMES = ['Hacksaw Hank', 'Goulash Gabby', 'Bonesaw Bill', 'Meaty Martha', 'Spleen Steve', 'Gutsy Gary', 'Liver Lottie', 'Sausage Sid',
+  'Chainsaw Chad', 'Gory Gloria', 'Ribcage Rita', 'Stabby Stan', 'Tendon Ted', 'Kidney Karl', 'Brisket Bob', 'Cleaver Cleo', 'Marrow Mary', 'Femur Fred', 'Gristle Greta', 'Bloody Barb', 'Organ Olga', 'Rotten Roger', 'Tripe Trudy', 'Mincemeat Max', 'Skull Sally']; // 25, genug für Battle Royale
 export function botNames(n, seed) {
   const rng = makeRng(seed), pool = [...NAMES];
   return Array.from({ length: n }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);

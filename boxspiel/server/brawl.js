@@ -47,9 +47,9 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
   // Battle Royale: jeder sieht nur seine Umgebung
   const stateFor = (room, p) => room.royale ? forPlayer(snapshot(room.match), focus(room.match, p.seat, p.watch)) : snapshot(room.match);
   function beginRoyale(room) {
-    const seed = randomInt(2 ** 32), base = botNames(8, seed);
+    const seed = randomInt(2 ** 32), names = botNames(ROYALE.seats, seed);
     const players = room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, bot: !p.ws }
-      : { name: base[i % 8] + (i >= 8 ? ' ' + (1 + Math.floor(i / 8)) : ''), skin: randomInt(BOXERS.length), bot: true });
+      : { name: names[i], skin: randomInt(BOXERS.length), bot: true });
     room.match = createRoyale({ players, seed });
     room.match.key = randomBytes(6).toString('hex');
     room.bots = players.map((_, i) => createRoyaleBot(room.options.level, seed + i + 1));

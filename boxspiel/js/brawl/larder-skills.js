@@ -1,7 +1,7 @@
 // Dritte Waffenlieferung. Die meisten dieser Waffen haben statt einer Fähigkeit eine Wirkung, die von selbst läuft (abi.passive).
 import { here } from './place.js';
 import { WEAPONS, indexOf } from './weapons.js';
-import { above, aimAt, blast, crowd, enemies, full, groundAt, hurt, melee, put, wound, SPIN, R } from './sim.js';
+import { above, aimAt, blast, crowd, enemies, full, groundAt, hurt, melee, powerOf, put, wound, SPIN, R } from './sim.js';
 import { ahead, cast, channel, rotate, shoot } from './skills.js';
 import { curse } from './arsenal-skills.js';
 
@@ -102,7 +102,7 @@ export function landed(m, a, f, o, dmg, emit) {
       const n = (f.chill?.n ?? 0) + 1; f.chill = { n, t: 6 };
       if (n >= FREEZE) { f.chill = undefined; f.thaw = 1.5 + THAW; if (f.ch?.kind !== 'ritual') f.ch = null; f.act = null; curse(f, { frozen: 1.5 }, a.id, emit); }
     } break;
-    case 'mirror': reflect(m, a, f, dmg / WEAPONS[o.weapon].power * COPY, .22, emit); break;
+    case 'mirror': reflect(m, a, f, dmg / powerOf(m, o.weapon) * COPY, .22, emit); break;
   }
 }
 // Das Spiegelbild steht auf der anderen Seite des Opfers und schlägt kurz nach seinem Besitzer zu
@@ -134,7 +134,7 @@ export function tickLarder(m, f, dt, emit) {
   for (const [key, dps] of [['thorn', () => 7], ['venom', v => 2.6 * v.n]]) {
     const v = f[key]; if (!v) continue;
     if ((v.t -= dt) <= 0) f[key] = undefined;
-    const d = dps(v) * WEAPONS[v.weapon].power * dt, hp = f.hp; wound(m, f, d, v.by, v.weapon, emit);
+    const d = dps(v) * powerOf(m, v.weapon) * dt, hp = f.hp; wound(m, f, d, v.by, v.weapon, emit);
     // Schadenszahl alle 4 Punkte, damit man das Gift sieht, ohne dass jedes Bild eine Zahl bekommt
     v.sum = (v.sum ?? 0) + hp - f.hp; if (v.sum >= 4 || (!f[key] || !f.alive) && v.sum >= .5) { emit('dot', { who: f.id, by: v.by, dmg: Math.round(v.sum * 10) / 10, kind: key }); v.sum = 0; }
     if (!f.alive) return true;

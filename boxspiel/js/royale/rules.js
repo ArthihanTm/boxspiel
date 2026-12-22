@@ -127,14 +127,17 @@ function openSupply(m, f, d, emit) {
   drop(m, 'feast', d.x, d.z, d.y); drop(m, 'plate', d.x, d.z, d.y); drop(m, 'shard', d.x, d.z, d.y, { n: 2 });
   emit('crate', { who: f.id, x: d.x, y: d.y, z: d.z });
 }
-const near = (f, p, reach = ROYALE.reach) => Math.hypot(p.x - f.x, p.z - f.z) < reach && Math.abs((p.y ?? 0) - f.y) < 1.6;
+// Läuft je Kämpfer und Bild über die ganze Beute, darum erst der billige Vergleich
+const near = (f, p, reach = ROYALE.reach) => { const x = p.x - f.x, z = p.z - f.z; return x < reach && x > -reach && z < reach && z > -reach && Math.hypot(x, z) < reach && Math.abs((p.y ?? 0) - f.y) < 1.6; };
 
+const tierOf = i => i === ROYALE.start ? -1 : Object.keys(RARITY).indexOf(WEAPONS[i].rarity);
 // Waffe in einen Platz legen. Ist keiner frei, fliegt die aktuelle raus.
-function take(m, f, item, emit) {
+// auto: im Vorbeigehen aufgesammelt, dann bleibt eine bessere Waffe in der Hand
+function take(m, f, item, emit, auto = false) {
   let slot = f.bag.indexOf(-1);
   if (slot < 0) { slot = f.slot; drop(m, 'gun', f.x, f.z, f.y, { weapon: f.bag[slot] }); }
   f.bag[slot] = item.weapon; m.loot = m.loot.filter(l => l !== item);
-  switchTo(f, slot);
+  if (!auto || tierOf(item.weapon) > tierOf(f.weapon)) switchTo(f, slot);
   emit('loot', { who: f.id, kind: 'gun', weapon: item.weapon });
 }
 function switchTo(f, slot) {
@@ -207,7 +210,7 @@ export const RULES = {
     if (f.vy <= .5) for (const p of MAP.pads) if (Math.abs(p.x - f.x) < 5 && Math.hypot(p.x - f.x, p.z - f.z) < p.r + .5 && f.y > p.y - 1.1 && f.y < p.y + .4) { f.y = Math.max(f.y, p.y + .05); f.vy = p.power; f.air = true; f.jumped = .2; emit('bounce', { who: f.id, x: p.x, y: p.y, z: p.z }); break; }
     if (input.slot < 3) switchTo(f, input.slot);
     consume(m, f, input, dt, emit);
-    for (const l of [...m.loot]) {
+    for (const l of m.loot) { // Aufheben ersetzt die Liste, ändert sie nicht
       if (!near(f, l, 1.4)) continue;
       const it = ITEMS[l.kind];
       if (it) { // so viel einstecken, wie noch in die Tasche passt
@@ -215,7 +218,7 @@ export const RULES = {
         f.kit[l.kind] += n; l.n = (l.n ?? 1) - n; if (!l.n) m.loot = m.loot.filter(o => o !== l);
         emit('loot', { who: f.id, kind: l.kind, n });
       }
-      else if (l.kind === 'gun' && f.bag.includes(-1) && !f.bag.includes(l.weapon)) take(m, f, l, emit);
+      else if (l.kind === 'gun' && f.bag.includes(-1) && !f.bag.includes(l.weapon)) take(m, f, l, emit, true);
     }
     if (!input.use || f.useCd) return false;
     f.useCd = .35;

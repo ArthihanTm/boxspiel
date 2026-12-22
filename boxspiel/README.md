@@ -53,11 +53,11 @@ Everyone starts from 200 base health, multiplied by their fighter's own value. T
 | Legendary | 2.5% | Quantum Duck, Lightning Fork, Unicorn Lance, Portal Trident, Ice Cream Truck, Zombie Arm |
 | Mythic | 0.5% | Voodoo Doll, Grim Reaper’s Scythe, The Moon, Mirror of Doom |
 
-Rarity reflects how unusual a weapon is, not how strong it is. In bot fights with four players every weapon wins between about 20% and 32% of the time, and rarer weapons win slightly more often on average (`node tools/arena.js 5000`).
+Rarity reflects how unusual a weapon is, not how strong it is. In Free for all bot fights with four players every weapon wins between about 20% and 32% of the time, and rarer weapons win slightly more often on average (`node tools/arena.js 5000`). Team Carnage, Last Meat Standing and Blood Crown reward other things than kills, so there each weapon's damage gets a small correction (`MODE_POWER` in `js/brawl/weapons.js`).
 
 Six weapons have a passive instead of an ability. It works on its own, so there is no button and no cooldown: Poison Dart Blower (poison that stacks), Snowball Cannon (snowballs grow in flight), Butcher’s Magnet (torn-off parts circle you), Ice Cream Truck (the fourth scoop freezes), Zombie Arm (kills fight for you) and Mirror of Doom (a reflection copies your hits).
 
-- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon, and a kill with The Moon wins. You choose 10, 20, 30 or all 40 weapons. Matches without a clock end after 20 minutes at the latest.
+- Modes: Free for all, Gun Game, Team Carnage, Blood Crown and Last Meat Standing. In Blood Crown, whoever kills the king takes the crown, even from range. Free for all, Team Carnage and Blood Crown run either by time (whoever leads at the end) or to a goal (whoever reaches it first). Gun Game and Last Meat Standing always run to a goal. In Gun Game everyone starts with the Wood Axe, each kill gives the next better weapon, and a kill with The Moon wins. You choose 10, 20, 30 or all 40 weapons. Matches without a clock end after 20 minutes at the latest.
 - **Test weapons** opens a practice arena with the weapon in your preview. Scroll or press V and B to switch weapons. Press P or tap pause to pair any weapon with any perk, including locked ones. Select the same perk again to remove it. Continue takes you back to the arena. Training choices leave your saved loadout untouched.
 - The practice dummy has 1000 health and never fights back. It heals after four seconds without a hit. Ultimates refill almost at once and abilities recharge four times as fast. The display at the top counts damage and damage per second. You earn no coins here.
 - **Play without a mouse** (when starting a match and in the settings) always aims at the nearest enemy. Tab switches targets. J, K and L are attack, ability and ultimate.
@@ -65,6 +65,16 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 - After a match, a short highlight replay shows the winner's best moment, such as a multikill, a clutch at low health or the winning kill. A click or Space skips it. There is none after a draw or if the winner has no kills.
 - Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people, or choose two to four fighters including bots. The host sets the mode, the time (1 to 20 minutes) or the goal (any number, such as 7 kills), bot strength, random events, own or random weapons, health (50%, 100% or 150% of each fighter's own, so 100, 200 or 300 for a fighter with normal health), respawn time and how fast ultimates charge. Prizes shrink for matches shorter than two minutes or with a goal below the smallest preset. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
 - The settings can replace blood and organs with confetti and turn off camera shake.
+
+## Battle Royale
+
+- 25 fighters glide onto Rampage Island, against bots or online. Everyone lands with the Wood Axe. Chests hold 33 of the weapons, food that heals and items that add up to 100 shield. You carry both: `4` heals, `5` puts on shield, and both take a moment.
+- Supply drops land every minute or so with the best loot. Don't stand under them.
+- `E` opens chests and picks up weapons, `1` to `3` or the mouse wheel switch between your three slots, `M` opens the map. Weapons you walk over go into a free slot, and you only switch to them if they are rarer than the one in your hand.
+- Until 6:00 you come back five seconds after dying, without your loot. After that every death is final. The zone shrinks in six steps, and a match takes about eight to ten minutes.
+- Fights far away stay silent.
+- When you are out you get your coins at once, so you can leave or keep watching. Coins count double here: two per kill plus a bonus for the ten best places.
+- Weapons have their own range and strength on the island (`js/royale/arms.js`), separate from the arena.
 
 ## On a phone
 

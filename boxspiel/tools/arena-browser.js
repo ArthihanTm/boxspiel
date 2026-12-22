@@ -33,6 +33,39 @@ const fight = p => until(p, () => window.arena.match?.phase === 'fight');
 const me = (p, key) => p.evaluate(k => { const f = arena.match.fighters[arena.me]; return k ? f[k] : { x: f.x, y: f.y, z: f.z, yaw: f.yaw }; }, key);
 const calm = p => p.evaluate(() => { arena.setBots(arena.match.fighters.map((f, i) => i ? () => ({ move: [0, 0], yaw: f.yaw, pitch: 0 }) : null)); });
 
+// Battle Royale gegen Bots: Truhe, Waffenplatz, Karte, Treffer von der Seite, ausscheiden, zuschauen, gehen
+async function checkRoyale(touch) {
+  const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page(), screen = held ? held.page : p, name = touch ? 'royale-touch' : 'royale';
+  const press = (sel, key) => touch ? p.locator(sel).tap() : screen.keyboard.press(key), tick = s => p.evaluate(s => arena.tick(s), s);
+  const coins = () => p.evaluate(() => JSON.parse(localStorage.getItem('box-arena-wallet') ?? '{}').money ?? 0), before = await coins();
+  await click(p, 'royale'); await click(p, 'royaleBots'); await until(p, () => arena.match?.royale);
+  await p.evaluate(async () => {
+    const { ROYALE_PLACE: P } = await import('/js/royale/place.js'), m = arena.match, f = m.fighters[0]; m.wait = 999; arena.tick(.2);
+    arena.setBots(m.fighters.map((o, i) => i ? () => ({ move: [0, 0] }) : null));
+    const c = P.map.chests.find((c, i) => !m.opened.includes(i) && Math.abs(c.y - P.base(c.x, c.z)) < .1);
+    Object.assign(f, { x: c.x, z: c.z + 1.2, y: c.y, chute: false, air: false, vx: 0, vy: 0, vz: 0, safe: 0 }); arena.input.face(Math.PI); arena.tick(.3); window.openedBefore = m.opened.length;
+  });
+  await press('#rPrompt', 'e'); await tick(.5); assert.equal(await p.evaluate(() => arena.match.opened.length - openedBefore), 1, 'Truhe offen');
+  await p.evaluate(() => { arena.match.fighters[0].bag[2] = 11; }); await tick(1);
+  await press('#rSlots div:nth-child(3)', '3'); await tick(.2); assert.equal(await me(p, 'slot'), 2);
+  await press('#rMap', 'm'); await tick(.2); assert(await p.locator('#rBig').isVisible()); await shot(screen, name + '-map'); await press('#rBig', 'm'); assert(!await p.locator('#rBig').isVisible());
+  // Wer von rechts schießt, dessen Pfeil steht rechts. Ferne Ultimates bleiben still.
+  await p.evaluate(() => {
+    const m = arena.match, [f, g] = m.fighters, yaw = arena.input.aim(f).yaw; Object.assign(g, { x: f.x - Math.cos(yaw) * 5, z: f.z + Math.sin(yaw) * 5, y: f.y + 9, chute: false, safe: 99, vx: 0, vy: 0, vz: 0 });
+    m.shots.push({ id: 9e5, kind: 'nail', by: 1, weapon: 14, x: f.x, y: f.y + 1, z: f.z, vx: .1, vy: 0, vz: 0, t: 0, life: 1, r: .5, dmg: 20, hit: {} }); arena.tick(.05);
+  });
+  const arrow = await p.evaluate(() => [...document.querySelectorAll('#hitDir > div:not([hidden])')].map(n => Number(n.style.transform.match(/rotate\((.+?)rad/)[1])));
+  assert.equal(arrow.length, 1); assert(Math.abs(Math.atan2(Math.sin(arrow[0] - Math.PI / 2), Math.cos(arrow[0] - Math.PI / 2))) < .35, 'Pfeil zeigt nach rechts: ' + arrow[0]); await shot(screen, name + '-hit');
+  await p.evaluate(() => { const m = arena.match, f = m.fighters[0]; for (let i = 8; i < 25; i++) Object.assign(m.fighters[i], { out: true, alive: false, outAt: 390 }); m.t = 400; m.loot = []; Object.assign(f, { kills: 3, safe: 0, armor: 0, hp: .5, bleed: 2 }); arena.tick(.6); });
+  assert.match(await p.locator('#say').textContent(), /^You placed #8! \+13 coins$/); await shot(screen, name + '-out'); const paid = await coins(); assert(paid - before >= 13, 'Lohn sofort, Tagesaufgaben kommen dazu');
+  const watched = () => p.locator('#rWatch b').textContent(), first = await watched();
+  if (touch) await screen.touchscreen.tap(560, 90); else await p.locator('#c').dispatchEvent('mousedown', { button: 0 });
+  await tick(.3); assert.notEqual(await watched(), first, 'nächster Kämpfer');
+  if (touch) await p.locator('#pauseKey').tap(); else await screen.keyboard.press('p');
+  await p.waitForSelector('#pause[open]'); await click(p, 'quit'); assert.equal(await coins(), paid, 'Lohn genau einmal');
+  console.log(`Battle Royale ${touch ? 'mit Touch ' : ''}bestanden`); await screen.context().close();
+}
+
 async function checkLobby(p) {
   // Die Vorschaubilder entstehen nach und nach, während das Menü schon läuft
   await until(p, () => !document.querySelector('img[src^="data:image/svg"]'));
@@ -336,6 +369,7 @@ try {
   const overflow = await c.evaluate(() => document.documentElement.scrollWidth > innerWidth); assert(!overflow, 'Nichts ragt über den Rand');
   await held.context().close();
   console.log('Touch bestanden');
+  await checkRoyale(false); await checkRoyale(true);
   assert.deepEqual(errors, []);
 } catch (e) { console.error(errors.join('\n')); throw e; }
 finally { await browser.close(); server.close(); server.closeAllConnections?.(); }

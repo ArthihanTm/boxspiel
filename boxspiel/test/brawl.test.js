@@ -3,7 +3,7 @@ import { pathAssist } from '../js/brawl/input.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { placement, createBrawl, step, snapshot, cleanInput, reskin, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
-import { WEAPONS, MODES, RARITY, indexOf, worth } from '../js/brawl/weapons.js';
+import { WEAPONS, MODES, MODE_POWER, RARITY, indexOf, worth } from '../js/brawl/weapons.js';
 import { FIGHTERS, BASE } from '../js/brawl/fighters.js';
 import { EVENTS, WARN } from '../js/brawl/events.js';
 import { createBot, LEVELS } from '../js/brawl/bots.js';
@@ -187,6 +187,17 @@ test('Alle Modi enden über das Ziel, die Zeit beendet jeden Kampf', () => {
   assert.deepEqual(c.result.winners, [2]);
   const t = createBrawl({ players: players(), end: 'time', time: 5, events: false }); run(t, 70);
   assert.deepEqual(t.result, { how: 'time', winners: [] });
+});
+test('Wer den König tötet, bekommt die Krone, und im Beutel zählt keine Sekunde', () => {
+  const m = createBrawl({ players: players(), mode: 'crown', events: false }); run(m, INTRO + .1);
+  m.crown.by = 2; run(m, .5); assert.ok(m.fighters[2].score > .3);
+  m.fighters[2].safe = 0; hurt(m, m.fighters[2], 999, 1, { weapon: 0 }, none); assert.equal(m.crown.by, 1, 'auch aus der Ferne');
+  const king = m.fighters[1], before = king.score; king.ch = { kind: 'pouch', t: 0, time: 9, next: 0, hit: {} }; run(m, .5); assert.equal(king.score, before);
+  king.ch = null; king.safe = 0; hurt(m, king, 999, -1, {}, none); assert.equal(m.crown.by, -1, 'ohne Täter bleibt sie liegen');
+});
+test('Stärke je Modus: nur bekannte Waffen, nichts Extremes, Free for all bleibt unberührt', () => {
+  assert.equal(MODE_POWER.ffa, undefined); assert.equal(MODE_POWER.ladder, undefined);
+  for (const [mode, t] of Object.entries(MODE_POWER)) for (const [id, k] of Object.entries(t)) { const w = WEAPONS.find(w => w.id === id); assert.ok(w && k >= .4 && k <= 2.5, `${mode} ${id}`); assert.ok(w.atk.dmg * w.power * k < 190, `${mode}: ${w.name} tötet mit einem Schlag`); }
 });
 test('Im Team gibt es keinen Eigenbeschuss', () => {
   const m = createBrawl({ players: players(), mode: 'team', events: false }); run(m, INTRO + 2);

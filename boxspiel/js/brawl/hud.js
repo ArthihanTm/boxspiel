@@ -60,6 +60,10 @@ export function makeHud(view, onPick, owned) {
     item.innerHTML = '<svg><use href="assets/icons.svg#check"/></svg>'; el('b', '', item).textContent = q.text; el('em', '', item).textContent = `+${q.pay}`;
     feed.push({ item, t: 6 });
   }
+
+  // Battle Royale: was weit weg passiert, geht einen nichts an
+  const away = (m, me, o, r) => { const f = m.fighters[me]; return m.royale && Math.hypot(o.x - f.x, o.z - f.z) > r; };
+  const elsewhere = (m, me) => !!m.event?.area && away(m, me, m.event.area, m.event.area.r + 12);
   function onEvent(e, m, me) {
     const name = i => i === me ? 'You' : m.fighters[i]?.name, f = m.fighters[e.who]; from.onEvent(e, m, me);
     switch (e.type) {
@@ -104,10 +108,10 @@ export function makeHud(view, onPick, owned) {
         break;
       }
       case 'spawn': if (e.who === me) { killer = null; splat = 0; say('Fresh meat!', 'mid', .9); } break;
-      case 'ult': if (e.who !== me) say(`${f.name}: ${WEAPONS[e.weapon].ult.name}!`, 'bad', 1.2); else say(WEAPONS[e.weapon].ult.name + '!', 'good', 1.3); break;
+      case 'ult': if (e.who !== me && away(m, me, f, 45)) break; if (e.who !== me) say(`${f.name}: ${WEAPONS[e.weapon].ult.name}!`, 'bad', 1.2); else say(WEAPONS[e.weapon].ult.name + '!', 'good', 1.3); break;
       case 'left': say(`${f.name} left!`, 'bad', 2); break;
       case 'crown': say(e.who === me ? 'You have the crown!' : `${f.name} has the crown!`, e.who === me ? 'good' : 'bad', 1.5); break;
-      case 'event': say(EVENTS[e.kind].name + '!', 'big', 1.7); break;
+      case 'event': if (elsewhere(m, me)) break; say(EVENTS[e.kind].name + '!', 'big', 1.7); break;
       case 'hurry': say('30 seconds left!', 'mid', 1.5); break;
       case 'overtime': say('Overtime!', 'big', 2); break;
       case 'end': say(m.result?.winners.includes(me) ? 'You win!' : 'It’s over!', 'big', 2.4);
@@ -140,7 +144,7 @@ export function makeHud(view, onPick, owned) {
       const a = m.fighters[i];
       // Auf der Insel verrät kein Name, wer hinter einer Wand oder weit weg steht. Die Prüfung reicht ein paar Mal je Sekunde.
       if (m.royale && a) { if ((m.tick + i) % 8 === 0 || t.lost === undefined) { const v = m.fighters[o.eye ?? me]; t.lost = Math.hypot(a.x - v.x, a.z - v.z) > 45 || here.hidden(v, a); } if (t.lost) { put(t.t, 'hidden', true); return; } }
-      const p = a?.alive && !a.far && !a.chute && i !== me && m.phase !== 'end' ? view.tag(i) : null, ok = !!p?.ok && !(active(m) === 'dark' && p.d > 12);
+      const p = a?.alive && !a.far && !a.chute && i !== me && m.phase !== 'end' ? view.tag(i) : null, ok = !!p?.ok && !(active(m, f) === 'dark' && p.d > 12);
       put(t.t, 'hidden', !ok); if (!ok) return;
       t.t.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.25 - p.d * .022, .62, 1.1).toFixed(2)})`;
       put(t.t, '--c', color(m, a)); put(t.t, '.target', o.target === i); put(t.name, 'text', (m.crown?.by === i ? '♛ ' : '') + (f.perk === 'grudge' && f.foe === i ? '☠ ' : '') + a.name + (a.dummy ? ` ${Math.ceil(a.hp)}` : a.streak > 2 ? ` ×${a.streak}` : '')); put(t.hp, 'width', Math.max(0, a.hp / (a.max ?? 100) * 100).toFixed(0) + '%');
@@ -175,7 +179,7 @@ export function makeHud(view, onPick, owned) {
     }
     if (full && !ready && fight) say('Ultimate ready!', 'good', 1.1); ready = full;
 
-    const e = m.event; put($('event'), 'hidden', !e);
+    const e = elsewhere(m, me) ? null : m.event; put($('event'), 'hidden', !e);
     if (e) { const d = EVENTS[e.kind], warn = e.t < 0; put($('event'), '.warning', warn); put($('eventName'), 'text', (warn ? 'Incoming: ' : '') + d.name); put($('eventHint'), 'text', d.hint); put($('eventBar'), 'transform', `scaleX(${clamp(warn ? -e.t / 3 : 1 - e.t / d.time).toFixed(3)})`); }
     put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end'); for (const [box, k] of [['frost', f.frozen], ['haze', f.miss], ['pouch', f.ch?.kind === 'pouch']]) put($(box), 'hidden', !k || !f.alive || m.phase === 'end');
     const dead = !f.alive && m.phase !== 'end', now = o.pick + (dead ? ' tot' : '');

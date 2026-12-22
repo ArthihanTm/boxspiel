@@ -26,6 +26,7 @@ import { perkMenu, perkTrials } from './perk-menu.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
 const DT = 1 / 60;
+const HEAR = 55; // Battle Royale: so weit hört man andere kämpfen, alles dahinter bleibt still
 let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false, paid = false, prize = null;
 const tape = recorder(); let replay = null, filmed = false;
 let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false, slotOut = null;
@@ -282,7 +283,7 @@ function stopReplay() {
 }
 function playReplay(dt) {
   const { state, events, who, at, slow, pace, done } = replay.step(dt), f = state.fighters[who];
-  for (const e of events) { const p = state.fighters[e.who] ?? e; view.onEvent(e, state, who); brawlSound(e, Math.max(0, 1 - Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) / 26), e.by === who); }
+  for (const e of events) { const p = state.fighters[e.who] ?? e; const far = Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z); view.onEvent(e, state, who); if (!state.royale || far < HEAR) brawlSound(e, Math.max(0, 1 - far / 26), e.by === who); }
   view.draw(state, dt * pace, who, { yaw: f.yaw, pitch: f.pitch }, { film: { who, at, slow }, snap: snapView }); snapView = false; noise(state);
   if (done) stopReplay();
 }
@@ -290,11 +291,20 @@ function playReplay(dt) {
 const skip = () => { if (replay?.age > .8) stopReplay(); };
 addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (replay && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) skip(); } });
 
+// Auszahlen. Kills des Bots, den man abgelöst hat, zählen nicht.
+function pay() {
+  if (paid) return;
+  paid = true; const f = match.fighters[me], spot = placement(match, me), won = !!match.result?.winners.includes(me);
+  prize = reward(stash, online ? 'online' : setup.level, { won, ...spot, kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match));
+  if (prize) achieved(quests.finish({ won, place: spot.place }, !!match.royale)); saveQuests(); save(); show();
+}
+// Battle Royale: wer ausscheidet, bekommt seinen Lohn sofort und darf gehen
+function out() {
+  pay(); const { place } = placement(match, me);
+  hud.say(`You placed #${place}!${prize?.total ? ` +${prize.total} coins` : ''}`, place <= 10 ? 'good' : 'bad', 3.2);
+}
 function settle(dt) {
-  if (!paid) { paid = true; const f = match.fighters[me], spot = placement(match, me), won = match.result.winners.includes(me);
-    // Kills des Bots, den man abgelöst hat, zählen nicht
-    prize = reward(stash, online ? 'online' : setup.level, { won, ...spot, kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match));
-    if (prize) achieved(quests.finish({ won, place: spot.place }, !!match.royale)); saveQuests(); save(); show(); }
+  pay();
   if (settled ? !match.late : false) return;
   endT += dt;
   if (!filmed && !match.late && endT > 2.2) { filmed = true; const clip = tape.best(match.result.winners); if (clip) { endT = 9; startReplay(clip); return; } }
@@ -435,7 +445,7 @@ addEventListener('pagehide', saveQuests);
 function emit(e) {
   if (!match.practice) achieved(quests.event(e, me, !!match.royale));
   const f = match.fighters[e.who], p = ['boom', 'squeak', 'thud', 'crate'].includes(e.type) ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
-  view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
+  view.onEvent(e, match, me); hud.onEvent(e, match, me); if (!match.royale || far < HEAR || e.by === me || e.who === me) brawlSound(e, Math.max(0, 1 - far / (match.royale ? HEAR : 26)), e.by === me || e.who === me);
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
   if (e.type === 'kill' && e.who === me) phone.buzz(190); else if (e.type === 'kill' && e.by === me) phone.buzz([35, 45, 70]);
   else if (e.type === 'hit' && e.who === me) phone.buzz(Math.min(70, 18 + e.dmg), 110); else if (e.type === 'hit' && e.by === me) phone.buzz(14, 110);
@@ -443,7 +453,7 @@ function emit(e) {
   if (e.type === 'blink' && e.who === me) { snapView = true; if (e.yaw !== undefined && !input.noMouse) input.face(e.yaw); }
   if (e.type === 'kill' && e.who === me) killer = e.by;
   if (e.type === 'kill' && e.who === input.target) input.target = null;
-  if (match.royale) R.onEvent(e, match, me);
+  if (match.royale) { R.onEvent(e, match, me); if (e.type === 'kill' && e.who === me && e.out) out(); }
   if (e.who === me) { if (e.type === 'ability') input.used('ability'); if (e.type === 'ult') input.used('ult'); if (e.type === 'jump') input.used('jump'); if (e.type === 'dodge') { input.used('dodgeL'); input.used('dodgeR'); } }
 }
 function smooth(m, dt) { // Serverkorrekturen weich einblenden
@@ -478,7 +488,7 @@ function advance(real, now) {
   const f = match.fighters[me], foe = () => { const t = match.fighters[input.target]; return t?.alive ? t : null; };
   if (input.target !== null && !foe()) input.target = null;
   if (input.noMouse && f.alive && match.phase !== 'end') autoTarget(real);
-  input.track(f, foe(), real, f.alive && match.phase === 'fight' ? enemies(match, f) : [], active(match) === 'dark' ? 11 : 22); let aim = input.aim(f, foe());
+  input.track(f, foe(), real, f.alive && match.phase === 'fight' ? enemies(match, f) : [], active(match, f) === 'dark' ? 11 : 22); let aim = input.aim(f, foe());
   if (online) {
     const d = input.read(aim, real, f, foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
     if (d.s !== undefined) slotOut = d.s; // Waffenplatz geht nicht verloren, auch wenn gerade nicht gesendet wird
@@ -507,7 +517,7 @@ function hint() {
   return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
 function noise(m = match) { // Motoren und Wind nach Entfernung
-  const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m) === 'storm' ? 1 : 0 };
+  const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m, m.fighters[me]) === 'storm' ? 1 : 0 };
   for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw' || w === 'mower') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
   engines(l);
 }

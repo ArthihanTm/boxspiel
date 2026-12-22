@@ -14,10 +14,7 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 - Bis 6:00 kommt man nach dem Tod nach 5 Sekunden aus der Luft zurück, ohne Beute. Danach ist jeder Tod endgültig, und Ausgeschiedene schauen anderen zu.
 - Die Zone schrumpft in 6 Stufen; eine Runde dauert etwa 8 bis 10 Minuten.
 - Arena-Events laufen in einem Gebiet der Insel, nicht überall.
-- Münzen: wie in der Arena pro Kill, dazu ein Bonus für Sieg und Top 3.
-
-## Nicht-Ziele (jetzt)
-
+- Münzen: doppelt so viele wie in der Arena, pro Kill und als Bonus für die besten zehn Plätze. Wer ausscheidet, bekommt sie sofort und darf gehen.
 
 ## Anti-Ziele
 
@@ -58,7 +55,8 @@ Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgel�
 `arms.js` ändert die Werte der Arena-Waffen nur für die Insel; in der Arena gilt weiter `weapons.js`.
 
 - Schusswaffen reichen weiter (Pistole 46 m, Laser 72 m) und verlieren ab halber Reichweite Schaden. Geschosse fliegen schneller.
-- Nahkämpfer schlagen etwas weiter und springen beim Schlag nach vorn.
+- `power` ist die Stärke auf der Insel. Sie ist aus vollen Runden mit 25 Bots eingestellt: seltenere Waffen gewinnen etwas öfter, keine tötet mit einem Treffer aus vollem Leben.
+- Nahkämpfer schlagen etwas weiter, springen beim Schlag nach vorn, laufen schneller und halten Beschuss besser aus (`STRIDE`, `TOUGH`).
 - Pfanne, Pömpel, Schild, Kaktus und Magnet werfen etwas, statt zuzuschlagen.
 - Ultimates, die in der Arena alle treffen, wirken hier nur im Umkreis von 24 m.
 - Nicht in Truhen: Startaxt, Voodoo-Puppe, Baguette, Gans, Känguru, Spiegel und Zombie. Sie brauchen den engen Ring.

@@ -321,3 +321,27 @@ test('Sprungpilze sind so hoch gezeichnet, wie sie abspringen lassen', () => {
     assert.ok(Math.abs(top - pad.y) < .15, `Pilz ${top.toFixed(2)}, Absprung ${pad.y}`);
   }
 });
+test('Im Vorbeigehen Aufgesammeltes nimmt einem die bessere Waffe nicht aus der Hand', () => {
+  const m = createRoyale({ players: crowd(2), seed: 7 }); landed(m); stand(m); m.loot.length = 0;
+  const [f] = m.fighters, id = k => WEAPONS.findIndex(w => w.id === k), lay = (weapon, n) => { m.loot.push({ id: 7000 + n, kind: 'gun', weapon, x: f.x, z: f.z, y: f.y }); run(m, .1); };
+  lay(id('laser'), 1); assert.equal(f.weapon, id('laser'), 'besser als die Startwaffe');
+  lay(id('pistol'), 2); assert.equal(f.weapon, id('laser')); assert.ok(f.bag.includes(id('pistol')), 'liegt trotzdem in der Tasche');
+});
+
+test('Suchende Geschosse fliegen auf der Insel nicht durch Häuser', () => {
+  const m = createRoyale({ players: crowd(2), seed: 7 }); landed(m); m.events = false;
+  const [a, b] = m.fighters, box = MAP.boxes.find(o => !o.slab && o.w > 2 && o.d > 2 && o.h - o.y > 4 && !o.rot), x = box.x, y = box.y + .4;
+  Object.assign(a, { x: x - box.w / 2 - 3, z: box.z, y }); Object.assign(b, { x: x + box.w / 2 + 3, z: box.z, y, safe: 0 });
+  m.shots = [{ id: 1, kind: 'bee', by: 0, weapon: 5, x: a.x, y: y + 1, z: a.z, vx: 10, vy: 0, vz: 0, t: 0, life: 9, r: .22, home: 12, dmg: 10, hit: {} }];
+  const far = [], hold = [{ ...a }, { ...b }];
+  for (let i = 0; i < 200 && m.shots.length; i++) { m.fighters.forEach((f, k) => Object.assign(f, { x: hold[k].x, y: hold[k].y, z: hold[k].z, vx: 0, vy: 0, vz: 0 })); step(m, [], DT); if (m.shots[0]) far.push(m.shots[0].x); }
+  assert.equal(m.shots.length, 0); assert.ok(Math.max(...far) < x, 'an der Wand zu Ende');
+});
+
+test('Eigene Werte auf der Insel, die Arena behält ihre. Nichts tötet mit einem Treffer aus vollem Leben.', () => {
+  const i = WEAPONS.findIndex(w => w.id === 'pistol'), dealt = make => { const m = make(), [a, b] = m.fighters; m.phase = 'fight'; Object.assign(b, { safe: 0, chute: false, weapon: i }); Object.assign(a, { weapon: i }); const ev = []; hurt(m, b, 10, a.id, { weapon: i }, (type, d) => ev.push({ type, ...d })); return ev.find(e => e.type === 'hit').dmg / (WEAPONS[i].power * 10); };
+  const arena = dealt(() => createBrawl({ players: crowd(4), events: false })), island = dealt(() => createRoyale({ players: crowd(4), seed: 1 }));
+  assert.ok(Math.abs(island / arena - ARMS[i].power / WEAPONS[i].power) < .02);
+  assert.ok(ARMS[ROYALE.start].power < WEAPONS[ROYALE.start].power, 'die Startaxt ist auf der Insel schwächer');
+  for (const k of chestWeapons()) assert.ok(ARMS[k].atk.dmg * ARMS[k].power < 190, `${WEAPONS[k].name}: ${ARMS[k].atk.dmg * ARMS[k].power}`);
+});

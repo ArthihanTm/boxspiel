@@ -1,7 +1,7 @@
 // Angriffe, Fähigkeiten und Ultimates aller Waffen.
 import { WEAPONS } from './weapons.js';
 import { here } from './place.js';
-import { aimAt, attackOf, crowd, untouchable, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
+import { aimAt, attackOf, crowd, untouchable, blast, enemies, hurt, level, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
 import { fireNew, abilityNew, ultimateNew, channelNew } from './arsenal-skills.js';
 import { abilityLarder, channelLarder, fireLarder, skew, ultimateLarder } from './larder-skills.js';
 
@@ -161,7 +161,7 @@ export function stepChannel(m, f, dt, emit) {
     case 'whirl':
       for (const e of enemies(m, f)) {
         const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz);
-        if (d < 8.5 && d > 1.3) { e.vx += dx / d * 85 * dt; e.vz += dz / d * 85 * dt; }
+        if (d < 8.5 && d > 1.3 && level(e, f)) { e.vx += dx / d * 85 * dt; e.vz += dz / d * 85 * dt; }
       }
       if (pulse(.15)) ring(3, 19);
       break;

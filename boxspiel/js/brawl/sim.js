@@ -1,7 +1,7 @@
 // Arenaregeln ohne Grafik. Läuft gleich im Browser und auf dem Server.
 // Blickrichtung yaw: vorwärts ist (sin, cos). Eingabe move ist [rechts, vorwärts].
 import { makeRng } from '../rng.js';
-import { WEAPONS, MODES, LIMIT, cleanGoal, gunList, weaponId } from './weapons.js';
+import { WEAPONS, MODES, MODE_POWER, LIMIT, cleanGoal, gunList, weaponId } from './weapons.js';
 import { active, firstWait, stepEvent, stepHazards, stopEvent } from './events.js';
 import { useAbility, useUltimate, stepChannel, fire } from './skills.js';
 import { bewitched, crash, curse, sheltered, share, stepCurses, stepDoor } from './arsenal-skills.js';
@@ -93,6 +93,10 @@ export const size = f => f.giant > 0 ? 1.7 : f.tiny ? .5 : 1;
 // Nahe Gegner, für Wirkungen auf alle. Im Ring sind das alle, auf der Insel nur der Umkreis.
 export const crowd = (m, f) => here.crowd ? enemies(m, f).filter(e => Math.hypot(e.x - f.x, e.z - f.z) < here.crowd) : enemies(m, f);
 export const attackOf = f => (here.arms ?? WEAPONS)[f.weapon].atk;
+// Schadensfaktor der Waffe, in Modi, wo Sterben kostet, und auf der Insel mit eigenen Werten
+export const powerOf = (m, i) => here.arms?.[i].power ?? WEAPONS[i].power * (MODE_POWER[m.mode]?.[WEAPONS[i].id] ?? 1);
+// Auf gleicher Höhe? Auf der Insel gibt es Stockwerke, dort wirkt nichts durch die Decke.
+export const level = (a, b) => here.arena || Math.abs(a.y - b.y) < 3;
 export const nearOf = f => (here.arms ?? WEAPONS)[f.weapon].near;
 // Einhändig geht es langsamer. Ohne Arme steckt die Waffe zwischen den Zähnen.
 export const handicap = f => [1, 1.18, 1.18, 1.45][f.lost & ARMS];
@@ -173,7 +177,7 @@ function finish(m, how, emit) {
 
 function stepCrown(m, dt, emit) {
   const c = m.crown, king = m.fighters[c.by];
-  if (king?.alive) { c.x = king.x; c.z = king.z; king.score += dt; return; }
+  if (king?.alive) { c.x = king.x; c.z = king.z; if (king.ch?.kind !== 'pouch') king.score += dt; return; } // im Beutel versteckt zählt nicht
   const f = m.fighters.find(o => o.alive && Math.hypot(o.x - c.x, o.z - c.z) < 1.1);
   if (f) { c.by = f.id; emit('crown', { who: f.id }); }
 }
@@ -248,7 +252,7 @@ function move(m, f, input, dt, ev, emit) {
   f.st = sprint ? Math.max(0, f.st - 16 * dt) : Math.min(100, f.st + (f.act ? 14 : 26) * dt);
   f.sprint = sprint;
   const busy = f.act?.kind === 'atk' ? (attackOf(f).loop ? .95 : .8) : f.act?.kind === 'taunt' ? 0 : 1;
-  const speed = (sprint ? MOVE.sprint : MOVE.walk) * (m.phase === 'intro' ? 1 : stats(f).speed * perk.pace(f)) * [1, .66, .34][legs] * busy * (PACE[f.ch?.kind] ?? 1) * (f.slow ? .42 : 1) * (f.rage ? 1.2 : 1) * (ev === 'frenzy' ? 1.15 : 1) * (WEAPONS[f.weapon].atk.kind === 'melee' ? 1.14 : 1) / n;
+  const speed = (sprint ? MOVE.sprint : MOVE.walk) * (m.phase === 'intro' ? 1 : stats(f).speed * perk.pace(f)) * [1, .66, .34][legs] * busy * (PACE[f.ch?.kind] ?? 1) * (f.slow ? .42 : 1) * (f.rage ? 1.2 : 1) * (ev === 'frenzy' ? 1.15 : 1) * (attackOf(f).kind === 'melee' ? here.stride ?? 1.14 : 1) / n;
   const s = Math.sin(f.yaw), c = Math.cos(f.yaw);
   let tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, grip = f.air ? 3.5 : f.slide ? 3 : f.slick ? 1.2 : ev === 'frost' ? 1.6 : 13;
   if (f.act?.kind === 'dodge') {
@@ -307,12 +311,12 @@ export function hurt(m, f, dmg, by, o, emit) {
   if (a && a !== f && m.mode === 'team' && a.team === f.team) return false;
   if (untouchable(f)) { emit('evade', { who: f.id, by }); return false; }
   if (a && a !== f && guarding(f, a)) { emit('block', { who: f.id, by }); return false; }
-  if (armed) dmg *= WEAPONS[o.weapon].power;
+  if (armed) dmg *= powerOf(m, o.weapon);
   if (a && a !== f && covered(f, a)) dmg *= .7;
   if (active(m, f) === 'frenzy') dmg *= 1.4;
   if (a?.giant) dmg *= 1.7;
   if (f.giant) dmg *= .45;
-  if (o.far && attackOf(f).kind === 'melee') dmg *= .65; // Nahkämpfer halten Beschuss besser aus
+  if (o.far && attackOf(f).kind === 'melee') dmg *= here.tough ?? .65; // Nahkämpfer halten Beschuss besser aus
   // Werte der Figur. Sie machen aus einem Treffer, den 100 Leben aushalten, nie einen sofortigen Tod.
   const base = dmg, max = full(f);
   if (a && a !== f && !o.even) { const s = stats(a); dmg *= s.dmg * (f.hp < LOW * max ? s.finish : 1); if (armed) dmg *= perk.power(a, f); if (a.headless) dmg *= .25; }
@@ -364,7 +368,8 @@ function die(m, f, by, weapon, emit, how) {
   const e = { who: f.id, by: credit, weapon, how: how ?? ways[Math.floor(m.rng() * ways.length)], lost: f.lost, ended: f.streak };
   f.alive = false; f.deaths++; f.wait = m.back; f.act = f.ch = null; f.hp = 0; f.streak = f.multi = 0; f.giant = 0;
   if (m.mode === 'lives' && --f.lives <= 0) { f.out = true; e.out = true; }
-  if (m.crown?.by === f.id) Object.assign(m.crown, { by: -1, x: f.x, z: f.z });
+  // Wer den König tötet, bekommt die Krone, auch aus der Ferne. Sonst bleibt sie liegen.
+  if (m.crown?.by === f.id) { Object.assign(m.crown, { by: a?.alive ? a.id : -1, x: f.x, z: f.z }); if (a?.alive) emit('crown', { who: a.id }); }
   if (a) {
     a.kills++; a.streak++; a.multi = a.multiT > 0 ? a.multi + 1 : 1; a.multiT = 4.5;
     if (a.alive) { a.hp = Math.min(full(a), a.hp + .35 * full(a)); charge(a, 12.5); a.bleed = 0; }
@@ -490,7 +495,9 @@ function stepShots(m, dt, emit) {
         if (wall ? dot > 0 : dot < 0) { s.vx -= 1.8 * dot * nx; s.vz -= 1.8 * dot * nz; }
       }
       if (s.y < low + .22) { s.y = low + .22; s.vy = Math.abs(s.vy) * .62; emit('squeak', { x: s.x, z: s.z }); }
-    } else if (s.home) { if (s.y < low + .25) { s.y = low + .25; s.vy = Math.abs(s.vy) * .4; }
+    } else if (s.home) {
+      if (block && !here.arena && s.kind !== 'fin') { if (s.boom) explode(m, s, emit); return false; } // auf der Insel fliegt nichts durch Häuser
+      if (s.y < low + .25) { s.y = low + .25; s.vy = Math.abs(s.vy) * .4; }
     } else if ((wall || block || s.y < low + .05) && !s.turned) {
       if (!s.back) { if (s.boom) explode(m, s, emit); return false; }
       s.t = Math.max(s.t, s.life / 2);

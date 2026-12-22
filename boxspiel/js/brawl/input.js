@@ -8,6 +8,7 @@ const KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: '
 const TAPS = { Space: 'jump', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyF: 'ult', KeyR: 'ult', KeyL: 'ult', KeyC: 'ability', KeyK: 'ability', KeyG: 'taunt' };
 const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128, use: 256 };
 const EYE = 1.62, HAND = 1.25, FAR = 14;
+const FREE = 1.55, WIDE = 40; // auf der Insel kommt der Schuss aus Augenhöhe und fliegt weiter
 
 // Ohne Maus führt der Weg immer gerade auf den Gegner zu: über Niedriges springen, um Säulen herum laufen
 export function pathAssist(f, yaw, move, foe) {
@@ -170,7 +171,8 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     aim(f, foe) {
       if (foe) return { yaw, pitch, face: Math.atan2(foe.x - f.x, foe.z - f.z), tilt: Math.atan2(foe.y - f.y, Math.hypot(foe.x - f.x, foe.z - f.z)) };
       // Geschossen wird auf Brusthöhe, gezielt auf den Punkt unter dem Fadenkreuz
-      return { yaw, pitch, face: yaw, tilt: Math.atan2(EYE - HAND + Math.sin(pitch) * FAR, Math.cos(pitch) * FAR) };
+      const [hand, far] = royale() ? [FREE, WIDE] : [HAND, FAR];
+      return { yaw, pitch, face: yaw, tilt: Math.atan2(EYE - hand + Math.sin(pitch) * far, Math.cos(pitch) * far) };
     },
     read(aim, dt, f, foe) {
       const axis = (a, b) => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
