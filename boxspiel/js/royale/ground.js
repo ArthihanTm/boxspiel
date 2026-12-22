@@ -50,8 +50,10 @@ export function terrain(quality) {
       void main(){
         vec2 p=vW.xz; vec3 n=normalize(vN); float n1=vn(p*.085),n2=vn(p*.42+7.),n3=vn(p*1.9),near=1.-smoothstep(35.,90.,vD);
         float w[8]; w[0]=vA.x;w[1]=vA.y;w[2]=vA.z;w[3]=vA.w;w[4]=vB.x;w[5]=vB.y;w[6]=vB.z;w[7]=vB.w;
-        vec3 c=vec3(0.); float sum=0., patchy=cut(n1*.65+n2*.35,.56), fleck=cut(n3*.7+n2*.3,.72)*near;
-        for(int i=0;i<8;i++){ float k=pow(clamp(w[i]+(vn(p*.21+float(i)*17.)-.5)*.42*step(.01,w[i]),0.,1.),14.); c+=k*mix(mix(uA[i],uB[i],patchy),uC[i],fleck); sum+=k; }
+        vec3 c=vec3(0.); float sum=0., most=1e-4, patchy=cut(n1*.65+n2*.35,.56), fleck=cut(n3*.7+n2*.3,.72)*near;
+        // Am stärksten Gewicht gemessen, sonst wird der Boden schwarz, wo drei Gegenden gleich stark sind
+        for(int i=0;i<8;i++){ w[i]=clamp(w[i]+(vn(p*.21+float(i)*17.)-.5)*.42*step(.01,w[i]),0.,1.); most=max(most,w[i]); }
+        for(int i=0;i<8;i++){ float k=pow(w[i]/most,14.); c+=k*mix(mix(uA[i],uB[i],patchy),uC[i],fleck); sum+=k; }
         c/=max(sum,1e-5);
         float ash=vA.w, snow=vA.z, sand=vB.x+vB.w;
         // Wellen im Wüstensand
@@ -102,7 +104,7 @@ export function water() {
         float a=vn(vP*.16+uTime*.12),b=vn(vP*.42-uTime*.2),near=1.-smoothstep(60.,220.,vD);
         vec3 c=mix(vec3(.45,.93,.90),vec3(.23,.72,.91),cut(vDeep+(a-.5)*.4,.75)); c=mix(c,vec3(.17,.56,.86),cut(vDeep+(a-.5)*.8,2.6));
         float line=1.-smoothstep(.02,.05,abs(a*.6+b*.4-.5)); c=mix(c,vec3(.80,.98,1.),line*near*.55);
-        float edge=vDeep+(b-.5)*.18+.07*sin(uTime*1.3+vP.x*.09+vP.y*.07); c=mix(c,vec3(1.),1.-cut(edge,.16)); c=mix(c,vec3(.9,1.,1.),(1.-cut(abs(edge-.42),.035))*.8*near);
+        float edge=vDeep+(b-.5)*.18+.07*sin(uTime*1.3+vP.x*.09+vP.y*.07); if(edge<.075) discard; float foam=1.-cut(edge,.115), lace=(1.-cut(edge,.2))*cut(vn(vP*1.5+uTime*.25)*.7+b*.3,.52); c=mix(c,vec3(.95,1.,1.),max(foam,lace*.8)); c=mix(c,vec3(.9,1.,1.),(1.-cut(abs(edge-.42),.03))*.7*near);
         c*=uTint*(1.-uDim*.97*smoothstep(5.,13.,vD)); c=mix(c,uAir,uHaze*smoothstep(50.,520.,vD)); gl_FragColor=vec4(mix(c,uAir,smoothstep(420.,820.,vD)),1.);
       }` });
   return { mesh: new T.Mesh(g, material), material };

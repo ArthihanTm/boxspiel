@@ -38,6 +38,18 @@ const roundCyl = (n, k, e, f) => shape(`can${n}/${k}/${e}/${f}`, () => {
   const g = new T.LatheGeometry([[0, -.5], [1 - e * 1.1, -.5], [1 - e * .3, -.5 + f * .3], [1, -.5 + f], [k, .5 - f], [k - e * .3, .5 - f * .3], [k - e * 1.1, .5], [0, .5]].map(([x, y]) => new T.Vector2(Math.max(0, x), y)), n); return g;
 });
 
+// Gebogenes, rundliches Blatt: wächst entlang z, steigt erst an und hängt dann durch
+const frond = () => shape('frond', () => {
+  const p = [], index = [], L = 9, R = 6;
+  for (let i = 0; i <= L; i++) {
+    const t = i / L, w = .34 * Math.sin(Math.PI * Math.min(1, .1 + t * .88)) ** .75 + .015, y = .5 * Math.sin(t * 2.1) - .95 * t * t * t, lean = Math.atan2(.5 * 2.1 * Math.cos(t * 2.1) - 2.85 * t * t, 1);
+    for (let j = 0; j < R; j++) { const a = j / R * Math.PI * 2, h = Math.sin(a) * .055 - Math.abs(Math.cos(a)) * w * .32; p.push(Math.cos(a) * w, y + h * Math.cos(lean), t * (1 - .12 * t) - h * Math.sin(lean)); }
+  }
+  for (let i = 0; i < L; i++) for (let j = 0; j < R; j++) { const a = i * R + j, b = i * R + (j + 1) % R; index.push(a, b, a + R, b, b + R, a + R); }
+  for (let j = 1; j < R - 1; j++) index.push(0, j + 1, j, L * R, L * R + j, L * R + j + 1);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
+});
+
 // Modelle aus Blender (tools/blender/models.py), einmal ausgepackt
 const sculpts = new Map();
 function sculpture(name) {
@@ -113,6 +125,7 @@ export class Pen {
   cone(c, x, y, z, r, h, line = 0, n = 8, ry = 0) { if (n > 4 && r > .5) n = 14; this.batch.push(shape('cone' + n, () => new T.ConeGeometry(1, 1, n)), this.place(x, y, z, 0, ry, 0, r, h, r), c, line); return this; }
   orb(c, x, y, z, w, h = w, d = w, line = 0, ry = 0) { const big = Math.max(w, h, d), n = big > 1 ? 24 : big > .4 ? 15 : 10; this.batch.push(shape('orb' + n, () => new T.SphereGeometry(1, n, Math.round(n * .65))), this.place(x, y, z, 0, ry, 0, w, h, d), c, line); return this; }
   gem(c, x, y, z, w, h = w, d = w, line = 0, ry = 0, rx = 0) { this.batch.push(shape('gem', () => new T.IcosahedronGeometry(1, 0)), this.place(x, y, z, rx, ry, 0, w, h, d), c, line); return this; }
+  leaf(c, x, y, z, long, wide, line = 0, ry = 0, rx = 0) { this.batch.push(frond(), this.place(x, y, z, rx, ry, 0, wide, long, long), c, line); return this; }
   ring(c, x, y, z, r, t, line = 0, rx = 0, ry = 0) { this.batch.push(shape('ring' + Math.round(t / r * 50), () => new T.TorusGeometry(1, t / r, 8, 32)), this.place(x, y, z, rx, ry, 0, r, r, r), c, line); return this; }
   rod(c, a, b, r, line = 0, n = 6) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], flat = Math.hypot(dx, dz), l = Math.hypot(flat, dy);

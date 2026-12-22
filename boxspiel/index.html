@@ -27,6 +27,7 @@
   <header class="topbar">
     <button class="btn compact" id="controls" aria-label="Controls"><svg><use href="assets/icons.svg#help"/></svg><span>Controls</span></button>
     <div class="rightTools">
+      <button class="btn" id="openQuests" aria-haspopup="dialog"><svg><use href="assets/icons.svg#quest"/></svg><b id="questCount">0/3</b><span>Quests</span></button>
       <button id="openSlots" class="btn teal" aria-label="Open slot machine"><svg><use href="assets/icons.svg#coin"/></svg><b id="money">0</b><span>Slots</span></button>
       <button id="sound" class="btn round audio" title="Sound" aria-label="Sound"><svg><use href="assets/icons.svg#sound"/></svg></button>
       <button id="settings" class="btn round" title="Settings" aria-label="Settings"><svg><use href="assets/icons.svg#gear"/></svg></button>
@@ -277,14 +278,20 @@
   <button class="setting" id="shake"><span>Camera shake<small>Turn off for calmer menus and fights</small></span><i></i></button>
   <button class="setting" id="blood"><span>Blood and organs<small>Turn off for confetti</small></span><i></i></button>
   <button class="setting" id="touchMode"><span>Touch controls<small>Show on-screen buttons</small></span><i></i></button>
-  <button class="setting touchOnly" id="aimMode"><span>Aim assist<small>Gently pulls toward enemies you aim at</small></span><i></i></button>
+  <button class="setting touchOnly" id="aimMode"><span>Aim assist<small>Pulls gently toward enemies</small></span><i></i></button>
   <button class="setting touchOnly" id="buzzMode"><span>Vibration<small>Feel hits and kills</small></span><i></i></button>
   <button class="setting touchOnly" id="fullMode"><span>Full screen<small>Hides the browser during fights</small></span><i></i></button>
-  <button class="setting noMouse"><span>Play without a mouse<small>Auto-aim at nearby enemies, arena only</small></span><i></i></button>
+  <button class="setting noMouse"><span>Play without a mouse<small>Aims for you, arena only</small></span><i></i></button>
   <label class="field">Aim speed<input type="range" id="speed" min=".3" max="2.5" step=".1"><output id="speedText" for="speed"></output></label>
   <button class="btn yellow wide" data-close>Done</button>
 </dialog>
 
+<dialog id="quests" class="roomy" aria-labelledby="questsTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="questsTitle"><svg><use href="assets/icons.svg#quest"/></svg>Daily quests</h2>
+  <ul id="questList"></ul>
+  <p id="questTime"></p>
+</dialog>
 <dialog id="help" aria-labelledby="helpTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <h2 id="helpTitle">Controls</h2>
@@ -367,7 +374,7 @@
   </div>
 </dialog>
 <dialog id="end" class="roomy" aria-labelledby="endTitle">
-  <h2 id="endTitle"></h2><p id="endText"></p><p id="prize" hidden><svg><use href="assets/icons.svg#coin"/></svg><b>+<span id="prizeSum"></span></b><span id="prizeNote"></span></p><div id="endCards"></div><p id="endNote" role="status"></p>
+  <h2 id="endTitle"></h2><p id="endText"></p><p id="prize" hidden><svg><use href="assets/icons.svg#coin"/></svg><b>+<span id="prizeSum"></span></b><span id="prizeNote"></span></p><ul id="endQuests" hidden aria-label="Quests this round"></ul><div id="endCards"></div><p id="endNote" role="status"></p>
   <button id="again" class="btn yellow wide">Play again</button>
   <button id="toMenu" class="btn wide">Main menu</button>
 </dialog>

@@ -51,6 +51,12 @@ export function makeHud(view, onPick, owned) {
     const s = $('say'); s.textContent = text; s.className = cls; sayT = time; s.getAnimations().forEach(a => a.cancel());
     if (!document.body.classList.contains('calm')) s.animate([{ transform: 'translate(-50%,-50%) rotate(-4deg) scale(1.7)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(-4deg) scale(1)', opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.2,1.4,.4,1)' });
   }
+  // Geschaffte Tagesaufgabe, läuft wie ein Abschuss oben rechts durch
+  function quest(q) {
+    const item = el('div', 'questDone', $('feed'));
+    item.innerHTML = '<svg><use href="assets/icons.svg#check"/></svg>'; el('b', '', item).textContent = q.text; el('em', '', item).textContent = `+${q.pay}`;
+    feed.push({ item, t: 6 });
+  }
   function onEvent(e, m, me) {
     const name = i => i === me ? 'You' : m.fighters[i]?.name, f = m.fighters[e.who];
     switch (e.type) {
@@ -182,7 +188,7 @@ export function makeHud(view, onPick, owned) {
     put($('blindL'), '.shut', f.alive && !!(f.lost & 16)); put($('blindR'), '.shut', f.alive && !!(f.lost & 32));
     put($('hintLine'), 'hidden', !o.hint); put($('hintLine'), 'text', o.hint ?? '');
   }
-  return { update, onEvent, say, leaf, slot: n => owned()[page * PAGE + n], reset() { test = last = null; page = 0; stock(); for (const i of feed) i.item.remove(); feed = []; killer = null; splat = pain = 0; sayT = 0; $('say').textContent = ''; for (const d of numbers) { d.t = 0; put(d.n, 'opacity', '0'); } } };
+  return { update, onEvent, say, quest, leaf, slot: n => owned()[page * PAGE + n], reset() { test = last = null; page = 0; stock(); for (const i of feed) i.item.remove(); feed = []; killer = null; splat = pain = 0; sayT = 0; $('say').textContent = ''; for (const d of numbers) { d.t = 0; put(d.n, 'opacity', '0'); } } };
 }
 
 export function resultTable(m, me, view) {

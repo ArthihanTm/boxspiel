@@ -84,25 +84,27 @@ export function makeRoyaleStage(scene) {
     for (let i = n; i < snacks.length; i++) snacks[i].visible = false;
   }
 
+  const shade = c => { const k = new T.Color(c).convertLinearToSRGB(); return V(k.r, k.g, k.b); };
   // Zone: eine leuchtende Wand, dazu der nächste Kreis am Boden
   const wallMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uTime: { value: 0 }, uFade: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: 'uniform float uTime, uFade; varying vec2 vUv; void main(){ float s=.5+.5*sin(vUv.x*180.+uTime*3.+vUv.y*20.); float a=.46*pow(1.-vUv.y,1.6)*(.6+.4*s)*uFade; gl_FragColor=vec4(.78,.22,.95,a); }' });
   const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 128, 1, true), wallMat); wall.position.y = 70; wall.scale.y = 160; root.add(wall);
-  // Kreis als niedriges Leuchtband, das den Hügeln folgt
-  const SEG = 200;
-  const ring = color => {
-    const g = new T.BufferGeometry(), p = new Float32Array((SEG + 1) * 6), index = []; for (let i = 0; i < SEG; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setIndex(index);
-    const r = new T.Mesh(g, new T.MeshBasicMaterial({ color, transparent: true, opacity: .8, depthWrite: false, side: T.DoubleSide })); r.frustumCulled = false; root.add(r); let last = '';
-    r.lay = (x, z, radius) => { const key = [x, z, radius].map(v => v.toFixed(1)).join(); if (key === last) return; last = key; for (let i = 0; i <= SEG; i++) { const a = i / SEG * Math.PI * 2, u = x + Math.cos(a) * radius, v = z + Math.sin(a) * radius, y = Math.max(2, heightAt(u, v)); p.set([u, y - .2, v, u, y + .55, v], i * 6); } g.attributes.position.needsUpdate = true; };
+  // Kreis als niedriges Leuchtband, das den Hügeln folgt. Nach oben läuft es aus. Die nächste Zone ist wie auf der Karte gestrichelt.
+  const SEG = 300;
+  const ring = (color, dashed) => {
+    const g = new T.BufferGeometry(), p = new Float32Array((SEG + 1) * 6), along = new Float32Array((SEG + 1) * 4), index = []; for (let i = 0; i < SEG; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('uv', new T.BufferAttribute(along, 2)); g.setIndex(index);
+    const r = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uColor: { value: shade(color) }, uAlpha: { value: .85 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv; void main(){ float w=max(fwidth(vUv.x),.01), t=abs(fract(vUv.x)-.5), dash=${dashed ? 'mix(1.-smoothstep(.29-w,.29+w,t),.58,smoothstep(.25,.7,w))' : '1.'}; float a=uAlpha*dash*(1.-vUv.y)*(1.-vUv.y); if(a<.01) discard; gl_FragColor=vec4(uColor,a); }` })); r.frustumCulled = false; root.add(r); let last = '';
+    r.lay = (x, z, radius) => { const key = [x, z, radius].map(v => v.toFixed(1)).join(); if (key === last) return; last = key; const dashes = Math.max(8, Math.round(radius * Math.PI * 2 / 3.6)); for (let i = 0; i <= SEG; i++) { const a = i / SEG * Math.PI * 2, u = x + Math.cos(a) * radius, v = z + Math.sin(a) * radius, y = Math.max(2, heightAt(u, v)); p.set([u, y - .1, v, u, y + .5, v], i * 6); along.set([i / SEG * dashes, 0, i / SEG * dashes, 1], i * 4); } g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = true; };
     return r;
   };
-  const next = ring(0xffffff), area = ring(0xff4060);
+  const next = ring(0xffffff, true), area = ring(0xff4060);
 
   // Himmel je Runde: oben, Mitte, Dunst am Horizont, Tönung der Welt
   const SKIES = { day: [0x3885f2, 0x66bdff, 0xbae6ff, [1, 1, 1]], sunset: [0x5b3fa8, 0xf0708a, 0xffc48f, [1.06, .9, .84]], toxic: [0x2c7f7a, 0x5fcf9a, 0xd4f7a0, [.95, 1.04, .88]], night: [0x171a4d, 0x33408f, 0x6d79c9, [.66, .72, 1]], candy: [0x7a5be0, 0xff94cf, 0xffd3ec, [1.03, .95, 1.04]] };
-  const shade = c => { const k = new T.Color(c).convertLinearToSRGB(); return V(k.r, k.g, k.b); };
   let roll = 0, gone = new Set(), base = [1, 1, 1];
   function fresh(m) { born.clear(); for (const s of supplies.values()) root.remove(s.g); supplies.clear(); roll = m.roll; gone = missing(roll); const [a, b, c, t] = SKIES[skyOf(roll)], u = dome.material.uniforms; u.uTop.value.copy(shade(a)); u.uMid.value.copy(shade(b)); u.uNight.value = skyOf(roll) === 'night' ? 1 : 0; mood.air.value.copy(shade(c)); base = t; mood.tint.value.fromArray(t); }
 
@@ -153,7 +155,7 @@ export function makeRoyaleStage(scene) {
       wallMat.uniforms.uFade.value = clamp((MAP.size * .55 - s.r) / 25 + .12); // am Anfang liegt sie draußen im Meer
       wall.visible = s.r > 0; wall.position.set(s.x, 70, s.z); wall.scale.set(Math.max(.1, s.r), 160, Math.max(.1, s.r));
       next.visible = !!s.to && s.to.r < s.r - .5; if (next.visible) next.lay(s.to.x, s.to.z, Math.max(.5, s.to.r));
-      const e = m.event; area.visible = !!e?.area; if (area.visible) { area.lay(e.area.x, e.area.z, e.area.r); area.material.opacity = e.t < 0 ? .5 + .4 * Math.sin(time * 10) : .7; }
+      const e = m.event; area.visible = !!e?.area; if (area.visible) { area.lay(e.area.x, e.area.z, e.area.r); area.material.uniforms.uAlpha.value = e.t < 0 ? .5 + .4 * Math.sin(time * 10) : .7; }
     },
     minimap: map.minimap,
   };

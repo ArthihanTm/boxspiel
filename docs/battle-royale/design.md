@@ -101,3 +101,9 @@ Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle 
 ## Offen für später
 
 - Vercel trennt Verbindungen nach 5 Minuten; das Spiel verbindet sich neu und macht weiter. In einer 10-Minuten-Runde gibt es dadurch einmal einen kurzen Ruckler.
+
+## Tagesaufgaben
+
+- Jeden Tag drei Aufgaben, für alle dieselben: eine zählt überall, eine nur in der Arena, eine nur im Battle Royale (`js/brawl/quests.js`).
+- Gezählt wird im Browser mit den Ereignissen der Runde, online genauso wie gegen Bots. Der Server weiß nichts davon. Bezahlt wird sofort, Training zählt nicht.
+- Die Auswahl folgt aus dem Datum. Um Mitternacht (Ortszeit) kommen neue, eine laufende Runde wird aber mit den alten zu Ende gezählt.

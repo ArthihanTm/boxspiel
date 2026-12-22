@@ -41,8 +41,8 @@ export const STYLE = `
 body.royale #weaponBox{display:none} body.royale #arms{grid-template-columns:repeat(2,minmax(0,1fr));width:clamp(168px,20vw,220px)}
 body.royale:not(.touch) #feed{top:calc(clamp(178px,22vmin,208px) + 138px)}
 body.royale #scores{display:none} body.royale:not(.touch) #timer{left:50%;right:auto;transform:translateX(-50%)}
-body.royale:not(.touch) #hintLine{bottom:182px}
-@media (max-width:980px){#rSlots{right:16px;bottom:138px;gap:7px}#rSlots div{width:54px;height:54px}#rName{right:149px;bottom:210px;width:176px;font-size:14px}body.royale:not(.touch) #hintLine{bottom:252px}}
+body.royale:not(.touch) #hintLine{bottom:182px} @media (max-width:980px),(max-height:640px){body.royale:not(.touch) #feed div:not(.questDone):nth-last-child(n+2){display:none}} body.royale #game:has(#rPrompt:not([hidden])) #hintLine{display:none}
+@media (max-width:980px){#rSlots{right:16px;bottom:138px;gap:7px}#rSlots div{width:54px;height:54px}#rName{right:149px;bottom:210px;width:176px;font-size:14px}body.royale:not(.touch) #hintLine{bottom:252px}} @media (max-width:980px) and (max-height:700px){body.royale:not(.touch) #hintLine{top:98px;bottom:auto;max-width:46vw;font-size:13.5px;text-wrap:balance} body.royale:not(.touch) #game:has(#event:not([hidden])) #hintLine{display:none}}
 @media (max-width:980px){body:not(.touch) #rPrompt{top:51%}body:not(.touch) #rSip{top:calc(51% + 66px)}}
 @media (max-height:480px){body:not(.touch) #rSlots{right:206px;bottom:16px;gap:6px}body:not(.touch) #rSlots div{width:44px;height:44px}body:not(.touch) #rName{display:none}}
 @media (max-width:600px){body.royale .gauge{width:38vw}}
