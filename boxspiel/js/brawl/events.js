@@ -77,7 +77,7 @@ export function stepHazards(m, dt, emit) {
   m.strikes = m.strikes.filter(s => {
     if ((s.t += dt) < s.time) return true;
     emit('boom', { kind: s.kind, x: s.x, y: s.y ?? 0, z: s.z, r: s.r });
-    blast(m, { x: s.x, y: s.y, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.weapon ?? s.kind, selfless: s.weapon != null, cover: s.cover }, emit);
+    blast(m, { x: s.x, y: s.y, z: s.z }, s.r, s.dmg, 9, s.by, { weapon: s.weapon ?? s.kind, selfless: s.weapon != null, cover: s.cover, from: s.weapon == null && s }, emit);
     return false;
   });
   m.saws = m.saws.filter(s => {
@@ -85,7 +85,7 @@ export function stepHazards(m, dt, emit) {
     if (s.y !== undefined) s.y = here.ground(s.x, s.z, s.y + .8); // folgt dem Gelände
     for (const f of m.fighters) if (f.alive && !s.hit[f.id] && Math.abs(f.y - (s.y ?? 0)) < .85 && Math.hypot(f.x - s.x, f.z - s.z) < 1.15) {
       s.hit[f.id] = 1;
-      hurt(m, f, 92, -1, { weapon: 'saws', kx: s.vx * .6, kz: s.vz * .6, ky: 4, gore: 1.3 }, emit);
+      hurt(m, f, 92, -1, { weapon: 'saws', kx: s.vx * .6, kz: s.vz * .6, ky: 4, gore: 1.3, from: { x: s.x - s.vx, z: s.z - s.vz } }, emit);
     }
     const mid = m.event?.area ?? { x: 0, z: 0, r: R };
     return s.t < 1 || Math.hypot(s.x - mid.x, s.z - mid.z) < mid.r + 1.5;

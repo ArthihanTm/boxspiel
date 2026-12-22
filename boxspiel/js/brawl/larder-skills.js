@@ -164,18 +164,18 @@ export function stepLarderZone(m, z, dt, emit) {
   const f = m.fighters[z.by], before = z.t; z.t += dt;
   if (z.kind === 'reflect') {
     const e = m.fighters[z.to];
-    if (before < z.wait && z.t >= z.wait && e.alive && gap(e, z) < 3.2 && Math.abs(e.y - z.y) < 2.2) hurt(m, e, z.dmg, z.by, { weapon: z.weapon, gore: .6, echo: true, kx: Math.sin(z.yaw) * 1.5, kz: Math.cos(z.yaw) * 1.5 }, emit);
+    if (before < z.wait && z.t >= z.wait && e.alive && gap(e, z) < 3.2 && Math.abs(e.y - z.y) < 2.2) hurt(m, e, z.dmg, z.by, { weapon: z.weapon, gore: .6, echo: true, kx: Math.sin(z.yaw) * 1.5, kz: Math.cos(z.yaw) * 1.5, from: z }, emit);
     return z.t < z.time;
   }
   if (z.kind === 'box') {
     const near = z.pop ? z.t >= z.pop : z.t > .5 && enemies(m, f).some(e => gap(e, z) < z.r && above(e, z) < 1.3 && above(e, z) > -1.5 && !e.safe);
-    if (near) { emit('boom', { kind: 'box', x: z.x, y: groundAt(z.x, z.z, (z.y ?? 0) + 1), z: z.z, r: z.r }); blast(m, z, z.r + .3, z.dmg, 5, z.by, { weapon: z.weapon, selfless: true, gore: .7, lift: 9, stun: z.pop ? 0 : .6 }, emit); return false; }
+    if (near) { emit('boom', { kind: 'box', x: z.x, y: groundAt(z.x, z.z, (z.y ?? 0) + 1), z: z.z, r: z.r }); blast(m, z, z.r + .3, z.dmg, 5, z.by, { weapon: z.weapon, selfless: true, gore: .7, lift: 9, stun: z.pop ? 0 : .6, from: z }, emit); return false; }
     return z.t < z.time;
   }
   if (z.t > .6) for (const e of enemies(m, f)) {
     if (z.hit[e.id] > z.t || above(e, z) > 2 || above(e, z) < -1.5 || gap(e, z) > z.r) continue;
     const d = gap(e, z) || 1; z.hit[e.id] = z.t + .5;
-    hurt(m, e, 30, z.by, { weapon: z.weapon, gore: .5, kx: (e.x - z.x) / d * 3, kz: (e.z - z.z) / d * 3 }, emit);
+    hurt(m, e, 30, z.by, { weapon: z.weapon, gore: .5, kx: (e.x - z.x) / d * 3, kz: (e.z - z.z) / d * 3, from: z }, emit);
   }
   return z.t < z.time;
 }
