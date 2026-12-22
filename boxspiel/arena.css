@@ -49,6 +49,11 @@ body[data-mode="menu"] #backdrop { display: block; }
 .btn.compact { gap: .52em; padding-inline: .82em; }
 .compact svg { width: 1.5em; height: 1.5em; }
 .rightTools { display: flex; gap: clamp(8px,1vw,15px); }
+#openQuests { padding-inline: .85em; gap: .48em; }
+#openQuests svg { width: 1.5em; height: 1.5em; }
+#openQuests b { font: 400 1.05rem/1 Titan,sans-serif; }
+#openQuests span { border-left: 2px solid #1b1f3b33; padding-left: .55em; }
+#openQuests.ready { --fill: #a8ec9a; --shade: #58b765; }
 #openSlots { --fill: #ffe087; --shade: #f5a638; padding-inline: .85em; gap: .48em; }
 #openSlots svg { width: 1.6em; height: 1.6em; }
 #openSlots b { font: 400 1.14rem/1 Titan,sans-serif; }
@@ -276,6 +281,8 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   .btn.compact { border-radius: 50%; padding: 0; aspect-ratio: 1; border-width: 2px; }
   .btn.compact span { display: none; }
   .rightTools { flex-direction: column; gap: 9px; }
+  #openQuests { position: absolute; top: calc(var(--tool) * 2 + 34px); left: 0; flex-direction: column; min-width: var(--tool); height: auto; gap: 1px; padding: 4px 6px 7px; border-width: 2px; border-radius: 14px; --lift: 2px; font-size: 13px; }
+  #openQuests span { display: none; } #openQuests b { font-size: clamp(10px,3.35vw,16px); }
   #openSlots {
     position: absolute; top: calc(var(--tool) + 9px); left: 0; flex-direction: column;
     min-width: var(--tool); height: auto; gap: 1px; padding: 4px 6px 7px; font-size: 13px;
@@ -310,6 +317,8 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   #menu { --tool: clamp(34px,8dvh,44px); --portraits: clamp(31px,7dvh,38px); --top: max(8px,var(--inset-top)); --safe: max(7px,var(--inset-bottom)); --stats-space: 57px; }
   #openSlots { padding: 0 10px 3px; border-width: 2px; border-radius: 14px; font-size: 14px; --lift: 2px; }
   #openSlots b { font-size: 14px; }
+  #openQuests { padding: 0 10px 3px; border-width: 2px; border-radius: 14px; font-size: 14px; --lift: 2px; }
+  #openQuests b { font-size: 14px; }
   #controls { border-radius: 50%; padding: 0; width: var(--tool); }
   #controls span { display: none; }
   #stats { font-size: 10px; }
@@ -332,7 +341,7 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   #stats { display: none; }
   .picker { gap: .75vw; }
   #choices { gap: .78vw; }
-  #openSlots span { display: none; }
+  #openSlots span, #openQuests span { display: none; }
 }
 @media (max-width: 680px) and (max-height: 499px) {
   #menu { --center: 46%; --side: max(1.6vw,var(--inset-right)); }
@@ -449,7 +458,7 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
 dialog.roomy { width: min(600px,calc(100vw - 28px)); }
 #help[open] {
   display: grid; grid-template-rows: auto auto minmax(0,1fr) auto;
-  width: min(754px,calc(100vw - 26px)); height: min(572px,calc(100dvh - 32px));
+  width: min(754px,calc(100vw - 26px)); height: min(624px,calc(100dvh - 32px));
   overflow: hidden; padding-block: 20px 24px;
 }
 #helpTitle { margin-bottom: 16px; }
@@ -487,6 +496,7 @@ dialog.roomy { width: min(600px,calc(100vw - 28px)); }
   #settingsBox[open] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 26px; align-items: center; }
   #settingsBox h2 { grid-column: 1/-1; margin-bottom: 8px; }
   #settingsBox .setting { padding-block: 5px; }
+  body:not(.touch) #settingsBox .btn.wide { grid-column: 1/-1; }
   #settingsBox .setting small { font-size: .78rem; margin-top: 0; }
   #help .btn.wide, #settingsBox .btn.wide { min-height: 39px; font-size: 1rem; padding-block: 8px 10px; margin-top: 8px; }
 }
@@ -610,6 +620,10 @@ dialog p.modeHint { margin: 10px 0 0; color: #554067; font-size: .94rem; }
 }
 .options .own { padding: 0; } .options .own input { position: static; opacity: 1; width: 100%; height: 100%; min-height: 38px; border: 0; background: none; text-align: center; font: inherit; color: inherit; cursor: text; border-radius: 11px; -moz-appearance: textfield; } .options .own input::-webkit-inner-spin-button { display: none; } .options .own input::placeholder { color: #6a6580; font-weight: 500; font-size: .9em; }
 .options .own.on { background: #67e7d3; box-shadow: inset 0 -3px #19bfa9; }
+/* Ergebnis: nur die Tabelle scrollt, Titel und Knöpfe bleiben stehen */
+#end[open] { display: flex; flex-direction: column; overflow: hidden; } #end > * { flex: none; }
+#end #endCards { flex: 0 1 auto; min-height: 90px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#end thead th { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 #end table img { width: 34px; height: 34px; vertical-align: middle; margin-right: 8px; }
 #end th:not(:first-child), #end td:not(:first-child) { width: 20%; }
 
@@ -795,6 +809,8 @@ body[data-mode=play].captured #c { cursor: none; }
 .row b { font: 400 20px Titan,sans-serif; }
 #feed { top: 16px; right: 16px; display: grid; justify-items: end; gap: 5px; font-size: 15px; }
 #feed div { display: flex; align-items: center; gap: 7px; padding: 1px 12px; background: #1b1438d9; border-radius: 10px; min-height: 34px; }
+#feed .questDone { background: var(--yellow); color: var(--ink); outline: 2px solid var(--ink); }
+#feed .questDone svg { width: 1.2em; height: 1.2em; flex: none; } #feed em { white-space: nowrap; flex: none; } #feed .questDone b { white-space: normal; line-height: 1.15; padding-block: 3px; } #feed .questDone em { background: var(--ink); color: var(--yellow); flex: none; }
 #feed .mine { outline: 2px solid var(--paper); }
 #feed img { width: 34px; height: 34px; }
 #feed em { font-style: normal; font-size: 13px; padding: 2px 7px; background: #d3122f; color: #fff; border-radius: 7px; }
@@ -978,19 +994,19 @@ body[data-mode=play].captured #c { cursor: none; }
 @media (max-width: 520px) {
   .touch #event { top: calc(218px + var(--notch)); }
   #feed { max-width: 48vw; top: calc(145px + var(--notch)); }
-  #feed div:nth-last-child(n+3) { display: none; }
+  #feed div:not(.questDone):nth-last-child(n+3) { display: none; }
   #hintLine { bottom: 118px; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
   #touch #stick { bottom: calc(max(9px,var(--inset-bottom)) + 66px); }
   .touch #vitals { bottom: max(9px,var(--inset-bottom)); }
   #feed { top: calc(12px + var(--notch)); font-size: 12px; }
-  #feed div:nth-last-child(n+3) { display: none; }
+  #feed div:not(.questDone):nth-last-child(n+3) { display: none; }
   #feed img { width: 24px; height: 24px; }
   #event span { display: none; }
   .touch #hintLine { top: calc(84px + var(--notch)); font-size: 13.5px; max-width: 42vw; }
   .touch #feed { max-width: calc(50vw - 160px - var(--inset-right)); }
-  #say { top: 38%; }
+  #say { top: 38%; } #game:has(#hintLine:not([hidden])) #say { top: 48%; }
 }
 /* Im Training scrollt nur die Sammlung. Weiterspielen bleibt erreichbar. */
 #pause[open] { display: grid; grid-template-columns: minmax(0,1fr); gap: 17px; overflow: hidden; padding: clamp(14px,3.1vmin,26px) clamp(14px,3.1vmin,26px) clamp(20px,4vmin,33px); }
@@ -1153,6 +1169,44 @@ body[data-mode=play].captured #c { cursor: none; }
 body:not(.touch) .touchOnly, .touch .keysOnly { display: none; }
 /* Auf dem kleinen Bild zählt nach dem KO die Waffenwahl */
 .touch #game:has(#dead:not([hidden])) #say { display: none; }
+
+/* Tagesaufgaben */
+#questsTitle { display: flex; align-items: center; gap: .4em; } #questsTitle svg { width: 1em; height: 1em; flex: none; }
+#questList { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+#questList li {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 5px 14px; padding: 11px 14px 13px;
+  background: #fff; border: 3px solid var(--ink); border-radius: 17px; box-shadow: inset 0 -4px 0 #ecdccb;
+}
+#questList strong { grid-column: 1; font-size: 1.08rem; font-weight: 650; line-height: 1.2; text-wrap: balance; }
+.questWhere { justify-self: start; padding: 1px 9px; border-radius: 9px; background: var(--where,#6549db); color: #fff; font-size: .8rem; line-height: 1.5; }
+[data-place=arena] { --where: #b32a3f; } [data-place=royale] { --where: #0c6e70; }
+.questPay { grid-row: 1/3; grid-column: 2; display: flex; align-items: center; gap: 6px; } .questPay svg { width: 1.7em; height: 1.7em; flex: none; } .questPay b { font: 400 1.25rem/1 Titan,sans-serif; }
+.questBar { height: 13px; border: 2px solid var(--ink); border-radius: 8px; background: #e5d9ec; overflow: hidden; }
+.questBar i { display: block; height: 100%; background: var(--yellow); transform-origin: left; }
+#questList small { font-size: .88rem; font-variant-numeric: tabular-nums; text-align: right; }
+#questList .done { background: #e3f8dc; box-shadow: inset 0 -4px 0 #bfe3b4; } #questList .done .questBar i { background: #58b765; } #questList .done .questPay { color: #1f6b32; }
+#questTime { text-align: center; color: #554067; font-size: .94rem; }
+#endQuests { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; } #endQuests[hidden] { display: none; }
+#endQuests li { display: flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 11px; background: #eee0ea; font-size: .9rem; } #endQuests svg { width: 1.1em; height: 1.1em; flex: none; }
+#endQuests b { font-variant-numeric: tabular-nums; } #endQuests .done { background: var(--yellow); }
+@media (max-height: 480px) {
+  #end[open] { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: 0 18px; align-content: center; width: min(760px,calc(100vw - 24px)); padding: 14px 16px 20px; }
+  #end > * { grid-column: 1; } #end h2 { font-size: 1.5rem; margin: 0 0 4px; padding: 0; } #end p { margin: 4px 0; font-size: .86rem; line-height: 1.25; } #endText { display: none; }
+  #end #endCards { grid-column: 2; grid-row: 1/span 8; height: 0; min-height: max(100%,min(236px,calc(100dvh - 76px))); } #end table { margin: 0; font-size: .88rem; } #end table { table-layout: fixed; } #end :is(th,td) { padding-block: 4px; } #end :is(th,td):not(:first-child) { width: 18.5%; } #end td:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #end table img { width: 26px; height: 26px; }
+  #end .btn.wide { min-height: 42px; margin-top: 9px; font-size: 1rem; } #endQuests { margin-top: 5px; } #endQuests li { font-size: .8rem; padding: 3px 9px; }
+  #details[open] { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.35fr); column-gap: 24px; justify-items: center; align-content: center; width: min(640px,calc(100vw - 26px)); padding-block: 16px 22px; }
+  #details > :not(.close,dl,button) { grid-column: 1; } #details .portrait { margin-bottom: 9px; } #details p { margin-bottom: 0; }
+  #details > dl { grid-column: 2; grid-row: 1/span 4; align-self: center; width: 100%; margin: 0; } #details:not(:has(#detailsTry[hidden])) > dl { grid-row: 1/span 3; padding-top: 26px; } #details > #detailsTry { grid-column: 2; grid-row: 4; margin: 8px 0 0; min-height: 42px; font-size: 1rem; }
+  #lobby:not([hidden]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px; } #lobby > :not(#quick,#host) { grid-column: 1/-1; }
+  #lobby #join { margin-top: 12px; }
+  #quests[open] { width: min(620px,calc(100vw - 26px)); padding-block: 12px 18px; } #questsTitle { margin-bottom: 9px; font-size: 1.4rem; }
+  #questList { gap: 7px; } #questList li { grid-template-columns: auto minmax(0,1fr) auto; padding: 6px 12px 9px; gap: 5px 10px; border-width: 2px; border-radius: 13px; } #questList strong { grid-column: 2; font-size: 1rem; } .questPay { grid-row: 1; grid-column: 3; } .questBar { grid-column: 1/3; } .questWhere { font-size: .75rem; line-height: 1.35; } .questBar { height: 10px; } .questPay svg { width: 1.35em; height: 1.35em; }
+  #questTime { margin-top: 7px; font-size: .85rem; }
+}
+@media (max-height: 345px) {
+  #quests[open], #settingsBox { padding-block: 9px 15px; } #questList { gap: 5px; } #questList li { padding-block: 4px 7px; gap: 3px 10px; } #questTime { margin-top: 5px; }
+  #settingsBox .setting { padding-block: 2px; min-height: 0; } #settingsBox h2 { margin-bottom: 3px; }
+}
 
 /* Battle Royale */
 .royaleText { margin: 0 0 12px; line-height: 1.35; }

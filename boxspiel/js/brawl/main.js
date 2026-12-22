@@ -5,6 +5,8 @@ import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.
 import { createBrawl, step, cleanInput, enemies, placement } from './sim.js';
 import { WEAPONS, RARITY, MODES, TIMES, MINUTES, RULES, worth, SORTED } from './weapons.js';
 import { collection, owns, loadout, roll, rollPerk, fitsOf, reward, COST, KIT } from './collection.js';
+import { questLog } from './quests.js';
+import { questMenu } from './quest-menu.js';
 import { slotMachine } from './slots.js';
 import { active } from './events.js';
 import { createBot, botNames, LEVELS } from './bots.js';
@@ -31,6 +33,8 @@ const playing = () => mode === 'play' && !document.querySelector('dialog[open]')
 
 const stash = collection(storage.get('arena-wallet'));
 const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
+const quests = questLog(storage.get('quests')), questBox = questMenu(quests);
+const saveQuests = () => storage.set('quests', quests.save);
 const kit = loadout(stash, storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
 const mine = () => match?.practice ? SORTED : kit; // beim Üben gehören einem alle
 const view = createView($('c'), kit);
@@ -198,13 +202,13 @@ $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () =
 
 // --- Ablauf ---
 function screen(next) {
-  if (next === 'menu') { seen = pick.weapon = kit[0]; show(); }
+  if (next === 'menu') { quests.refresh(); questBox.show(); saveQuests(); seen = pick.weapon = kit[0]; show(); }
   stopReplay(); closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
   if (next === 'play') { document.activeElement?.blur(); input.capture(); phone.begin(); } else { input.release(); phone.awake(); }
 }
 let lesson = 3; // die ersten drei Kämpfe auf dem Handy erklären kurz die Daumen
 function begin(m, seat, net = false) {
-  tape.reset(); filmed = false;
+  tape.reset(); filmed = false; quests.refresh(); questBox.begin();
   match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
   if (m.royale) R.enter(); else R?.leave(); keyLabels(); // eigene Welt für Battle Royale
   view.reset(); hud.reset(); input.face(m.fighters[me].yaw); startAudio(); screen('play');
@@ -287,8 +291,10 @@ const skip = () => { if (replay?.age > .8) stopReplay(); };
 addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (replay && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) skip(); } });
 
 function settle(dt) {
-  if (!paid) { paid = true; const f = match.fighters[me]; // Kills des Bots, den man abgelöst hat, zählen nicht
-    prize = reward(stash, online ? 'online' : setup.level, { won: match.result.winners.includes(me), ...placement(match, me), kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match)); save(); show(); }
+  if (!paid) { paid = true; const f = match.fighters[me], spot = placement(match, me), won = match.result.winners.includes(me);
+    // Kills des Bots, den man abgelöst hat, zählen nicht
+    prize = reward(stash, online ? 'online' : setup.level, { won, ...spot, kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match));
+    if (prize) achieved(quests.finish({ won, place: spot.place }, !!match.royale)); saveQuests(); save(); show(); }
   if (settled ? !match.late : false) return;
   endT += dt;
   if (!filmed && !match.late && endT > 2.2) { filmed = true; const clip = tape.best(match.result.winners); if (clip) { endT = 9; startReplay(clip); return; } }
@@ -296,10 +302,11 @@ function settle(dt) {
   const win = match.result.winners, won = win.includes(me);
   $('endTitle').textContent = !win.length ? 'Draw' : won ? 'You win!' : match.mode === 'team' ? 'Defeat' : `${match.fighters[win[0]].name} wins`;
   $('endText').textContent = match.result.how === 'left' ? 'Everyone else left the arena.' : won ? 'The crowd wipes the blood off their faces and cheers.' : 'At least there’s a bit of you everywhere.';
-  $('prize').hidden = !prize;
+  $('prize').hidden = !prize; questBox.end();
   if (prize) { $('prizeSum').textContent = prize.total; $('prizeNote').textContent = `${prize.kills} for kills, ${prize.place} for ${won ? 'the win' : `place ${placement(match, me).place}`}. You now have ${stash.money}${stash.money >= COST ? ', enough for the slot machine.' : '.'}`; }
-  $('endCards').replaceChildren(resultTable(match, me, view)); $('again').hidden = online; $('endNote').hidden = !online; $('endNote').textContent = 'Back to the room in a moment.';
-  for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end');
+  $('endCards').replaceChildren(resultTable(match, me, view)); const mineRow = $('endCards').querySelector('.sum'); $('again').hidden = online; $('endNote').hidden = !online; $('endNote').textContent = 'Back to the room in a moment.';
+  for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end'); $($('again').hidden ? 'toMenu' : 'again').focus();
+  $('endCards').scrollTop = mineRow ? mineRow.offsetTop - $('endCards').clientHeight / 2 : 0; // eigene Zeile in die Mitte
 }
 function pickWeapon(i) {
   if (match?.royale) return; // Waffen gibt es dort nur aus Truhen
@@ -417,8 +424,16 @@ for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.c
 document.addEventListener('click', e => { if (e.target.closest('.btn:not(.audio),label')) uiSound('click'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !online) pause(); else if (!document.hidden && mode === 'play') startAudio(); });
 
+// --- Tagesaufgaben ---
+function achieved(list) {
+  for (const q of list) { stash.money += q.pay; hud.quest(q); uiSound('select'); }
+  if (list.length) { save(); saveQuests(); questBox.show(); }
+}
+addEventListener('pagehide', saveQuests);
+
 // --- Bildschleife ---
 function emit(e) {
+  if (!match.practice) achieved(quests.event(e, me, !!match.royale));
   const f = match.fighters[e.who], p = ['boom', 'squeak', 'thud', 'crate'].includes(e.type) ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
   view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;

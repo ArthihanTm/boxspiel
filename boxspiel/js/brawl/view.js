@@ -388,7 +388,12 @@ export function createView(canvas, first = []) {
       if (king && king.id === own) prize.visible = false; prize.rotation.y = time * 2; prize.scale.setScalar(king?.alive ? 1 : 1.8);
       if (prize.visible && Math.random() < dt * 12) gore.puff(prize.position, 1, { ramp: [C.yellow, 0xffffff, 0xffec9c], speed: 1, size: .06, life: .6, grow: false });
     }
-    if (ended) { const w = m.fighters[m.result.winners[0] ?? me], a = time * .35; tmp.set(w.x + Math.sin(a) * 4.6, 2.5, w.z + Math.cos(a) * 4.6); if (!here.inside(tmp.x, tmp.z, .3)) { const q = here.clamp(tmp.x, tmp.z, .3); tmp.x = q.x; tmp.z = q.z; } eye.lerp(tmp, 1 - Math.exp(-3 * dt)); look.lerp(tmp2.set(w.x, w.y + 1.2, w.z), 1 - Math.exp(-6 * dt)); fov = lerp(fov, 55, .05); }
+    if (ended) { const w = m.fighters[m.result.winners[0] ?? me], a = time * .35, s = Math.sin(a), c = Math.cos(a); let d = 4.6, h = 2.5;
+      if (!here.arena) { // Hügel und Häuser: vom Sieger aus nach außen tasten und über dem Boden bleiben
+        d = .9; while (d < 4.6 && clear(w.x + s * (d + .2), w.y + 1.9, w.z + c * (d + .2))) d += .2;
+        h = Math.max(w.y + 1.9, here.base(w.x + s * d, w.z + c * d) + .8);
+      }
+      tmp.set(w.x + s * d, h, w.z + c * d); if (!here.inside(tmp.x, tmp.z, .3)) { const q = here.clamp(tmp.x, tmp.z, .3); tmp.x = q.x; tmp.z = q.z; } eye.lerp(tmp, 1 - Math.exp(-3 * dt)); look.lerp(tmp2.set(w.x, w.y + 1.2, w.z), 1 - Math.exp(-6 * dt)); fov = lerp(fov, 55, .05); }
     else if (o.film) shoot(m, o.film, dt, o.snap);
     else follow(m, me, aim, dt, o);
     if (first) {

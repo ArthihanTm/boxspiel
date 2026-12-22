@@ -40,6 +40,7 @@ Everyone starts from 200 base health, multiplied by their fighter's own value. T
 - You start with Wood Axe, Pistol and Shield. The other 37 weapons only come from the weapon slots in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
 - The second machine, the perk slots, costs 75 coins per spin and holds 26 perks with the same odds per rarity. Each weapon holds one perk, and perks can be moved between weapons for free. A duplicate raises the perk's level up to 3, after that it pays back 25 coins. Bots only get perks if a player brings one. Gun Game is played without perks, and the host of a private room can turn them off.
 - At the end of a match you get one coin per kill. A win adds 60, 100 or 150 against easy, medium or hard bots and 150 online. Second place adds 20 and third place 10. Last place only gets its kill coins. Coins and collection are stored in the browser. The server doesn't check ownership.
+- Three daily quests pay extra coins the moment they are done: one counts everywhere (40 coins), one only in the arena (50) and one only in Battle Royale (60). Everyone gets the same three, and new ones arrive at midnight local time. Training does not count. Progress is stored in the browser, like the coins.
 
 | Rarity | Chance | Weapons |
 | --- | --- | --- |
