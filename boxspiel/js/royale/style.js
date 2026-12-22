@@ -1,6 +1,6 @@
 // Anzeigen im Battle Royale: Papier, Tusche und harte Schatten wie im übrigen Spiel.
 export const STYLE = `
-#royaleHud{--m:clamp(132px,22vmin,208px);--edge:16px;position:absolute;inset:0;pointer-events:none;font-family:Fredoka,sans-serif;color:var(--ink)}
+#royaleHud{--m:clamp(178px,22vmin,208px);--edge:16px;position:absolute;inset:0;pointer-events:none;font-family:Fredoka,sans-serif;color:var(--ink)}
 #royaleHud[hidden],#royaleHud [hidden]{display:none}
 .rCard{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px var(--ink)}
 #rSide{position:absolute;right:var(--edge);top:var(--edge);width:var(--m);display:grid;gap:11px}
@@ -34,12 +34,13 @@ export const STYLE = `
 #rWatch{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);padding:8px 18px 10px;font-size:17px;font-weight:600;text-align:center;width:max-content;max-width:92vw}
 #rWatch b{font:400 20px Titan,sans-serif}
 body.royale #weaponBox{display:none} body.royale #arms{grid-template-columns:repeat(2,minmax(0,1fr));width:clamp(168px,20vw,220px)}
-body.royale #feed{top:calc(clamp(132px,22vmin,208px) + 138px)}
+body.royale #feed{top:calc(clamp(178px,22vmin,208px) + 138px)}
 body.royale #scores{display:none} body.royale:not(.touch) #timer{left:50%;right:auto;transform:translateX(-50%)}
-body.royale #hintLine{bottom:182px}
-@media (max-width:980px){#rSlots{right:16px;bottom:138px;gap:7px}#rSlots div{width:54px;height:54px}#rName{right:16px;bottom:210px;width:176px;font-size:14px}body.royale #hintLine{bottom:252px}}
+body.royale:not(.touch) #hintLine{bottom:182px}
+@media (max-width:980px){#rSlots{right:16px;bottom:138px;gap:7px}#rSlots div{width:54px;height:54px}#rName{right:16px;bottom:210px;width:176px;font-size:14px}body.royale:not(.touch) #hintLine{bottom:252px}}
 @media (max-width:600px){body.royale .gauge{width:38vw}}
-@media (max-height:560px){#rZone p:nth-of-type(2){display:none}body.royale #feed{top:calc(clamp(132px,22vmin,208px) + 112px)}}
+@media (max-height:560px){#rZone p:nth-of-type(2){display:none}body.royale #feed{top:calc(clamp(178px,22vmin,208px) + 112px)}}
+body.touch #royaleHud{--m:128px;--edge:10px} body.touch #rZone{padding:4px 7px 9px} body.touch #rZone p{gap:4px;font-size:11px} body.touch #rZone p b{font-size:13px}
 body.touch #rSlots{bottom:auto;right:auto;top:12px;left:12px} body.touch #rSlots div{width:46px;height:46px} body.touch #rSlots kbd,body.touch #rMap kbd,body.touch #rName{display:none}
 @media (prefers-reduced-motion:reduce){#rSlots div{transition:none}}
 `;
