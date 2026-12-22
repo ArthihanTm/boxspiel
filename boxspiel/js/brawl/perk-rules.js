@@ -49,7 +49,7 @@ function carry(m, f, dt, emit) {
   if ((p.t -= dt) <= 0) {
     f.potato = undefined;
     emit('boom', { kind: 'potato', x: f.x, y: f.y + 1, z: f.z, r: 2.6 });
-    blast(m, f, 2.6, p.dmg, 8, p.by, { weapon: 'potato', gore: 1 }, emit);
+    blast(m, f, 2.6, p.dmg, 8, p.by, { weapon: 'potato', gore: 1, from: f }, emit);
     return;
   }
   if ((p.rest -= dt) > 0) return;
@@ -145,7 +145,7 @@ export function stepPerkZone(m, z, dt, emit) {
   if (z.kind === 'grenade' || z.kind === 'corpse') {
     if (z.t < z.time) return true;
     emit('boom', { kind: z.kind, x: z.x, y: .4, z: z.z, r: z.r });
-    blast(m, z, z.r, z.dmg, 8, z.by, { weapon: z.weapon, gore: 1.2 }, emit);
+    blast(m, z, z.r, z.dmg, 8, z.by, { weapon: z.weapon, gore: 1.2, from: z }, emit);
     return false;
   }
   if (z.t >= z.time) return false;
@@ -159,7 +159,7 @@ export function stepPerkZone(m, z, dt, emit) {
       const dx = z.x2 - z.x, dz = z.z2 - z.z, k = Math.max(0, Math.min(1, ((f.x - z.x) * dx + (f.z - z.z) * dz) / (dx * dx + dz * dz || 1)));
       if (Math.hypot(f.x - z.x - dx * k, f.z - z.z - dz * k) > z.r || Math.hypot(f.vx, f.vz) < 1.5) continue;
       z.hit[f.id] = z.t + 3;
-      if (hurt(m, f, 6, z.by, { weapon: 'rope', gore: 0, stun: .7 }, emit)) { f.slide = Math.max(f.slide, .6); emit('perk', { who: f.id, id: 'rope', by: z.by }); }
+      if (hurt(m, f, 6, z.by, { weapon: 'rope', gore: 0, stun: .7, from: f }, emit)) { f.slide = Math.max(f.slide, .6); emit('perk', { who: f.id, id: 'rope', by: z.by }); }
     } else if (d < z.r) {
       if (z.kind === 'limb') { if (has(f, 'parts') && z.t > .4 && attach(f, z)) { emit('perk', { who: f.id, id: 'parts' }); return false; } continue; }
       if (z.what === 'hp' && f.hp >= full(f)) continue;

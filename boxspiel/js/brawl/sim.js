@@ -330,7 +330,8 @@ export function hurt(m, f, dmg, by, o, emit) {
   const taken = dmg;
   if (f.armor > 0) { const s = Math.min(f.armor, dmg); f.armor -= s; dmg -= s; } // Schild fängt zuerst ab
   f.hp -= dmg;
-  emit('hit', { who: f.id, by, dmg: Math.round(taken * 10) / 10, weapon: o.weapon });
+  // Fallen und Einschläge nennen ihre Stelle (from), damit die Richtungsanzeige nicht auf ihren Besitzer zeigt
+  emit('hit', { who: f.id, by, dmg: Math.round(taken * 10) / 10, weapon: o.weapon, ...(o.from && { at: { x: Math.round(o.from.x * 10) / 10, z: Math.round(o.from.z * 10) / 10 } }) });
   if (a && a !== f && armed && !o.echo) perk.struck(m, a, f, dmg + Math.min(0, f.hp), emit);
   if (f.hp > 0 && m.rng() < (o.gore ?? .6) * dmg / 100 * (armed ? perk.tear(a) : 1)) sever(m, f, emit, by);
   if (a && a !== f && armed && !o.echo) landed(m, a, f, o, dmg, emit);
@@ -505,7 +506,7 @@ function arenaHit(s) {
 }
 function explode(m, s, emit) {
   emit('boom', { kind: s.kind, x: s.x, y: s.y, z: s.z, r: s.boom });
-  blast(m, { x: s.x, z: s.z, y: Math.max(0, s.y - 1) }, s.boom, s.dmg, 8, s.by, { weapon: s.weapon, gore: s.gore, far: true, burn: s.burn, curse: s.curse }, emit);
+  blast(m, { x: s.x, z: s.z, y: Math.max(0, s.y - 1) }, s.boom, s.dmg, 8, s.by, { weapon: s.weapon, gore: s.gore, far: true, burn: s.burn, curse: s.curse, from: s.from }, emit);
 }
 
 function stepZones(m, dt, emit) {
@@ -519,16 +520,16 @@ function stepZones(m, dt, emit) {
       const dx = z.x - f.x, dz = z.z - f.z, d = Math.hypot(dx, dz) || 1e-6;
       if (mine) {
         if (d > 1.35 || z.t < .7 || above(f, z) > 1.2 || above(f, z) < -1.5 || untouchable(f)) continue;
-        explode(m, { kind: 'gnome', x: z.x, y: (z.y ?? 0) + .4, z: z.z, boom: z.r, dmg: z.dmg, by: z.by, weapon: z.weapon, gore: 1 }, emit);
+        explode(m, { kind: 'gnome', x: z.x, y: (z.y ?? 0) + .4, z: z.z, boom: z.r, dmg: z.dmg, by: z.by, weapon: z.weapon, gore: 1, from: z }, emit);
         return false;
       }
       if (d > z.r || above(f, z) < -1.5) continue;
       if (honey && above(f, z) < .9 && !f.giant) f.slow = .25;
       if (hole && !untouchable(f)) { const p = 80 * dt * (1.1 - d / z.r * .5); f.vx += dx / d * p; f.vz += dz / d * p; }
-      if (tick && (!hole || d < 1.8) && above(f, z) < 1.6) hurt(m, f, z.dps * .2, z.by, { weapon: z.weapon, gore: hole ? 2 : .3, burn: hole || honey ? 0 : .7 }, emit);
+      if (tick && (!hole || d < 1.8) && above(f, z) < 1.6) hurt(m, f, z.dps * .2, z.by, { weapon: z.weapon, gore: hole ? 2 : .3, burn: hole || honey ? 0 : .7, from: z }, emit);
     }
     if (z.t < z.time) return true;
-    if (hole) { emit('boom', { kind: 'hole', x: z.x, y: z.y ?? 0, z: z.z, r: 3 }); blast(m, { x: z.x, y: z.y, z: z.z }, 3, 35, 9, z.by, { weapon: z.weapon, selfless: true }, emit); }
+    if (hole) { emit('boom', { kind: 'hole', x: z.x, y: z.y ?? 0, z: z.z, r: 3 }); blast(m, { x: z.x, y: z.y, z: z.z }, 3, 35, 9, z.by, { weapon: z.weapon, selfless: true, from: z }, emit); }
     return false;
   });
 }

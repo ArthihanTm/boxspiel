@@ -6,6 +6,7 @@ import { WEAPONS, MODES, LIMIT, SORTED, RARITY } from './weapons.js';
 import { EVENTS, active } from './events.js';
 import { ranking, placement, INTRO } from './sim.js';
 import { SEAT, TEAM } from './view.js';
+import { hitDir } from './hit-dir.js';
 import { PERKS, PERK_KILL, perkIndex, perkText } from './perks.js';
 
 const HOW = { half: 'got cut in half', head: 'lost their head', boom: 'popped', melt: 'is well done', squash: 'is flat now', drop: 'bled out' };
@@ -47,6 +48,8 @@ export function makeHud(view, onPick, owned) {
   const numbers = Array.from({ length: 22 }, () => ({ n: el('div', 'dmg', $('tags')), t: 0 }));
   let sayT = 0, next = 0, splat = 0, pain = 0, mark = 0, killer = null, feed = [], ready = true, test = null;
 
+  const from = hitDir($('hitDir'));
+
   function say(text, cls = '', time = 1.5) {
     const s = $('say'); s.textContent = text; s.className = cls; sayT = time; s.getAnimations().forEach(a => a.cancel());
     if (!document.body.classList.contains('calm')) s.animate([{ transform: 'translate(-50%,-50%) rotate(-4deg) scale(1.7)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(-4deg) scale(1)', opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.2,1.4,.4,1)' });
@@ -58,7 +61,7 @@ export function makeHud(view, onPick, owned) {
     feed.push({ item, t: 6 });
   }
   function onEvent(e, m, me) {
-    const name = i => i === me ? 'You' : m.fighters[i]?.name, f = m.fighters[e.who];
+    const name = i => i === me ? 'You' : m.fighters[i]?.name, f = m.fighters[e.who]; from.onEvent(e, m, me);
     switch (e.type) {
       case 'count': say(String(e.n), 'big', .8); break;
       case 'curse': if (e.who === me && CURSE[e.kind]) say(CURSE[e.kind], 'bad', 1.2); break;
@@ -145,6 +148,7 @@ export function makeHud(view, onPick, owned) {
     for (const d of numbers) { if (d.t <= 0) continue; d.t -= dt; d.y -= 62 * dt; put(d.n, 'opacity', clamp(d.t * 4).toFixed(2)); d.n.style.transform = `translate(${d.x}px,${d.y}px) translate(-50%,-50%)`; }
 
     put($('vitals'), 'hidden', !f.alive || m.phase === 'end'); put($('arms'), 'hidden', !f.alive || m.phase === 'end'); put($('cross'), 'hidden', !f.alive || !fight); put($('cross'), '.hit', (mark -= dt) > 0);
+    from.update(f, o.yaw, dt, f.alive && fight);
     put($('hp'), 'transform', `scaleX(${clamp(f.hp / (f.max ?? 100)).toFixed(3)})`); put($('hpText'), 'text', String(Math.max(0, Math.ceil(f.hp)))); put($('st'), 'transform', `scaleX(${clamp(f.st / 100).toFixed(3)})`); put($('vitals'), '.low', f.hp < .35 * (f.max ?? 100));
     for (const p of $('body').querySelectorAll('[data-bit]')) put(p, '.lost', !!(f.lost & Number(p.dataset.bit)));
     put($('perkImg'), 'hidden', !f.perk);
@@ -188,7 +192,7 @@ export function makeHud(view, onPick, owned) {
     put($('blindL'), '.shut', f.alive && !!(f.lost & 16)); put($('blindR'), '.shut', f.alive && !!(f.lost & 32));
     put($('hintLine'), 'hidden', !o.hint); put($('hintLine'), 'text', o.hint ?? '');
   }
-  return { update, onEvent, say, quest, leaf, slot: n => owned()[page * PAGE + n], reset() { test = last = null; page = 0; stock(); for (const i of feed) i.item.remove(); feed = []; killer = null; splat = pain = 0; sayT = 0; $('say').textContent = ''; for (const d of numbers) { d.t = 0; put(d.n, 'opacity', '0'); } } };
+  return { update, onEvent, say, quest, leaf, slot: n => owned()[page * PAGE + n], reset() { test = last = null; page = 0; stock(); for (const i of feed) i.item.remove(); feed = []; killer = null; splat = pain = 0; sayT = 0; from.clear(); $('say').textContent = ''; for (const d of numbers) { d.t = 0; put(d.n, 'opacity', '0'); } } };
 }
 
 export function resultTable(m, me, view) {
