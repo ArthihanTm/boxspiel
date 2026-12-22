@@ -243,3 +243,16 @@ test('Beute und Wahrzeichen aus Blender haben Fläche und Tusche', () => {
   assert.throws(() => new Pen(new Batch()).sculpt('nothing'));
   assert.ok(DRAW.duck && DRAW.skull);
 });
+
+test('Waffe in der Hand und gewählter Platz stimmen immer überein', () => {
+  const m = createRoyale({ players: crowd(12), seed: 3 }), rng = makeRng(8);
+  landed(m); stand(m); let swaps = 0, spawns = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    if (i % 90 === 0) { const f = m.fighters[Math.floor(rng() * 12)]; if (f.alive) m.loot.push({ id: 5000 + i, kind: 'gun', weapon: Math.floor(rng() * WEAPONS.length), x: f.x, z: f.z, y: f.y }); }
+    if (i % 200 === 199) { const f = m.fighters[Math.floor(rng() * 12)]; f.safe = 0; hurt(m, f, 999, -1, {}, none); }
+    const ev = step(m, m.fighters.map(() => ({ move: [0, 0], attack: rng() < .3, use: rng() < .1, ...(rng() < .1 ? { slot: Math.floor(rng() * 3) } : {}) })), DT);
+    swaps += ev.filter(e => e.type === 'loot').length; spawns += ev.filter(e => e.type === 'spawn').length;
+    for (const f of m.fighters) if (f.alive) assert.equal(f.weapon, f.bag[f.slot], `Spieler ${f.id} bei ${m.t.toFixed(2)} s`);
+  }
+  assert.ok(swaps > 10 && spawns > 3);
+});
