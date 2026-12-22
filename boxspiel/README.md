@@ -26,7 +26,7 @@ Fights are in first person. Everyone walks in through their gate while the count
 | 1, 2, 3 | Weapon for the next life |
 | P or Esc | Pause |
 
-When you get hit, an arrow around the crosshair points to where it came from and turns with you as you look around. Each attacker has their own arrow, and harder hits make it bigger. It is red, or blue while your Battle Royale shield absorbs the hit. Traps and events point to themselves, not to whoever placed them.
+When you get hit, a glowing arc around the crosshair shows where it came from and turns with you as you look around. Each attacker has their own arc, and harder hits make it bigger. It is red, or blue while your Battle Royale shield absorbs the hit. Traps and events point to themselves, not to whoever placed them.
 
 | Fighter | Health | Speed | Jump height | Damage | Trait |
 | --- | --- | --- | --- | --- | --- |

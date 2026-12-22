@@ -821,10 +821,12 @@ body[data-mode=play].captured #c { cursor: none; }
 #event.warning { background: var(--yellow); } #event.warning i { background: #d3122f; }
 #say { left: 50%; top: 31%; transform: translate(-50%,-50%) rotate(-4deg); width: max-content; max-width: 92%; text-align: center; font: 400 min(5vw,6.4vh)/1.05 Titan,sans-serif; color: var(--yellow); -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; text-shadow: 0 .1em var(--ink); }
 #say.big { font-size: min(9vw,12vh); } #say.good { color: #7dffc4; } #say.bad { color: #ff8b7d; } #say.mid { color: var(--paper); }
-/* Aus welcher Richtung man getroffen wird: ein Pfeil je Angreifer auf einem Kreis ums Fadenkreuz */
-#hitDir { position: absolute; left: 50%; top: 50%; width: clamp(116px,29vmin,260px); aspect-ratio: 1; translate: -50% -50%; pointer-events: none; }
-#hitDir div { position: absolute; inset: 0; will-change: transform; } #hitDir svg { width: 100%; height: 100%; overflow: visible; }
-#hitDir path { fill: #ff3350; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; paint-order: stroke; } #hitDir .shield path { fill: #4f9bff; }
+/* Aus welcher Richtung man getroffen wird: ein leuchtender Bogen je Angreifer auf einem Kreis ums Fadenkreuz, an den Enden läuft er aus */
+#hitDir { position: absolute; left: 50%; top: 50%; width: clamp(122px,31vmin,280px); aspect-ratio: 1; translate: -50% -50%; pointer-events: none; }
+#hitDir div { position: absolute; inset: 0; will-change: transform; --c: #ff2746; --glow: #ff2746aa; }
+#hitDir .shield { --c: #3d95ff; --glow: #3d95ffaa; }
+#hitDir svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 5px var(--glow)); -webkit-mask: linear-gradient(90deg,transparent 20%,#000 36% 64%,transparent 80%) no-clip; mask: linear-gradient(90deg,transparent 20%,#000 36% 64%,transparent 80%) no-clip; }
+#hitDir path { fill: none; stroke: var(--c); stroke-width: 13; } #hitDir .edge { stroke: var(--ink); stroke-width: 19; } #hitDir .shine { stroke: #ffffffc0; stroke-width: 2.5; }
 #cross { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border: 3px solid var(--paper); border-radius: 50%; outline: 2px solid var(--ink); outline-offset: -1px; opacity: .85; transition: transform 90ms; }
 #cross i { position: absolute; inset: 7px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
 #cross.hit { transform: scale(1.35) rotate(45deg); border-color: #ff435e; border-radius: 5px; }

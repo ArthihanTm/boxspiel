@@ -9,6 +9,7 @@ import { gladiator } from './gladiator.js';
 import { prepare, weapon, iconModel, crown, meteor, sawblade, boneShot, giantDuck, ammo } from './models.js';
 import { OVERHEAD } from './grip.js';
 import { makeHands } from './hands.js';
+import { steadySprint } from './steady.js';
 import { makeStage } from './stage.js';
 import { WEAPONS, SORTED, indexOf } from './weapons.js';
 import { arsenalView } from './arsenal-view.js';
@@ -296,6 +297,7 @@ export function createView(canvas, first = []) {
     return c;
   }
 
+  let run = false; const steady = steadySprint();
   // Ego-Perspektive: Auge, Schrittwippen und Neigung
   function inside(f, aim, dt) {
     const k = size(f), v = f.air ? 0 : Math.hypot(f.vx, f.vz), legs = (f.lost & 4 ? 1 : 0) + (f.lost & 8 ? 1 : 0), soft = calm ? 0 : 1, act = f.act;
@@ -305,7 +307,7 @@ export function createView(canvas, first = []) {
     look.set(eye.x + sy * cp, eye.y + Math.sin(aim.pitch), eye.z + cy * cp);
     const lean = side * -.025 + (act?.kind === 'dodge' ? -act.dir * .3 * Math.sin(clamp(act.t / act.time) * Math.PI) : 0) + (f.stun ? Math.sin(time * 9) * .09 : 0);
     roll = lerp(roll, lean * soft, 1 - Math.exp(-16 * dt));
-    fov = lerp(fov, (f.sprint ? 80 : 72) + (f.ch?.kind === 'rush' ? 12 : 0), 1 - Math.exp(-8 * dt));
+    fov = lerp(fov, (run ? 80 : 72) + (f.ch?.kind === 'rush' ? 12 : 0), 1 - Math.exp(-8 * dt));
   }
   const clear = (x, y, z) => here.open(x, y, z);
   // Wiederholung: schräg hinter dem Sieger, sein Opfer im Blick
@@ -371,7 +373,7 @@ export function createView(canvas, first = []) {
     if (lobby || needsResize()) resize();
     time += dt;
     const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1;
-    enough(m.fighters.length);
+    enough(m.fighters.length); run = steady(m.fighters[me].alive && m.fighters[me].sprint, dt);
     const thrown = drawWorld(m, dt);
     actors.forEach((a, i) => {
       const f = m.fighters[i], k = marks[i]; if (!f || f.far) { a.holder.visible = k.g.visible = false; return; }
@@ -397,7 +399,7 @@ export function createView(canvas, first = []) {
     else if (o.film) shoot(m, o.film, dt, o.snap);
     else follow(m, me, aim, dt, o);
     if (first) {
-      hands.update({ ...m.fighters[me], yaw: aim.yaw, pitch: aim.pitch, unarmed: thrown.has(me) }, dt, time, cam.aspect);
+      hands.update({ ...m.fighters[me], sprint: run, yaw: aim.yaw, pitch: aim.pitch, unarmed: thrown.has(me) }, dt, time, cam.aspect);
     }
     const e = m.event, felt = e?.t >= 0 && (!e.area || Math.hypot(eye.x - e.area.x, eye.z - e.area.z) < e.area.r); // Battle Royale: Events haben ein Gebiet
     present(dt, felt ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
