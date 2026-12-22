@@ -7,13 +7,19 @@ import { weapon } from '../brawl/models.js';
 import { Batch, Pen } from './pen.js';
 import { MAP } from './map.js';
 import { heightAt } from './land.js';
-import { missing, skyOf } from './rules.js';
+import { missing, skyOf, SUPPLY } from './rules.js';
 import { buildMap, skyDome, SUN } from './look.js';
 
 // Leuchtfarbe und Größe von Heilung und Schild. Die Modelle heißen wie die Beute.
 const ITEM = { snack: [C.pink, .95], feast: [C.red, 1], shard: [C.blue, .95], plate: [C.teal, .95] };
 const ORDER = Object.keys(RARITY);
 const POP = .55, SHOW = 70; // Sekunden für den Sprung aus der Truhe, Sichtweite in Metern
+
+const goods = new Map();
+export function goodModel(kind) { // Heilung, Schild, Kiste oder Ballon als Blender-Modell
+  if (!goods.has(kind)) { const b = new Batch(); new Pen(b).sculpt(kind); goods.set(kind, b.build()); }
+  const g = new T.Group(), m = goods.get(kind); g.add(m.fill.clone(), m.ink.clone()); g.scale.setScalar(ITEM[kind]?.[1] ?? 1); return g;
+}
 
 export function makeRoyaleStage(scene) {
   const root = new T.Group(); root.visible = false; scene.add(root);
@@ -29,11 +35,6 @@ export function makeRoyaleStage(scene) {
   const pool = [], born = new Map(), glowTex = fade((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, '#fffc'); r.addColorStop(.55, '#fff6'); r.addColorStop(1, '#fff0'); return r; }), beamTex = fade((g, s) => { const r = g.createLinearGradient(0, s, 0, 0); r.addColorStop(0, '#fffc'); r.addColorStop(.35, '#fff5'); r.addColorStop(1, '#fff0'); return r; });
   function fade(paint) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; g.fillStyle = paint(g, 64); g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); }
   const disc = new T.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), halo = new T.RingGeometry(.52, .6, 32).rotateX(-Math.PI / 2), column = new T.CylinderGeometry(.16, .3, 1, 14, 1, true).translate(0, .5, 0);
-  const goods = new Map();
-  function good(kind) {
-    if (!goods.has(kind)) { const b = new Batch(); new Pen(b).sculpt(kind); goods.set(kind, b.build()); }
-    const g = new T.Group(), m = goods.get(kind); g.add(m.fill.clone(), m.ink.clone()); g.scale.setScalar(ITEM[kind][1]); return g;
-  }
   function gun(id) { // auf gleiche Größe gebracht und um die eigene Mitte drehbar
     const g = new T.Group(), w = weapon(g, id), box = new T.Box3().setFromObject(w), size = box.getSize(V()), k = 1.25 / Math.max(size.x, size.y, size.z);
     w.position.copy(box.getCenter(V())).multiplyScalar(-k); w.scale.setScalar(k);
@@ -45,7 +46,43 @@ export function makeRoyaleStage(scene) {
     return { g, body, look, glow: light(disc, glowTex), ring: light(halo, null, { opacity: .9 }), beam: light(column, beamTex, { blending: T.AdditiveBlending }) };
   }
   // Aus welcher Truhe sprang die Beute? Nur frisch geöffnete zählen.
-  const source = l => { const c = chests.find(c => c.open < .9 && Math.hypot(c.o.position.x - l.x, c.o.position.z - l.z) < 4 && Math.abs(c.o.position.y - l.y) < 2); return c?.o.position ?? null; };
+  const source = l => { const c = chests.find(c => c.open < .9 && Math.hypot(c.o.position.x - l.x, c.o.position.z - l.z) < 4 && Math.abs(c.o.position.y - l.y) < 2); return c?.o.position ?? [...supplies.values()].find(d => d.empty && Math.hypot(d.g.position.x - l.x, d.g.position.z - l.z) < 4)?.g.position ?? null; };
+
+  // Supply Drops: Kiste am Ballon, von weitem an der Lichtsäule zu sehen. Am Boden fliegt der Ballon allein davon.
+  const supplies = new Map(), pillar = new T.CylinderGeometry(.9, .9, 1, 20, 1, true).translate(0, .5, 0), spot = new T.CircleGeometry(SUPPLY.crush, 32).rotateX(-Math.PI / 2);
+  function supply(d) {
+    const g = new T.Group(), crate = goodModel('supply'), balloon = goodModel('balloon'), glow = (geo, map, color, o) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map, color, transparent: true, depthWrite: false, side: T.DoubleSide, ...o })); g.add(m); return m; };
+    g.position.set(d.x, d.y, d.z); g.add(crate, balloon); root.add(g);
+    return { g, crate, balloon, high: d.left * SUPPLY.speed, up: d.left ? 0 : 99, empty: 0, beam: glow(pillar, beamTex, 0xffc23d, { blending: T.AdditiveBlending }), mark: glow(spot, null, 0xff4060, { opacity: .5 }) };
+  }
+  function showSupplies(list, dt, time, eye, calm) {
+    for (const d of list) if (!supplies.has(d.id)) supplies.set(d.id, supply(d));
+    for (const [id, s] of supplies) {
+      const d = list.find(o => o.id === id), far = Math.hypot(s.g.position.x - eye.x, s.g.position.z - eye.z);
+      if (!d) { s.empty += dt; if (s.empty > 1.2) { root.remove(s.g); for (const o of [s.beam, s.mark]) o.material.dispose(); supplies.delete(id); continue; } }
+      s.high = lerp(s.high, d ? d.left * SUPPLY.speed : 0, 1 - Math.exp(-12 * dt)); const air = !!d?.left, sway = air && !calm ? Math.sin(time * 1.3 + id) : 0;
+      if (!air) s.up += dt; // ab hier steigt der leere Ballon
+      const k = clamp(s.empty / .25), bump = air ? 0 : Math.max(0, .3 - s.up) / .3; // Aufprall staucht, beim Öffnen springt sie auseinander
+      s.crate.position.y = s.high; s.crate.rotation.set(sway * .07, id, sway * .05); s.crate.scale.set(1 + bump * .25 + k * .35, Math.max(.01, (1 - bump * .4) * (1 - k)), 1 + bump * .25 + k * .35); s.crate.visible = k < 1;
+      s.balloon.visible = s.up < 7; s.balloon.position.y = s.high + 1.75 + (air ? 0 : s.up * s.up * 1.6 + s.up); s.balloon.rotation.set(sway * .05, id + time * .12, 0); s.balloon.scale.setScalar(1 - clamp((s.up - 5) / 2));
+      s.beam.scale.set(1, 95, 1); s.beam.material.opacity = (1 - k) * .55 * clamp((far - 5) / 14); s.beam.visible = k < 1;
+      s.mark.visible = air; s.mark.position.y = .12; s.mark.material.opacity = .28 + (calm ? .1 : .2 * Math.sin(time * 9));
+    }
+  }
+  // Was jemand gerade isst oder trinkt, sieht man vor ihm
+  const snacks = [];
+  function showSnacks(fighters, time, eye) {
+    let n = 0;
+    for (const f of fighters) {
+      if (!f.alive || !f.sip || Math.hypot(f.x - eye.x, f.z - eye.z) > 40) continue;
+      const s = snacks[n] ?? (snacks[n] = root.add(new T.Group()).children.at(-1)); n++;
+      if (s.userData.kind !== f.sip.kind) { s.clear(); s.add(goodModel(f.sip.kind)); s.userData.kind = f.sip.kind; }
+      const k = f.sip.t / f.sip.time, own = Math.hypot(f.x - eye.x, f.z - eye.z) < .6; // aus den eigenen Augen kleiner und links
+      s.visible = true; s.scale.setScalar((own ? .2 : .42) * (1 - .45 * k)); s.rotation.set(0, f.yaw + Math.PI, Math.sin(time * 16) * .18);
+      s.position.set(f.x + Math.sin(f.yaw) * .62 + (own ? Math.cos(f.yaw) * .24 : 0), f.y + (own ? 1.3 : 1.18) + .12 * k + Math.abs(Math.sin(time * 8)) * .05, f.z + Math.cos(f.yaw) * .62 - (own ? Math.sin(f.yaw) * .24 : 0));
+    }
+    for (let i = n; i < snacks.length; i++) snacks[i].visible = false;
+  }
 
   // Zone: eine leuchtende Wand, dazu der nächste Kreis am Boden
   const wallMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uTime: { value: 0 }, uFade: { value: 1 } },
@@ -67,7 +104,7 @@ export function makeRoyaleStage(scene) {
   const SKIES = { day: [0x3885f2, 0x66bdff, 0xbae6ff, [1, 1, 1]], sunset: [0x5b3fa8, 0xf0708a, 0xffc48f, [1.06, .9, .84]], toxic: [0x2c7f7a, 0x5fcf9a, 0xd4f7a0, [.95, 1.04, .88]], night: [0x171a4d, 0x33408f, 0x6d79c9, [.66, .72, 1]], candy: [0x7a5be0, 0xff94cf, 0xffd3ec, [1.03, .95, 1.04]] };
   const shade = c => { const k = new T.Color(c).convertLinearToSRGB(); return V(k.r, k.g, k.b); };
   let roll = 0, gone = new Set(), base = [1, 1, 1];
-  function fresh(m) { born.clear(); roll = m.roll; gone = missing(roll); const [a, b, c, t] = SKIES[skyOf(roll)], u = dome.material.uniforms; u.uTop.value.copy(shade(a)); u.uMid.value.copy(shade(b)); u.uNight.value = skyOf(roll) === 'night' ? 1 : 0; mood.air.value.copy(shade(c)); base = t; mood.tint.value.fromArray(t); }
+  function fresh(m) { born.clear(); for (const s of supplies.values()) root.remove(s.g); supplies.clear(); roll = m.roll; gone = missing(roll); const [a, b, c, t] = SKIES[skyOf(roll)], u = dome.material.uniforms; u.uTop.value.copy(shade(a)); u.uMid.value.copy(shade(b)); u.uNight.value = skyOf(roll) === 'night' ? 1 : 0; mood.air.value.copy(shade(c)); base = t; mood.tint.value.fromArray(t); }
 
   let match = null, flash = 0, hype = 0;
   const tint = V(1, 1, 1);
@@ -91,6 +128,7 @@ export function makeRoyaleStage(scene) {
       const m = match; if (!m) return;
       const opened = new Set(m.opened ?? []);
       chests.forEach((c, i) => { c.open = clamp(c.open + (opened.has(i) ? 3 : -3) * dt); c.o.visible = !gone.has(i) && Math.hypot(c.o.position.x - eye.x, c.o.position.z - eye.z) < 110; c.o.userData.lid.rotation.x = -c.open * 1.9; });
+      showSupplies(m.drops ?? [], dt, time, eye, calm); showSnacks(m.fighters, time, eye);
       let n = 0; const seen = new Set();
       for (const l of m.loot ?? []) {
         seen.add(l.id); if (!born.has(l.id)) born.set(l.id, { at: time, from: source(l) });
@@ -98,7 +136,7 @@ export function makeRoyaleStage(scene) {
         const it = pool[n] ?? (pool[n] = item()), isGun = l.kind === 'gun', key = isGun ? l.weapon : l.kind, tier = isGun ? RARITY[WEAPONS[l.weapon].rarity] : null; n++;
         if (it.key !== key) { // jedes Modell nur einmal je Platz bauen
           if (it.look[it.key]) it.look[it.key].visible = false;
-          it.look[key] ??= it.body.add(isGun ? gun(l.weapon) : good(l.kind)).children.at(-1); it.look[key].visible = true; it.key = key;
+          it.look[key] ??= it.body.add(isGun ? gun(l.weapon) : goodModel(l.kind)).children.at(-1); it.look[key].visible = true; it.key = key;
           const color = tier ? tier.color : ITEM[l.kind][0]; for (const o of [it.glow, it.ring, it.beam]) o.material.color.set(color);
           it.height = isGun ? 1.1 + ORDER.indexOf(WEAPONS[l.weapon].rarity) * .55 : 0;
         }

@@ -26,8 +26,13 @@ export const STYLE = `
 #rSlots div.empty{background:#fff6e366;box-shadow:0 4px #1b1f3b55;border-color:#1b1f3b99}
 #rSlots div.on{transform:translateY(-7px) scale(1.08);outline:3px solid #ffd45e}
 #rSlots img{width:100%;height:100%;object-fit:contain;padding:1px 2px 5px}
+#rSlots .pouch{--r:#ff84ad} #rSlots .pouch:last-child{--r:#4f9bff} #rSlots .pouch:nth-child(4){margin-left:11px}
+#rSlots .pouch.empty{background:#fff6e366} #rSlots .pouch.empty img{opacity:.38;filter:grayscale(1)}
+#rSlots .pouch b{position:absolute;right:-5px;bottom:-8px;min-width:25px;padding:0 5px;border:3px solid var(--ink);border-radius:12px;background:#fff6e3;color:var(--ink);font:400 16px/20px Titan,sans-serif;text-align:center} #rSlots .pouch b:empty{display:none}
+#rSlots .need{outline:4px solid #ff4060}
+#rSip{position:absolute;left:50%;top:calc(60% + 66px);transform:translateX(-50%);padding:5px 20px 14px;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden} #rSip i{position:absolute;inset:auto 0 0;height:8px;background:#35d0c8;transform-origin:left}
 #rSlots kbd{position:absolute;left:-7px;top:-9px;font-size:12px}
-#rName{position:absolute;bottom:103px;right:clamp(214px,24vw,262px);width:210px;text-align:center;font-weight:700;font-size:16px;color:var(--paper);-webkit-text-stroke:4.5px var(--ink);paint-order:stroke fill}
+#rName{position:absolute;bottom:103px;right:calc(clamp(214px,24vw,262px) + 157px);width:210px;text-align:center;font-weight:700;font-size:16px;color:var(--paper);-webkit-text-stroke:4.5px var(--ink);paint-order:stroke fill}
 #rPrompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:5px 16px 7px 11px;font-size:18px;font-weight:700;white-space:nowrap}
 #rPrompt img{width:46px;height:46px;border-radius:11px;background:color-mix(in srgb,var(--r) 45%,white);border:2.5px solid var(--ink)}
 #rPrompt span{display:grid;line-height:1.15} #rPrompt small{font-size:13px;font-weight:600;opacity:.82}
@@ -37,10 +42,12 @@ body.royale #weaponBox{display:none} body.royale #arms{grid-template-columns:rep
 body.royale #feed{top:calc(clamp(178px,22vmin,208px) + 138px)}
 body.royale #scores{display:none} body.royale:not(.touch) #timer{left:50%;right:auto;transform:translateX(-50%)}
 body.royale:not(.touch) #hintLine{bottom:182px}
-@media (max-width:980px){#rSlots{right:16px;bottom:138px;gap:7px}#rSlots div{width:54px;height:54px}#rName{right:16px;bottom:210px;width:176px;font-size:14px}body.royale:not(.touch) #hintLine{bottom:252px}}
+@media (max-width:980px){#rSlots{right:16px;bottom:138px;gap:7px}#rSlots div{width:54px;height:54px}#rName{right:149px;bottom:210px;width:176px;font-size:14px}body.royale:not(.touch) #hintLine{bottom:252px}}
+@media (max-width:980px){body:not(.touch) #rPrompt{top:51%}body:not(.touch) #rSip{top:calc(51% + 66px)}}
+@media (max-height:480px){body:not(.touch) #rSlots{right:206px;bottom:16px;gap:6px}body:not(.touch) #rSlots div{width:44px;height:44px}body:not(.touch) #rName{display:none}}
 @media (max-width:600px){body.royale .gauge{width:38vw}}
 @media (max-height:560px){#rZone p:nth-of-type(2){display:none}body.royale #feed{top:calc(clamp(178px,22vmin,208px) + 112px)}}
 body.touch #royaleHud{--m:128px;--edge:10px} body.touch #rZone{padding:4px 7px 9px} body.touch #rZone p{gap:4px;font-size:11px} body.touch #rZone p b{font-size:13px}
-body.touch #rSlots{bottom:auto;right:auto;top:12px;left:12px} body.touch #rSlots div{width:46px;height:46px} body.touch #rSlots kbd,body.touch #rMap kbd,body.touch #rName{display:none}
+body.touch #rSlots{bottom:auto;right:auto;top:12px;left:12px;flex-wrap:wrap;width:156px;gap:11px 9px} body.touch #rSlots div,body.touch #rPrompt{pointer-events:auto;touch-action:none} body.touch #rSlots .pouch:nth-child(4){margin-left:0} body.touch #rSlots div{width:46px;height:46px} body.touch #rSlots kbd,body.touch #rPrompt kbd,body.touch #rMap kbd,body.touch #rName{display:none}
 @media (prefers-reduced-motion:reduce){#rSlots div{transition:none}}
 `;

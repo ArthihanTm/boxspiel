@@ -97,7 +97,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
       if (Date.now() > room.over) { room.match = null; room.begin = Date.now() + (room.royale ? royaleWait : wait); if (room.open && !room.royale) shuffle(room); info(room); }
     }
   }
-  const SHARED = new Set(['kill', 'left', 'end', 'spawn', 'warning', 'event', 'calm', 'zone', 'final']);
+  const SHARED = new Set(['kill', 'left', 'end', 'spawn', 'warning', 'event', 'calm', 'zone', 'final', 'supply', 'thud', 'crate']);
   function shareRoyale(room) {
     const m = room.match, ended = room.events.some(e => e.type === 'end');
     if (m.phase === 'end' && !ended || m.tick % RATE && !ended) return;

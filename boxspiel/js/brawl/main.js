@@ -37,7 +37,7 @@ const view = createView($('c'), kit);
 const phone = device({ playing, busy: () => mode === 'play' || mode === 'pause' || !!room, pause });
 // Battle Royale wird erst geladen, wenn man es wählt
 let R = null;
-const loadRoyale = async () => R ??= (await import('../royale/client.js')).royaleClient({ view, hud });
+const loadRoyale = async () => R ??= (await import('../royale/client.js')).royaleClient({ view, hud, choose: i => input.choose(i), grab: () => input.grab() });
 const spectate = () => { if (!match?.royale || !match.fighters[me]?.out) return false; const id = R.next(match, me); if (online && id != null) net.send({ type: 'watch', id }); return true; };
 const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
@@ -418,7 +418,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !on
 
 // --- Bildschleife ---
 function emit(e) {
-  const f = match.fighters[e.who], p = e.type === 'boom' || e.type === 'squeak' ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
+  const f = match.fighters[e.who], p = ['boom', 'squeak', 'thud', 'crate'].includes(e.type) ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
   view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
   if (e.type === 'kill' && e.who === me) phone.buzz(190); else if (e.type === 'kill' && e.by === me) phone.buzz([35, 45, 70]);

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrawl, step, snapshot, hurt, placement } from '../js/brawl/sim.js';
+import { createBrawl, step, snapshot, hurt, placement, full } from '../js/brawl/sim.js';
 import { here, ARENA } from '../js/brawl/place.js';
-import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside, missing, hotspot, chestWeapons } from '../js/royale/rules.js';
+import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, SUPPLY, choice, lootWeapon, outside, missing, hotspot, chestWeapons } from '../js/royale/rules.js';
 import { ARMS, falloff } from '../js/royale/arms.js';
 import { DRAW } from '../js/royale/things.js';
 import { VIEW } from '../js/royale/map-data.js';
@@ -56,6 +56,7 @@ test('Truhe öffnen, Waffe aufheben, drei Plätze, wechseln', () => {
   const ev = run(m, .2, (o, i) => (i === 0 ? { move: [0, 0], use: true } : { move: [0, 0] }));
   assert.ok(ev.some(e => e.type === 'chest'));
   assert.equal(m.opened.length, before + 1);
+  const gun = m.loot.find(l => l.kind === 'gun'); if (gun) { Object.assign(f, { x: gun.x, z: gun.z, y: gun.y }); run(m, .05); } // drüberlaufen
   assert.ok(f.bag.filter(w => w >= 0).length >= 2, 'freier Platz: Waffe wird sofort eingesteckt');
   assert.equal(f.weapon, f.bag[f.slot]);
   run(m, .1, (o, i) => (i === 0 ? { move: [0, 0], slot: 0 } : { move: [0, 0] }));
@@ -68,7 +69,7 @@ test('Truhe öffnen, Waffe aufheben, drei Plätze, wechseln', () => {
   assert.ok(m.loot.some(l => l.kind === 'gun' && l.weapon === 10));
 });
 
-test('Schild fängt Schaden zuerst ab, Heilung und Schild werden eingesammelt', () => {
+test('Schild fängt Schaden zuerst ab, Heilung und Schild wandern in die Tasche', () => {
   const m = createRoyale({ players: crowd(2), seed: 2 });
   landed(m); stand(m);
   const [f, g] = m.fighters;
@@ -79,9 +80,61 @@ test('Schild fängt Schaden zuerst ab, Heilung und Schild werden eingesammelt', 
   assert.equal(f.armor, 0); assert.equal(f.hp, hp - 10);
   m.loot.push({ id: 900, kind: 'plate', x: f.x, z: f.z, y: f.y }, { id: 901, kind: 'snack', x: f.x, z: f.z, y: f.y });
   run(m, .1);
-  assert.equal(f.armor, ITEMS.plate.armor); assert.equal(f.hp, hp);
-  f.armor = 90; m.loot.push({ id: 902, kind: 'plate', x: f.x, z: f.z, y: f.y }); run(m, .1);
-  assert.equal(f.armor, ARMOR);
+  assert.equal(f.armor, 0); assert.equal(f.hp, hp - 10, 'nichts wird sofort verbraucht');
+  assert.deepEqual(f.kit, { snack: 1, feast: 0, shard: 0, plate: 1 });
+  // Volle Tasche: der Rest bleibt liegen
+  m.loot.length = 0; m.loot.push({ id: 902, kind: 'shard', n: 6, x: f.x, z: f.z, y: f.y }); run(m, .1);
+  assert.equal(f.kit.shard, ITEMS.shard.stack); assert.equal(m.loot[0].n, 6 - ITEMS.shard.stack);
+});
+
+const press = slot => { let done = false; return (f, i) => { if (i || done) return { move: [0, 1] }; done = true; return { move: [0, 1], slot }; }; };
+test('Heilen und Schild anlegen: braucht Zeit, macht langsam, Angriff bricht ab', () => {
+  const m = createRoyale({ players: crowd(2), seed: 2 });
+  landed(m); stand(m); m.loot.length = 0;
+  const [f, g] = m.fighters; m.supply = 999; f.safe = g.safe = 0; f.hp = 40; f.yaw = g.yaw = 0;
+  f.kit = { snack: 2, feast: 1, shard: 1, plate: 1 };
+  assert.equal(choice(f, 0), 'feast', 'es fehlt viel: großes Stück'); assert.equal(choice(f, 1), 'plate');
+  const x = f.x, z = f.z, gx = g.x, gz = g.z;
+  const ev = run(m, 1, press(3));
+  assert.ok(ev.some(e => e.type === 'sip' && e.kind === 'feast')); assert.equal(f.hp, 40, 'noch nicht fertig');
+  assert.ok(Math.hypot(f.x - x, f.z - z) < Math.hypot(g.x - gx, g.z - gz) * .75, 'langsamer unterwegs');
+  assert.equal(f.weapon, f.bag[f.slot], 'die Waffe bleibt in der Hand');
+  run(m, 1.6); assert.equal(f.hp, 40 + ITEMS.feast.heal); assert.equal(f.kit.feast, 0); assert.equal(f.sip, null);
+  // Nichts fehlt: nichts wird verschwendet
+  f.hp = full(f); run(m, .2, press(3)); assert.equal(f.sip, null); assert.equal(f.kit.snack, 2);
+  // Zuschlagen bricht ab und verbraucht nichts
+  run(m, .3, press(4)); assert.equal(f.sip.kind, 'plate');
+  run(m, .1, (o, i) => ({ move: [0, 0], attack: i === 0 })); assert.equal(f.sip, null); assert.equal(f.kit.plate, 1); assert.equal(f.armor, 0);
+  // Nach dem Tod liegt alles am Boden, der Neue startet leer
+  hurt(m, f, 9999, g.id, { weapon: 0 }, none);
+  assert.ok(m.loot.some(l => l.kind === 'snack' && l.n === 2) && m.loot.some(l => l.kind === 'plate'));
+  run(m, ROYALE.back + .2); assert.deepEqual(f.kit, { snack: 0, feast: 0, shard: 0, plate: 0 });
+});
+
+test('Supply Drop: fällt im kommenden Kreis, zerquetscht, gibt die beste Beute', () => {
+  const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const m = createRoyale({ players: crowd(3), seed });
+    landed(m); m.loot.length = 0; m.supply = 0;
+    const call = run(m, .05).find(e => e.type === 'supply'), [d] = m.drops, [f] = m.fighters;
+    assert.ok(call && d.left > SUPPLY.fall - 1);
+    assert.ok(Math.hypot(d.x - m.storm.to.x, d.z - m.storm.to.z) < m.storm.to.r, 'im nächsten Kreis');
+    const p = pushOut(d.x, d.z, d.y, 1); assert.ok(Math.abs(p.x - d.x) + Math.abs(p.z - d.z) < .02, 'freier Platz');
+    assert.ok(Math.abs(groundAt(d.x, d.z, 999) - d.y) < .1, 'unter freiem Himmel');
+    // In der Luft lässt sie sich nicht öffnen, wer drunter steht, wird platt
+    Object.assign(f, { x: d.x, z: d.z, y: d.y, vx: 0, vz: 0, safe: 0, armor: 0 });
+    run(m, 1, (o, i) => ({ move: [0, 0], use: i === 0 })); assert.equal(m.drops.length, 1);
+    Object.assign(f, { x: d.x, z: d.z, y: d.y, safe: 0 }); d.left = .01;
+    const land = run(m, .05); assert.ok(land.some(e => e.type === 'thud') && land.some(e => e.type === 'kill' && e.who === f.id && e.how === 'squash'));
+    // Öffnen: zwei starke Waffen, Heilung und Schild
+    const g = m.fighters[1]; Object.assign(g, { x: d.x + 1.5, z: d.z, y: d.y, vx: 0, vz: 0, useCd: 0 }); m.loot.length = 0;
+    const open = run(m, 1 / 60, (o, i) => ({ move: [0, 0], use: i === 1 })); assert.ok(open.some(e => e.type === 'crate' && e.who === g.id));
+    assert.equal(m.drops.length, 0);
+    const guns = m.loot.filter(l => l.kind === 'gun'); assert.equal(guns.length, 2);
+    assert.ok(guns.every(l => order.indexOf(WEAPONS[l.weapon].rarity) >= 3), 'episch oder besser');
+    for (const k of ['feast', 'plate', 'shard']) assert.ok(m.loot.some(l => l.kind === k));
+    assert.ok(snapshot(m).drops, 'Drops kommen beim Client an');
+  }
 });
 
 test('Reload: bis zur Grenze zurück ins Spiel, danach ist der Tod endgültig', () => {

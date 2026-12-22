@@ -210,6 +210,7 @@ test('Auf Eis driftet man auch ohne Eingabe', () => {
   assert.ok(Math.hypot(m.fighters[0].x + 8, m.fighters[0].z) > .3);
 });
 test('Eingaben aus dem Netz werden geprüft, Schnappschüsse bleiben klein', () => {
+  assert.equal(cleanInput({ s: 4 }).slot, 4); assert.ok(!('slot' in cleanInput({ s: 5 }))); // Plätze im Battle Royale
   assert.deepEqual(cleanInput({ m: [9, 'x'], y: NaN, p: 8, b: 5 }), { move: [1, 0], yaw: 0, pitch: 1.2, attack: true, sprint: false, jump: true, ability: false, ult: false, taunt: false, dodge: 0 });
   const m = createBrawl({ players: players() }); run(m, 12);
   const s = snapshot(m); assert.equal(s.rng, undefined); assert.ok(JSON.stringify(s).length < 6000);

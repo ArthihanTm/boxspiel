@@ -6,7 +6,7 @@ import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { MAP, base } from './map.js';
 import { ROYALE_PLACE } from './place.js';
 import { ARMS } from './arms.js';
-import { ITEMS, ARMOR, ROYALE, outside } from './rules.js';
+import { ITEMS, ARMOR, ROYALE, choice, outside } from './rules.js';
 
 // Wie weit ein Bot sich auf einen Kampf einlässt, hängt an seiner Waffe
 const startOf = f => Math.max(8, Math.min(24, ARMS[f.weapon].atk.range * .7)), fightOf = f => startOf(f) + 7;
@@ -63,9 +63,11 @@ export function createRoyaleBot(level, seed) {
       const target = s.moving ? s.to : s;
       return { kind: 'zone', x: target.x + (rng() - .5) * target.r * .6, z: target.z + (rng() - .5) * target.r * .6 };
     }
-    const items = m.loot.filter(l => inZone(l) && d(l) < 34 && Math.abs(l.y - f.y) < 9 && (ITEMS[l.kind]?.heal ? hurt : ITEMS[l.kind]?.armor ? bare : l.kind === 'gun' && !f.bag.includes(l.weapon) && (open || worth(l.weapon) > low)));
+    const items = m.loot.filter(l => inZone(l) && d(l) < 34 && Math.abs(l.y - f.y) < 9 && (ITEMS[l.kind] ? f.kit[l.kind] < ITEMS[l.kind].stack && (d(l) < 14 || (ITEMS[l.kind].heal ? hurt : bare)) : l.kind === 'gun' && !f.bag.includes(l.weapon) && (open || worth(l.weapon) > low)));
     const chests = MAP.chests.map((c, i) => ({ ...c, i })).filter(c => !m.opened.includes(c.i) && inZone(c) && d(c) < 85);
-    const pick = [...items.map(l => ({ kind: 'item', l, x: l.x, z: l.z, y: l.y, cost: d(l) + crowded(l) })), ...chests.map(c => ({ kind: 'chest', i: c.i, x: c.x, z: c.z, y: c.y, cost: d(c) * 1.3 + 4 + Math.abs(c.y - f.y) * 2 + crowded(c) }))].sort((a, b) => a.cost - b.cost)[0];
+    // Ein Supply Drop zieht viele an, aber nicht alle
+    const crates = m.drops.filter(c => c.left < 9 && inZone(c) && d(c) < 130 && (c.id + f.id) % 3);
+    const pick = [...crates.map(c => ({ kind: 'crate', c, x: c.x, z: c.z, y: c.y, cost: d(c) * .45 })), ...items.map(l => ({ kind: 'item', l, x: l.x, z: l.z, y: l.y, cost: d(l) + crowded(l) })), ...chests.map(c => ({ kind: 'chest', i: c.i, x: c.x, z: c.z, y: c.y, cost: d(c) * 1.3 + 4 + Math.abs(c.y - f.y) * 2 + crowded(c) }))].sort((a, b) => a.cost - b.cost)[0];
     if (pick) return pick;
     // Nach der Reload-Zeit lieber in Deckung warten als herumlaufen
     if (m.t > ROYALE.reload && rng() < .7) return { kind: 'hold', x: f.x, z: f.z, until: m.t + 6 + rng() * 10 };
@@ -110,7 +112,7 @@ export function createRoyaleBot(level, seed) {
     drop = null;
     // Beste Waffe in die Hand
     const best = f.bag.reduce((b, w, i) => (worth(w) > worth(f.bag[b]) ? i : b), f.slot);
-    if (best !== f.slot) input.slot = best;
+    if (best !== f.slot && !f.sip) input.slot = best;
     // Gegner nah: Arena-Bot kämpft
     const gap = Math.min(Infinity, ...m.fighters.filter(o => o !== f && o.alive && !o.chute && Math.abs(o.y - f.y) < 4 && Math.hypot(o.x - f.x, o.z - f.z) < fightOf(f) && !ROYALE_PLACE.hidden(f, o)).map(o => Math.hypot(o.x - f.x, o.z - f.z)));
     // Angeschlagen: nur kämpfen, wenn der Gegner schon dran ist, sonst Heilung suchen
@@ -123,20 +125,23 @@ export function createRoyaleBot(level, seed) {
       if (input.slot !== undefined) out.slot = input.slot;
       return out;
     }
+    // Durchatmen: heilen, Schild anlegen
+    if (!f.sip && !f.want && input.slot === undefined) { if (f.hp < full(f) * .8 && choice(f, 0)) input.slot = 3; else if (f.armor < ARMOR - 20 && choice(f, 1)) input.slot = 4; }
     if ((think -= dt) <= 0 || !plan) { think = 1.5 + rng(); const next = plan?.kind === 'hold' && m.t < plan.until && !outside(m, f) ? plan : want(m, f); if (!plan || next.kind !== plan.kind || Math.hypot(next.x - plan.x, next.z - plan.z) > 3) { plan = next; reroute(f, plan); } }
     while (path.length > 1 && Math.hypot(path[0].x - f.x, path[0].z - f.z) < (Math.abs(path[0].y - f.y) > .4 ? .7 : 1.1) && Math.abs(path[0].y - f.y) < 1.2) path.shift();
     const wp = path[0] ?? plan, d = Math.hypot(plan.x - f.x, plan.z - f.z) + (Math.abs(floor(plan) - f.y) > 1.5 ? 20 : 0);
     if (plan.kind === 'chest' && d < ROYALE.reach * .8) { input.use = rng() < .5; input.yaw = yaw; if (m.opened.includes(plan.i)) plan = null; }
+    else if (plan.kind === 'crate' && d < ROYALE.reach) { input.yaw = yaw; input.use = !plan.c.left && rng() < .5; if (!m.drops.includes(plan.c)) plan = null; }
     else if (plan.kind === 'item' && d < 1.2) {
       // Beim Tauschen fliegt die schwächste Waffe raus, nicht die in der Hand
       if (plan.l.kind === 'gun' && !f.bag.includes(-1)) { const weak = f.bag.reduce((b, w, i) => (worth(w) < worth(f.bag[b]) ? i : b), 0); if (weak !== f.slot) { input.slot = weak; return input; } delete input.slot; }
       input.use = rng() < .5; if (!m.loot.includes(plan.l)) plan = null; }
     else if (plan.kind === 'hold') { input.yaw = yaw += dt * .8; if (m.t > plan.until) plan = null; }
-    else if (plan.kind !== 'chest' && plan.kind !== 'item' && d < 3) plan = null;
+    else if (plan.kind !== 'chest' && plan.kind !== 'item' && plan.kind !== 'crate' && d < 3) plan = null;
     else steer(wp.x, wp.z, d > 6 && f.st > (f.sprint ? 8 : 40));
     // Festgelaufen: springen, dann neuen Weg suchen
     if ((stuck += dt) > .8) {
-      if (Math.hypot(f.x - px, f.z - pz) < .4 && plan) { hop = true; if (rng() < .4) { if (plan.kind !== 'zone') { avoid = [plan.x, plan.z]; calm = m.t + 25; } plan = null; path = []; think = 0; } }
+      if (Math.hypot(f.x - px, f.z - pz) < .4 && plan && !(plan.kind === 'crate' && d < ROYALE.reach)) { hop = true; if (rng() < .4) { if (plan.kind !== 'zone') { avoid = [plan.x, plan.z]; calm = m.t + 25; } plan = null; path = []; think = 0; } }
       stuck = 0; px = f.x; pz = f.z;
     }
     if (hop) { input.jump = true; hop = false; }
