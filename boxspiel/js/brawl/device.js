@@ -1,18 +1,21 @@
 // Was ein Handy zusätzlich kann: Vollbild, wacher Bildschirm, Vibration, Zurück-Taste.
 // Fehlt etwas davon im Browser, läuft das Spiel einfach ohne weiter.
+import { outer } from './turn.js';
+
 export function device({ playing, busy, pause }) {
-  const root = document.documentElement, app = matchMedia('(display-mode: standalone)');
-  const can = { full: !!(document.fullscreenEnabled && root.requestFullscreen), buzz: !!navigator.vibrate, share: !!navigator.share };
+  const page = outer.document, root = page.documentElement, app = outer.matchMedia('(display-mode: standalone)');
+  const can = { full: !!(page.fullscreenEnabled && root.requestFullscreen), buzz: !!navigator.vibrate, share: !!navigator.share };
   let touch = false, full = true, buzzing = true, entered = false, guarded = false, lock = null, asked = false, quiet = 0;
 
   // Geht nur direkt nach einer Berührung, darum bei jedem Loslassen im Kampf noch einmal.
   function immerse() {
-    if (!touch || !full || !can.full || document.fullscreenElement || app.matches || !navigator.userActivation?.isActive) return;
-    root.requestFullscreen({ navigationUI: 'hide' }).then(() => { entered = true; }, () => {});
+    if (!touch || !full || !can.full || page.fullscreenElement || app.matches || !navigator.userActivation?.isActive) return;
+    // Im Vollbild lässt sich der Bildschirm auf Android richtig quer stellen. Klappt das nicht, bleibt der Rahmen gedreht.
+    root.requestFullscreen({ navigationUI: 'hide' }).then(() => { entered = true; return outer.screen.orientation.lock('landscape'); }).catch(() => {});
   }
   addEventListener('pointerup', () => { if (playing()) immerse(); });
-  document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement || !entered) return;
+  page.addEventListener('fullscreenchange', () => {
+    if (page.fullscreenElement || !entered) return;
     entered = false; if (playing()) pause();
   });
 
@@ -44,6 +47,6 @@ export function device({ playing, busy, pause }) {
     },
     set touch(v) { touch = v; awake(); },
     set buzzing(v) { buzzing = v; },
-    set full(v) { full = v; if (!v && document.fullscreenElement) document.exitFullscreen(); },
+    set full(v) { full = v; if (!v && page.fullscreenElement) page.exitFullscreen(); },
   };
 }

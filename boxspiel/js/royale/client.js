@@ -35,6 +35,7 @@ export function royaleClient({ view, hud, choose, grab }) {
   const close = el('span', '', head); el('kbd', '', close, 'M'); close.append('Close');
   const chart = el('canvas', '', big), wide = chart.getContext('2d'); chart.width = chart.height = 1100;
   addEventListener('keydown', e => { if (e.code === 'KeyM' && !box.hidden && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { big.hidden = !big.hidden; drawn = 0; } });
+  for (const e of [frame, big]) e.addEventListener('pointerdown', ev => { ev.preventDefault(); big.hidden = !big.hidden; drawn = 0; }); // Handy: Karte antippen
   const name = el('div', '', box); name.id = 'rName';
   const slots = el('div', '', box); slots.id = 'rSlots';
   const cells = [0, 1, 2].map(i => { const d = el('div', '', slots), img = el('img', '', d); img.alt = ''; el('kbd', '', d, String(i + 1)); return { d, img, w: null }; });
@@ -43,6 +44,7 @@ export function royaleClient({ view, hud, choose, grab }) {
   const sip = el('div', 'rCard', box), sipText = el('span', '', sip), sipBar = el('i', '', sip); sip.id = 'rSip'; sip.hidden = true;
   const prompt = el('div', 'rCard', box); prompt.id = 'rPrompt'; prompt.hidden = true; el('kbd', '', prompt, 'E');
   const picture = el('img', '', prompt), words = el('span', '', prompt), what = el('b', '', words), detail = el('small', '', words); picture.alt = ''; prompt.addEventListener('pointerdown', e => { e.preventDefault(); grab(); });
+  const useKey = document.getElementById('touchUse'), [usePic, , useText] = useKey.children, jumpText = document.querySelector('#pads [data-do=jump] span'); // die Knöpfe unter dem rechten Daumen
   const watching = el('div', 'rCard', box); watching.id = 'rWatch'; watching.hidden = true;
   const set = (e, text) => { if (e.textContent !== text) e.textContent = text; };
   const shield = el('div', '', null); shield.id = 'rShield'; const shieldBar = el('i', '', shield);
@@ -99,7 +101,7 @@ export function royaleClient({ view, hud, choose, grab }) {
     const gun = (m.loot ?? []).filter(l => l.kind === 'gun' && reach(l)).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
     if (!gun) return null;
     const w = WEAPONS[gun.weapon], full = !f.bag.includes(-1), range = ARMS[gun.weapon].atk;
-    return { text: w.name, image: view.weapon(gun.weapon), tone: RARITY[w.rarity].color, detail: `${RARITY[w.rarity].name} · ${range.kind === 'melee' ? 'Melee' : `${Math.round(range.range)} m`}${full ? ` · swaps ${WEAPONS[f.bag[f.slot]]?.name ?? ''}` : ''}` };
+    return { gun: true, text: w.name, image: view.weapon(gun.weapon), tone: RARITY[w.rarity].color, detail: `${RARITY[w.rarity].name} · ${range.kind === 'melee' ? 'Melee' : `${Math.round(range.range)} m`}${full ? ` · swaps ${WEAPONS[f.bag[f.slot]]?.name ?? ''}` : ''}` };
   }
 
   return {
@@ -112,7 +114,7 @@ export function royaleClient({ view, hud, choose, grab }) {
       return { match, bots: players.map((p, i) => (p.bot ? createRoyaleBot(level, seed + i) : null)) };
     },
     enter() { build(); view.setStage(stage, FAR); stage.air(true); use(ROYALE_PLACE); box.hidden = false; big.hidden = true; watch = null; watched = stageNo = -1; document.body.classList.add('royale'); document.getElementById('vitals').querySelector('div').append(shield); },
-    leave() { if (stage) { view.setStage(null); stage.air(false); } use(); box.hidden = true; shield.remove(); document.body.classList.remove('royale'); },
+    leave() { if (stage) { view.setStage(null); stage.air(false); } use(); box.hidden = useKey.hidden = true; set(jumpText, 'Jump'); shield.remove(); document.body.classList.remove('royale'); },
     // Wen die Kamera zeigt: sich selbst oder, wenn ausgeschieden, jemand anderen
     eye(m, me) { return focus(m, me, watch)?.id ?? me; },
     next(m, me) { const list = m.fighters.filter(o => o.alive && !o.out && o.id !== me).map(o => o.id); const now = this.eye(m, me); watch = list.find(i => i > now) ?? list[0] ?? null; return watch; },
@@ -141,10 +143,10 @@ export function royaleClient({ view, hud, choose, grab }) {
       });
       sip.hidden = !f.alive || !f.sip; if (f.sip) { set(sipText, `${ITEMS[f.sip.kind].name} ${GIVES(f.sip.kind)}`); sipBar.style.transform = `scaleX(${Math.min(1, f.sip.t / f.sip.time).toFixed(3)})`; }
       name.hidden = slots.hidden; set(name, WEAPONS[f.weapon].name);
-      const item = near(m, f); prompt.hidden = !item || !big.hidden;
-      if (item) { set(what, item.text); set(detail, item.detail); picture.hidden = !item.image; if (item.image) { if (picture.src !== item.image) picture.src = item.image; prompt.style.setProperty('--r', item.tone); } }
+      const item = near(m, f); prompt.hidden = useKey.hidden = !item || !big.hidden; set(jumpText, f.chute ? 'Dive' : 'Jump');
+      if (item) { set(what, item.text); set(detail, item.detail); picture.hidden = !item.image; if (item.image) { if (picture.src !== item.image) picture.src = item.image; prompt.style.setProperty('--r', item.tone); } usePic.hidden = !item.gun; if (item.gun && usePic.src !== item.image) usePic.src = item.image; set(useText, item.gun ? 'Take' : 'Open'); }
       watching.hidden = !f.out || m.phase === 'end';
-      if (!watching.hidden && eye && eye !== f && watched !== eye.id) { watched = eye.id; watching.replaceChildren('Watching ', el('b', '', null, eye.name), ' · Click for the next fighter'); }
+      if (!watching.hidden && eye && eye !== f && watched !== eye.id) { watched = eye.id; watching.replaceChildren('Watching ', el('b', '', null, eye.name), ` · ${document.body.classList.contains('touch') ? 'Tap' : 'Click'} for the next fighter`); }
       if ((drawn -= dt) <= 0 && base) { drawn = .1; drawMap(ctx, m, eye, CLOSE); if (!big.hidden) drawMap(wide, m, eye, FULL); }
     },
     onEvent(e, m, me) {

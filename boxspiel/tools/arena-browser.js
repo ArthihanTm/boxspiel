@@ -18,6 +18,14 @@ const page = async (o = {}) => {
   p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await p.goto(url); await p.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return p;
 };
+// Auf dem Handy steckt das Spiel in einem Rahmen (turn.js)
+const handheld = async viewport => {
+  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true }), p = await context.newPage();
+  p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await context.addInitScript(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id));
+  await p.goto(url); const frame = await (await p.waitForSelector('iframe')).contentFrame();
+  await frame.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return { page: p, frame };
+};
 const click = (p, id) => p.locator('#' + id).click({ timeout: 9000 });
 const shot = (p, name) => process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null;
 const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 40000 });
@@ -281,33 +289,41 @@ try {
   console.log('Eigene Regeln im Raum bestanden');
   console.log('Raum ohne Bots und schnelles Spiel bestanden'); await x.context().close(); await y.context().close();
 
-  // Hochformat mit Touch
-  const c = await page({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }); await c.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await c.reload();
-  // Auch mit sichtbarer Browserleiste stehen genug Waffen zur Wahl
+  // Schmales Fenster am Computer: Auch mit sichtbarer Browserleiste stehen genug Waffen zur Wahl
+  const slim = await page({ viewport: { width: 390, height: 780 } }); await slim.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await slim.reload();
   for (const [height, rows] of [[780, 4], [664, 4], [553, 3]]) {
-    await c.setViewportSize({ width: 390, height });
-    await until(c, n => Number(document.getElementById('weapons').style.getPropertyValue('--rows')) >= n, rows);
+    await slim.setViewportSize({ width: 390, height });
+    await until(slim, n => Number(document.getElementById('weapons').style.getPropertyValue('--rows')) >= n, rows);
   }
-  await c.setViewportSize({ width: 390, height: 780 });
-  await c.locator('#controls').tap(); assert(await c.locator('#touchGuide').isVisible()); await c.locator('#help .close').tap();
-  await shot(c, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(c, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(c, 'touch');
+  await slim.context().close();
+  // Handy, hochkant gehalten: Das Spiel läuft trotzdem quer, in einem gedrehten Rahmen
+  const { page: held, frame: c } = await handheld({ width: 390, height: 780 });
+  const wide = () => c.evaluate(() => [innerWidth, innerHeight].join('x'));
+  assert.equal(await wide(), '780x390', 'Hochkant gehalten liegt das Spiel quer');
+  await held.setViewportSize({ width: 780, height: 390 }); await until(c, () => innerWidth === 780 && innerHeight === 390);
+  assert.equal(await held.locator('iframe').evaluate(f => f.style.transform.includes('rotate')), false, 'Quer gehalten dreht sich nichts mehr');
+  await held.setViewportSize({ width: 390, height: 780 }); await held.waitForFunction(() => document.querySelector('iframe').style.transform.includes('rotate')); await c.waitForTimeout(300);
+  await c.locator('#controls').tap(); await c.locator('#help [aria-controls=touchGuide]').tap(); assert(await c.locator('#touchGuide').isVisible()); await c.locator('#help .close').tap();
+  await shot(held, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(held, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(held, 'touch');
   assert(await c.locator('#stick').isVisible(), 'Touch-Knöpfe sichtbar');
   assert(await c.locator('#touchWeapon').evaluate(img => img.naturalWidth >= 128));
   await calm(c); await until(c, () => document.getElementById('touchWeapon').src.startsWith('data:image/png'));
-  // Echte Finger: Stick unter dem Daumen, mit dem Angriffsknopf zielen, beides gleichzeitig
-  const cdp = await c.context().newCDPSession(c), touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+  // Echte Finger: Stick unter dem Daumen, mit dem Angriffsknopf zielen, beides gleichzeitig.
+  // Gerechnet wird im Spiel, getippt auf dem hochkant gehaltenen Bildschirm.
+  const cdp = await held.context().newCDPSession(held), touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x: 390 - y, y: x })) });
+  const middle = q => c.locator(q).evaluate(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   const state = () => c.evaluate(() => { const f = arena.match.fighters[arena.me]; return { x: f.x, z: f.z, yaw: arena.input.aim(f).yaw }; });
-  const box = await c.locator('#touch .main').boundingBox(), ax = box.x + box.width / 2, ay = box.y + box.height / 2, from = await state();
-  await touch('touchStart', [1, 70, 420]); await touch('touchMove', [1, 70, 365]); await c.waitForTimeout(500);
+  const [ax, ay] = await middle('#touch .main'), from = await state();
+  await touch('touchStart', [1, 90, 280]); await touch('touchMove', [1, 90, 225]); await c.waitForTimeout(500);
   const moved = await state(); assert(Math.hypot(moved.x - from.x, moved.z - from.z) > .8, 'Der Stick greift überall links');
-  const stick = await c.locator('#stick').boundingBox(); assert(Math.abs(stick.x + stick.width / 2 - 70) < 6, 'Der Stick sitzt unter dem Daumen');
-  await touch('touchStart', [1, 70, 365], [2, ax, ay]);
-  for (let i = 1; i <= 6; i++) await touch('touchMove', [1, 70, 365], [2, ax - i * 20, ay]);
+  assert(Math.abs((await middle('#stick'))[0] - 90) < 6, 'Der Stick sitzt unter dem Daumen');
+  await touch('touchStart', [1, 90, 225], [2, ax, ay]);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [1, 90, 225], [2, ax - i * 20, ay]);
   assert(await c.evaluate(() => arena.input.read(arena.input.aim(arena.match.fighters[0]), 0).b & 1), 'Angriff bleibt beim Ziehen gedrückt');
   assert((await state()).yaw - moved.yaw > .3, 'Ziehen auf Angriff dreht den Blick');
   await touch('touchEnd'); assert.equal(await c.locator('#touch .pressed').count(), 0);
-  await touch('touchStart', [3, 70, 420]); await touch('touchMove', [3, 20, 420]);
-  const roll = await c.locator('#touch [data-do=roll]').boundingBox(); await touch('touchStart', [3, 20, 420], [4, roll.x + roll.width / 2, roll.y + roll.height / 2]);
+  await touch('touchStart', [3, 90, 280]); await touch('touchMove', [3, 40, 280]);
+  await touch('touchStart', [3, 40, 280], [4, ...await middle('#touch [data-do=roll]')]);
   await until(c, () => arena.match.fighters[0].act?.kind === 'dodge' && arena.match.fighters[0].act.dir === -1); await touch('touchEnd');
   // Zurück pausiert, statt das Spiel zu verlassen
   await c.evaluate(() => history.back()); await c.waitForSelector('#pause[open]'); assert.equal(await c.evaluate(() => arena.mode), 'pause');
@@ -316,8 +332,9 @@ try {
   await c.locator('#pauseKey').tap(); await c.waitForSelector('#pause[open]'); await c.locator('#resume').tap();
   // Tot eine Waffe antippen, auch wenn darunter die Fläche zum Umsehen liegt
   await c.evaluate(() => Object.assign(arena.match.fighters[0], { alive: false, hp: 0, wait: 9 })); const last = c.locator('#picks button:not([hidden])').last(), title = await last.getAttribute('title');
-  await last.click({ timeout: 5000 }); await c.waitForTimeout(200); assert.equal(await c.locator('#pickName').textContent(), 'Next weapon: ' + title); await shot(c, 'picks-touch');
+  await last.click({ timeout: 5000 }); await c.waitForTimeout(200); assert.equal(await c.locator('#pickName').textContent(), 'Next weapon: ' + title); await shot(held, 'picks-touch');
   const overflow = await c.evaluate(() => document.documentElement.scrollWidth > innerWidth); assert(!overflow, 'Nichts ragt über den Rand');
+  await held.context().close();
   console.log('Touch bestanden');
   assert.deepEqual(errors, []);
 } catch (e) { console.error(errors.join('\n')); throw e; }

@@ -34,14 +34,14 @@ body[data-mode="menu"] #backdrop { display: block; }
 /* Bühne und Navigation. Die Kamera richtet sich nach der freien Fläche #stage. */
 #menu {
   --hero: min(76dvh,41vw); --center: 48.5%; --portraits: clamp(39px,6dvh,62px);
-  --stats-space: clamp(72px,10.5dvh,104px); --safe: max(12px,env(safe-area-inset-bottom));
+  --stats-space: clamp(72px,10.5dvh,104px); --safe: max(12px,var(--inset-bottom));
   --floor: max(var(--safe),calc((100dvh - var(--hero) - var(--portraits) - var(--stats-space)) * .44));
-  --tool: clamp(42px,6.6dvh,56px); --side: max(2.9%,env(safe-area-inset-right));
-  --top: max(3dvh,env(safe-area-inset-top),12px);
+  --tool: clamp(42px,6.6dvh,56px); --side: max(2.9%,var(--inset-right));
+  --top: max(3dvh,var(--inset-top),12px);
   position: fixed; inset: 0; margin: auto; width: min(100%,2040px,231dvh); isolation: isolate;
 }
 .topbar {
-  position: absolute; top: var(--top); left: max(2.9%,env(safe-area-inset-left)); right: var(--side);
+  position: absolute; top: var(--top); left: max(2.9%,var(--inset-left)); right: var(--side);
   display: flex; justify-content: space-between; align-items: start; pointer-events: none; z-index: 3;
 }
 .topbar button { pointer-events: auto; height: var(--tool); min-height: 0; }
@@ -268,9 +268,9 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
 @media (max-aspect-ratio: 11/10) and (min-height: 500px) {
   #menu {
     --content: min(94%,65dvh,660px); --center: 50%; --tool: clamp(39px,5.7dvh,54px);
-    --top: max(10px,env(safe-area-inset-top)); --portraits: clamp(35px,4.9dvh,52px);
+    --top: max(10px,var(--inset-top)); --portraits: clamp(35px,4.9dvh,52px);
     --armory-top: 41%; --play: clamp(45px,6.6dvh,68px); --test: 64px;
-    --safe: max(7px,env(safe-area-inset-bottom));
+    --safe: max(7px,var(--inset-bottom));
   }
   #menu::before { content: ""; position: absolute; inset: 43% 0 0; z-index: -1; background: linear-gradient(transparent,#3a206b 16%,#21133f); }
   .btn.compact { border-radius: 50%; padding: 0; aspect-ratio: 1; border-width: 2px; }
@@ -284,8 +284,8 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   #openSlots b { font-size: clamp(10px,3.35vw,16px); }
   #openSlots span { display: none; }
   .playbill { position: static; width: auto; transform: none; }
-  h1 { position: absolute; left: 50%; top: max(.8%,env(safe-area-inset-top)); margin: 0; width: min(54vw,22dvh); transform: translateX(-50%) rotate(-4deg); }
-  #stage { top: max(10.5%,calc(env(safe-area-inset-top) + 8dvh)); bottom: auto; width: min(78%,50dvh); height: calc(var(--armory-top) - var(--portraits) - 12.7%); }
+  h1 { position: absolute; left: 50%; top: max(.8%,var(--inset-top)); margin: 0; width: min(54vw,22dvh); transform: translateX(-50%) rotate(-4deg); }
+  #stage { top: max(10.5%,calc(var(--inset-top) + 8dvh)); bottom: auto; width: min(78%,50dvh); height: calc(var(--armory-top) - var(--portraits) - 12.7%); }
   .picker { top: calc(var(--armory-top) - var(--portraits) - 1.45dvh); bottom: auto; }
   #fighterBio { font-size: clamp(19px,3.15dvh,37px); bottom: calc(100% + 5px); }
   #stats, #stage span { display: none; }
@@ -307,7 +307,7 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   #menu { --armory-top: 34%; --play: 41px; --portraits: 29px; }
 }
 @media (max-height: 655px) and (min-aspect-ratio: 11/10), (max-height: 499px) {
-  #menu { --tool: clamp(34px,8dvh,44px); --portraits: clamp(31px,7dvh,38px); --top: max(8px,env(safe-area-inset-top)); --safe: max(7px,env(safe-area-inset-bottom)); --stats-space: 57px; }
+  #menu { --tool: clamp(34px,8dvh,44px); --portraits: clamp(31px,7dvh,38px); --top: max(8px,var(--inset-top)); --safe: max(7px,var(--inset-bottom)); --stats-space: 57px; }
   #openSlots { padding: 0 10px 3px; border-width: 2px; border-radius: 14px; font-size: 14px; --lift: 2px; }
   #openSlots b { font-size: 14px; }
   #controls { border-radius: 50%; padding: 0; width: var(--tool); }
@@ -335,7 +335,7 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   #openSlots span { display: none; }
 }
 @media (max-width: 680px) and (max-height: 499px) {
-  #menu { --center: 46%; --side: max(1.6vw,env(safe-area-inset-right)); }
+  #menu { --center: 46%; --side: max(1.6vw,var(--inset-right)); }
   .playbill { left: 15.5%; width: 24%; }
   .btn.big { padding-inline: .55em; }
   .picker { gap: .5vw; }
@@ -616,7 +616,7 @@ dialog p.modeHint { margin: 10px 0 0; color: #554067; font-size: .94rem; }
 /* Waffenautomat */
 #slots {
   --r: var(--yellow); color: var(--paper); max-width: none; max-height: none; width: 100vw; height: 100dvh;
-  margin: 0; padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  margin: 0; padding: max(12px,var(--inset-top)) max(12px,var(--inset-right)) max(12px,var(--inset-bottom)) max(12px,var(--inset-left));
   overflow-x: hidden; border: 0; border-radius: 0; box-shadow: none; isolation: isolate;
   background: radial-gradient(ellipse at 50% 48%,#ac47ecbc,#3a1268de 62%,#1a103bf5);
 }
@@ -782,7 +782,7 @@ body[data-mode=play].captured #c { cursor: none; }
 #pain { opacity: 0; box-shadow: inset 0 0 22vmin 5vmin #d3122f; }
 #splat { opacity: 0; background: url('assets/splat.svg') center / 100% 100%; }
 .noBlood #splat { display: none; }
-#timer { top: max(14px,env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); text-align: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 20px; padding: 6px 20px 8px; box-shadow: 0 5px var(--ink); line-height: 1.1; }
+#timer { top: max(14px,var(--inset-top)); left: 50%; transform: translateX(-50%); text-align: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 20px; padding: 6px 20px 8px; box-shadow: 0 5px var(--ink); line-height: 1.1; }
 #timer small { display: block; font-size: 14px; white-space: nowrap; }
 #clock { display: block; font: 400 clamp(26px,4.4vh,40px)/1.05 Titan,sans-serif; font-variant-numeric: tabular-nums; }
 #clock.last { color: #d3122f; }
@@ -817,7 +817,7 @@ body[data-mode=play].captured #c { cursor: none; }
 .dmg.huge { font-size: 36px; color: #ff5c6c; }
 .dmg.venom { font-size: 17px; color: #8fe04a; }
 .dmg.thorn { font-size: 17px; color: #c9e27a; }
-#vitals { left: 18px; bottom: max(18px,env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; }
+#vitals { left: 18px; bottom: max(18px,var(--inset-bottom)); display: flex; align-items: flex-end; gap: 12px; }
 #body { width: 62px; height: 87px; }
 #body [data-bit], #body .core { fill: #fff6e3; transition: transform 300ms, opacity 300ms; }
 #body .eye { fill: var(--ink); }
@@ -829,7 +829,7 @@ body[data-mode=play].captured #c { cursor: none; }
 .low .gauge:not(.thin) i { background-color: #ff435e; }
 #arms {
   --disc: clamp(48px,8.6vmin,66px);
-  right: max(16px,env(safe-area-inset-right)); bottom: max(15px,env(safe-area-inset-bottom));
+  right: max(16px,var(--inset-right)); bottom: max(15px,var(--inset-bottom));
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px;
   width: clamp(240px,34vw,350px); font-size: clamp(12px,1.4vw,14px); text-align: center;
 }
@@ -874,14 +874,14 @@ body[data-mode=play].captured #c { cursor: none; }
 .calm .mythic, .calm #suction { animation-duration: 0s; }
 /* Wiederholung: Kinobalken, sonst nichts */
 .replay #game > :not(#replay) { display: none !important; }
-#replay { inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 0 max(26px,env(safe-area-inset-left)) calc(max(9vh,44px) + 16px); }
+#replay { inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 0 max(26px,var(--inset-left)) calc(max(9vh,44px) + 16px); }
 #replay[hidden] { display: none; }
 #replay::before, #replay::after { content: ''; position: absolute; left: 0; right: 0; height: max(9vh,44px); background: #120a2c; z-index: -1; }
 #replay::before { top: 0; } #replay::after { bottom: 0; }
 #replay b { background: #d3122f; color: #fff; border-radius: 9px; padding: 2px 12px; font-size: 16px; }
 #replay strong { font: 400 min(8vw,52px)/1.1 Titan,sans-serif; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; color: var(--yellow); }
 #replay span { font-size: min(5vw,25px); font-weight: 700; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
-#replay small { position: absolute; right: max(26px,env(safe-area-inset-right)); bottom: calc(max(9vh,44px) / 2); transform: translateY(50%); font-size: 15px; }
+#replay small { position: absolute; right: max(26px,var(--inset-right)); bottom: calc(max(9vh,44px) / 2); transform: translateY(50%); font-size: 15px; }
 #pauseKey { display: none; }
 
 /* Touch */
@@ -895,7 +895,7 @@ body[data-mode=play].captured #c { cursor: none; }
 /* --u ist ein Bildpunkt, der mit dem Gerät wächst */
 #touch { --u: clamp(.82px,.26vmin,1.3px); }
 #touch #stick {
-  left: max(18px,env(safe-area-inset-left)); bottom: calc(max(18px,env(safe-area-inset-bottom)) + 92px); width: calc(120*var(--u)); height: calc(120*var(--u));
+  left: max(18px,var(--inset-left)); bottom: calc(max(18px,var(--inset-bottom)) + 92px); width: calc(120*var(--u)); height: calc(120*var(--u));
   display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--ink);
   background: #2d1b5261; box-shadow: inset 0 0 0 3px #fff6e392, inset 0 2px 12px #150c4159;
   pointer-events: none; opacity: .72; transition: opacity 160ms;
@@ -909,7 +909,7 @@ body[data-mode=play].captured #c { cursor: none; }
 /* Die Knöpfe liegen im Bogen um den Angriff, so weit der Daumen reicht. --x und --y
    zählen vom unteren rechten Rand bis zur Mitte des Knopfs. */
 #touch #pads {
-  right: max(12px,env(safe-area-inset-right)); bottom: max(14px,env(safe-area-inset-bottom));
+  right: max(12px,var(--inset-right)); bottom: max(14px,var(--inset-bottom));
   width: 0; height: 0;
 }
 #pads button {
@@ -929,6 +929,7 @@ body[data-mode=play].captured #c { cursor: none; }
 #pads [data-do=roll] { --x: 126; --y: 100; }
 #pads #touchAbility { --x: 57; --y: 142; }
 #pads #touchUlt { --x: 120; --y: 168; --d: 64; }
+#pads #touchUse { --x: 190; --y: 80; --d: 56; --pad: var(--yellow); --shade: #f4a831; } #pads #touchUse img { width: calc(32*var(--u)); height: calc(32*var(--u)); margin-bottom: -4px; } #touchUse img:not([hidden]) + svg { display: none; }
 #pads #touchLock { --x: 188; --y: 78; --d: 48; }
 #pads button > * { pointer-events: none; }
 #pads svg { width: calc(22*var(--u)); height: calc(22*var(--u)); }
@@ -946,10 +947,10 @@ body[data-mode=play].captured #c { cursor: none; }
 #pads button:disabled { opacity: .72; pointer-events: none; }
 .touch #pauseKey { display: grid; place-items: center; top: calc(12px + var(--notch)); left: calc(50% + 100px); right: auto; bottom: auto; }
 /* --notch: was eine Kamera oben über den normalen Abstand hinaus braucht */
-#game { --notch: max(0px,calc(env(safe-area-inset-top) - 14px)); }
-.touch #scores { top: calc(12px + var(--notch)); left: max(12px,env(safe-area-inset-left)); }
-.touch #vitals { left: max(14px,env(safe-area-inset-left)); }
-.touch #feed { right: max(12px,env(safe-area-inset-right)); }
+#game { --notch: max(0px,calc(var(--inset-top) - 14px)); }
+.touch #scores { top: calc(12px + var(--notch)); left: max(12px,var(--inset-left)); }
+.touch #vitals { left: max(14px,var(--inset-left)); }
+.touch #feed { right: max(12px,var(--inset-right)); }
 .touch #hintLine { top: calc(128px + var(--notch)); bottom: auto; text-wrap: balance; }
 .touch #game:has(#event:not([hidden])) #hintLine { display: none; }
 
@@ -963,7 +964,7 @@ body[data-mode=play].captured #c { cursor: none; }
   #backdrop { inset: 0 auto auto 50%; width: calc(60dvh * 16 / 9); height: 60dvh; translate: -50% 0; }
   #scores { width: 34vw; } .row { font-size: 12px; } .row img { width: 22px; height: 22px; } .row b { font-size: 14px; } #feed { top: 96px; right: 8px; font-size: 12px; } #feed img { width: 24px; height: 24px; } #timer { left: auto; right: 10px; transform: none; padding: 4px 12px; } #event { top: 150px; width: 84%; } #arms { font-size: 12px; } #vitals { bottom: 14px; left: 12px; }
   .touch #vitals { bottom: auto; top: calc(148px + var(--notch)); } .touch #event { top: calc(245px + var(--notch)); } .touch #hintLine { top: calc(220px + var(--notch)); } .touch #body { width: 40px; height: 56px; } .touch #pauseKey { top: calc(98px + var(--notch)); left: auto; right: 12px; }
-  #touch #stick { bottom: calc(max(40px,env(safe-area-inset-bottom)) + 14px); } .touch #say { top: max(31%,calc(296px + var(--notch))); }
+  #touch #stick { bottom: calc(max(40px,var(--inset-bottom)) + 14px); } .touch #say { top: max(31%,calc(296px + var(--notch))); }
   @media (min-width: 521px) { .touch #pauseKey { top: calc(112px + var(--notch)); } .touch #feed { top: calc(168px + var(--notch)); } }
 }
 @media (max-width: 520px) { #seats { grid-template-columns: 1fr; } #picks button { width: 52px; height: 52px; } }
@@ -981,14 +982,14 @@ body[data-mode=play].captured #c { cursor: none; }
   #hintLine { bottom: 118px; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  #touch #stick { bottom: calc(max(9px,env(safe-area-inset-bottom)) + 66px); }
-  .touch #vitals { bottom: max(9px,env(safe-area-inset-bottom)); }
+  #touch #stick { bottom: calc(max(9px,var(--inset-bottom)) + 66px); }
+  .touch #vitals { bottom: max(9px,var(--inset-bottom)); }
   #feed { top: calc(12px + var(--notch)); font-size: 12px; }
   #feed div:nth-last-child(n+3) { display: none; }
   #feed img { width: 24px; height: 24px; }
   #event span { display: none; }
   .touch #hintLine { top: calc(84px + var(--notch)); font-size: 13.5px; max-width: 42vw; }
-  .touch #feed { max-width: calc(50vw - 160px - env(safe-area-inset-right)); }
+  .touch #feed { max-width: calc(50vw - 160px - var(--inset-right)); }
   #say { top: 38%; }
 }
 /* Im Training scrollt nur die Sammlung. Weiterspielen bleibt erreichbar. */
@@ -1149,7 +1150,7 @@ body[data-mode=play].captured #c { cursor: none; }
 #frost { background: radial-gradient(circle at 50% 50%,#c9efff33 0 30%,#bfe9ffaa 62%,#f4fbff 100%); }
 #haze { background: radial-gradient(circle at 42% 46%,#0000 0 8%,#b06ad94d 26%,#4c7a2ab3 60%,#2c1740e6 100%); backdrop-filter: blur(3px); }
 #pouch { background: radial-gradient(ellipse 60% 30% at 50% 42%,#0000 0 70%,#c27840 72% 78%,#8a4f26 80%); }
-body:not(.touch) .touchOnly { display: none; }
+body:not(.touch) .touchOnly, .touch .keysOnly { display: none; }
 /* Auf dem kleinen Bild zählt nach dem KO die Waffenwahl */
 .touch #game:has(#dead:not([hidden])) #say { display: none; }
 
@@ -1158,4 +1159,11 @@ body:not(.touch) .touchOnly { display: none; }
 .royaleKeys { margin: 0 0 6px; padding-left: 1.1em; line-height: 1.7; }
 .royaleKeys kbd { background: var(--ink, #1b1f3b); color: #fff6e3; border-radius: 6px; padding: 0 6px; }
 #royaleBox .btn.wide + .btn.wide { margin-top: 10px; }
+@media (max-height: 480px) { /* Handy quer: beide Startknöpfe ohne Scrollen */
+  #royaleBox[open] { display: grid; grid-template: auto minmax(0,1fr) auto / 1fr 1fr; column-gap: 12px; overflow: hidden; width: min(680px,calc(100vw - 26px)); padding-block: 12px 18px; }
+  #lobby h2 { margin-bottom: 8px; font-size: 1.4rem; } #online:has(#lobby:not([hidden])) { padding-block: 12px 18px; } #lobby .btn { min-height: 42px; }
+  #royaleTitle, #royaleBox .setupBody { grid-column: 1/-1; } #royaleTitle { margin-bottom: 4px; font-size: 1.4rem; }
+  .royaleText { font-size: 15px; line-height: 1.28; margin-bottom: 8px; } .royaleKeys { font-size: 14px; line-height: 1.55; columns: 2; column-gap: 22px; }
+  #royaleBox .btn.wide { width: 100%; min-height: 44px; margin: 0 !important; font-size: 1rem; padding-inline: 8px; }
+}
 body.royale #touchLock { display: none; } /* kein Anvisieren im Battle Royale */

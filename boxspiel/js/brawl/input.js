@@ -37,7 +37,7 @@ export function aimPull(f, yaw, pitch, foes, reach) {
   return best;
 }
 
-export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn, royale = () => false, spectate = () => {} }) {
+export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn, royale = () => false, spectate = () => {}, gliding = () => false }) {
   let slot = null, cycle = 0; // Battle Royale: gewählter Platz (0 bis 2 Waffe, 3 Heilung, 4 Schild) oder Richtung fürs Mausrad
   const canvas = $('c'), held = new Set(), taps = new Map();
   let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0, assist = true, near = 0, looked = -9;
@@ -85,6 +85,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     if (e.button === 2) tap('ability');
     if (e.button === 1) { e.preventDefault(); if (!royale()) lockOn(); }
   });
+  canvas.addEventListener('pointerdown', () => { if (touch && playing() && royale()) spectate(); }); // ausgeschieden: antippen wechselt den Zuschauerplatz
   addEventListener('mouseup', e => { if (e.button === 0) held.delete('attack'); });
   addEventListener('mousemove', e => { if (playing() && !touch && !keysOnly() && Math.abs(e.movementX) < 400) turn(e.movementX, e.movementY, .0023); });
   document.addEventListener('pointerlockchange', () => {
@@ -128,7 +129,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     const pointers = new Map();
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); b.classList.add('pressed'); touched();
-      if (a === 'attack') held.add(a); else if (a === 'lock') { if (!royale()) lockOn(); }
+      if (a === 'attack') held.add(a); else if (a === 'jump' && gliding()) held.add('dive'); else if (a === 'lock') { if (!royale()) lockOn(); }
       else tap(a === 'roll' ? stick[0] < -.15 ? 'dodgeL' : 'dodgeR' : a);
     });
     // Der Daumen bleibt auf dem Knopf und zielt beim Ziehen weiter.
@@ -138,7 +139,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, e => {
       if (!pointers.delete(e.pointerId) || pointers.size) return;
-      b.classList.remove('pressed'); held.delete(a);
+      b.classList.remove('pressed'); held.delete(a === 'jump' ? 'dive' : a);
     });
   }
 
@@ -176,6 +177,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       let m = [clamp(axis('right', 'left') + stick[0], -1, 1), clamp(axis('up', 'down') + stick[1], -1, 1)];
       let b = 0; for (const a of held) b |= BIT[a] ?? 0; for (const a of taps.keys()) b |= BIT[a];
       if (touch && stick[1] > .82) b |= BIT.sprint;
+      if (held.has('dive') && f?.chute) { b |= BIT.sprint; m[1] = Math.max(m[1], .5); } // am Schirm: Sturzflug
       if (keysOnly() && foe && f?.alive) { const way = pathAssist(f, aim.face, m, foe); m = way.move; if (way.jump) b |= BIT.jump; }
       for (const [a, t] of taps) if (t - dt <= 0) taps.delete(a); else taps.set(a, t - dt);
       const out = { m, y: aim.face, p: aim.tilt, b };
