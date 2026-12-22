@@ -28,7 +28,9 @@ export function makeSparks({ scene, gore, actors, pooled, effect, ringWave, betw
     const f = flashes[next++ % flashes.length]; f.who = who; f.t = f.life = .065; f.size = (own ? .19 : .42) * (id === 'nailer' || id === 'stapler' ? .7 : 1) * (.85 + Math.random() * .3); f.spin = Math.random() * 6.3; f.rim.material.color.set(COLD[id] ?? 0xff9a2e);
   }
   function splash(x, z, big = 1) {
-    at.set(x, WATER + .05, z); gore.puff(at, Math.round(7 + 9 * big), { ramp: DROPS, speed: 1.1 * big, y: 3.4 * Math.sqrt(big), size: .1 + .07 * big, life: .5, rise: -9, drag: .6, grow: false }); ringWave(x, WATER, z, .5 + .9 * big, 0xeaffff, .55);
+    // Eine schmale Säule nach oben, darum ein Kranz aus Tropfen
+    at.set(x, WATER + .1, z); gore.puff(at, Math.round(4 + 4 * big), { ramp: DROPS, speed: .5, y: 5.4 * Math.sqrt(big), size: .15 + .08 * big, life: .6, rise: -10, drag: .4, grow: false });
+    gore.puff(at, Math.round(7 + 8 * big), { ramp: DROPS, speed: 1.4 + .9 * big, y: 3.4 * Math.sqrt(big), size: .1 + .06 * big, life: .55, rise: -9, drag: .5, grow: false }); ringWave(x, WATER, z, .5 + .9 * big, 0xeaffff, .55);
   }
   // Einschlag. dir zeigt in Flugrichtung, die Splitter fliegen zurück.
   function impact(kind, x, y, z, dir, big = 1) {
