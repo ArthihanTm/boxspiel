@@ -34,7 +34,7 @@ export const WONDERS = {
     // Ein Zug, der oben hängen geblieben ist
     for (let i = 8; i < 14; i += 2) { const [x, y, z] = o.rail[i], b = o.rail[i + 1]; p.at(x, y + .75, z, Math.atan2(b[0] - x, b[2] - z)).box(GAY[i / 2 % 6], 0, 0, 0, 1.7, 1, 2.6, 2.4).box(C.ink, 0, .45, 0, 1.2, .2, 1.8); }
   },
-  shroom(p, o) { p.sculpt('shroom', [C.red, C.purple, C.pink, C.teal, C.coral][o.tone], o.w); },
+  shroom(p, o) { p.sculpt('shroom', [C.red, C.purple, C.pink, C.teal, C.coral][o.tone], o.w, .9); }, // Höhe fest: der Absprung liegt bei jedem Pilz gleich hoch
   trampoline(p, o) { const r = o.w; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; p.cyl(STEEL, Math.cos(a) * r * .93, .3, Math.sin(a) * r * .93, .08, .8, 1.2); } p.cyl(C.ink, 0, .72, 0, r * .93, .12, 0, { n: 20 }).ring(C.yellow, 0, .75, 0, r * .92, .16, 2.4, Q); for (const [x, z, s] of [[0, .2, .42], [-.42, -.28, .16], [-.15, -.48, .16], [.17, -.48, .16], [.43, -.28, .16]]) p.cyl(C.pink, x * r, .8, z * r, s * r * .7, .04, 0, { n: 12 }); },
 };
 // Das Riesenrad dreht sich, darum liegt das Rad in einem eigenen Netz um seine Achse

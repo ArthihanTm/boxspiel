@@ -5,6 +5,7 @@ import { here, ARENA } from '../js/brawl/place.js';
 import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside, missing, hotspot, chestWeapons } from '../js/royale/rules.js';
 import { ARMS, falloff } from '../js/royale/arms.js';
 import { DRAW } from '../js/royale/things.js';
+import { VIEW } from '../js/royale/map-data.js';
 import { Batch, Pen } from '../js/royale/pen.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
 import { forPlayer, spot, NEAR } from '../js/royale/wire.js';
@@ -255,4 +256,15 @@ test('Waffe in der Hand und gewählter Platz stimmen immer überein', () => {
     for (const f of m.fighters) if (f.alive) assert.equal(f.weapon, f.bag[f.slot], `Spieler ${f.id} bei ${m.t.toFixed(2)} s`);
   }
   assert.ok(swaps > 10 && spawns > 3);
+});
+
+test('Sprungpilze sind so hoch gezeichnet, wie sie abspringen lassen', () => {
+  const caps = VIEW.props.filter(o => o.kind === 'shroom');
+  assert.ok(caps.length > 5);
+  for (const o of caps) {
+    const b = new Batch(); DRAW.shroom(new Pen(b), o);
+    const { geometry } = b.build().fill; geometry.computeBoundingBox();
+    const pad = MAP.pads.find(p => Math.hypot(p.x - o.x, p.z - o.z) < .1), top = o.y + geometry.boundingBox.max.y;
+    assert.ok(Math.abs(top - pad.y) < .15, `Pilz ${top.toFixed(2)}, Absprung ${pad.y}`);
+  }
 });

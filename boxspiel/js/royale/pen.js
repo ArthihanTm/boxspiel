@@ -92,7 +92,7 @@ export class Pen {
   into(batch) { return new Pen(batch, this.m, this.hard); }
   crisp() { return new Pen(this.batch, this.m, true); }
   // Ein in Blender gebautes Modell. tone färbt die Teile, deren Farbe offen ist.
-  sculpt(name, tone, s = 1) { const m = this.place(0, 0, 0, 0, 0, 0, s, s, s); for (const [c, line, g] of sculpture(name)) this.batch.push(g, m, c < 0 ? tone : c, line); return this; }
+  sculpt(name, tone, s = 1, high = s) { const m = this.place(0, 0, 0, 0, 0, 0, s, high, s); for (const [c, line, g] of sculpture(name)) this.batch.push(g, m, c < 0 ? tone : c, line); return this; }
   place(x, y, z, rx, ry, rz, sx, sy, sz) { // erst skalieren, dann um x, z, y drehen, dann verschieben
     const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), m = this.m;
     // R = Ry * Rz * Rx
