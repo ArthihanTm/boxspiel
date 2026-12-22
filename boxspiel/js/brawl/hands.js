@@ -124,6 +124,7 @@ export function makeHands() {
     return {};
   }
 
+  let free = 0; // wie weit der freie Arm im Bild ist
   function update(f, dt, time, aspect) {
     const id = WEAPONS[f.weapon].id, gun = GUNS.has(id), a = f.act;
     if (last !== f.weapon) {
@@ -192,6 +193,8 @@ export function makeHands() {
     if (FACING.has(id)) spin += Math.PI;
     hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge, k);
 
+    // Der freie Arm fährt herein und heraus, statt zu erscheinen und zu verschwinden
+    free += (Number(!!f.ch || a?.kind === 'cast' || !!f.sprint) - free) * (1 - Math.exp(-15 * dt));
     // Angenähte Arme kommen aus dem Satz der anderen Figur
     const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose } = limbs(f.skin);
     for (const s of sets) if (s) { s.root.visible = true; for (const q of s.list) q.arm.visible = q.gone.visible = false; }
@@ -200,13 +203,13 @@ export function makeHands() {
       const j = own.k, swap = sets[j === 1 ? 0 : 1]?.list.find(q => q.k === j); if (swap) own.arm.visible = own.gone.visible = false;
       const { arm, tube, end, gone } = swap ?? own;
       const off = !!(f.lost & (j === 1 ? 1 : 2)), idle = j !== k && !both;
-      gone.visible = off; arm.visible = !off && (!idle || !!f.ch || a?.kind === 'cast' || !!f.sprint);
+      gone.visible = off; arm.visible = !off && (!idle || free > .03);
       if (!arm.visible) continue;
       const at = hand.clone();
       if (bar) support(held, id, at, j);
       else if (j !== k) {
         if (both) { support(held, id, at, j); if (jab !== undefined) at.x += j * .09 * (1 - jab); }
-        else at.set(j * .34 * thin, -.43 + Math.sin(phase) * .05, .55 + Math.sin(phase) * .12);
+        else at.set(j * .34 * thin, -.43 + Math.sin(phase) * .05 - (1 - free) * .5, .55 + Math.sin(phase) * .12);
       }
       const from = V(j * .46 * thin, -.78, .02), d = at.clone().sub(from), len = d.length();
       d.normalize();
@@ -220,7 +223,7 @@ export function makeHands() {
     cam.aspect = aspect; cam.fov = 58 + narrow * 14; cam.updateProjectionMatrix();
   }
   return {
-    scene, update, jolt() { jolt = 1; }, reset() { last = -1; sway = nod = jolt = fall = 0; },
+    scene, update, jolt() { jolt = 1; }, reset() { last = -1; sway = nod = jolt = fall = free = 0; },
     worldMuzzle(camera, out) {
       const ratio = cam.projectionMatrix.elements[5] / camera.projectionMatrix.elements[5];
       return out.set(muzzle.x * ratio, muzzle.y * ratio, muzzle.z).applyMatrix4(camera.matrixWorld);

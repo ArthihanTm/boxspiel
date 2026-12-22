@@ -9,7 +9,7 @@ const fight = () => {
   m.phase = 'fight'; for (const f of m.fighters) f.safe = 0; return m;
 };
 
-test('Der Pfeil zeigt vorne, rechts, hinten und links richtig', () => {
+test('Der Bogen zeigt vorne, rechts, hinten und links richtig', () => {
   const f = { x: 0, z: 0 };
   // Blick nach +z: die rechte Hand zeigt nach -x
   near(bearing(f, { x: 0, z: 5 }, 0), 0); near(bearing(f, { x: -5, z: 0 }, 0), Math.PI / 2);
