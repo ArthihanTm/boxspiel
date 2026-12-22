@@ -38,7 +38,7 @@ export function aimPull(f, yaw, pitch, foes, reach) {
 }
 
 export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn, royale = () => false, spectate = () => {} }) {
-  let slot = null, cycle = 0; // Battle Royale: gewählter Waffenplatz oder Richtung fürs Mausrad
+  let slot = null, cycle = 0; // Battle Royale: gewählter Platz (0 bis 2 Waffe, 3 Heilung, 4 Schild) oder Richtung fürs Mausrad
   const canvas = $('c'), held = new Set(), taps = new Map();
   let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0, assist = true, near = 0, looked = -9;
 
@@ -68,7 +68,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       return;
     }
     if (royale() && e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) tap('use'); return; } // Truhe öffnen, Waffe aufheben
-    if (royale() && /^Digit[1-3]$/.test(e.code)) { e.preventDefault(); slot = Number(e.code[5]) - 1; return; }
+    if (royale() && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); slot = Number(e.code[5]) - 1; return; }
     if (browsing() && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if (!e.repeat) page(e.code === 'KeyQ' ? -1 : 1); return; }
     if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); return; }
     if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) tap(TAPS[e.code]); return; }
@@ -184,5 +184,6 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       return out;
     },
     used(a) { taps.delete(a); },
+    choose(i) { slot = i; touched(); }, grab() { tap('use'); touched(); }, // Battle Royale: Tippen auf die Anzeigen
   };
 }

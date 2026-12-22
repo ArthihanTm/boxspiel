@@ -1,11 +1,12 @@
 // Battle Royale: 25 Kämpfer springen auf die Map, plündern Truhen und die Zone treibt sie zusammen.
 // Bis zur Reload-Grenze kommt man nach dem Tod zurück, danach ist jeder Tod endgültig.
 // Die Kampfregeln selbst bleiben die der Arena, sie rufen an wenigen Stellen m.rules auf.
-import { createBrawl, wound, full, groundAt } from '../brawl/sim.js';
+import { createBrawl, wound, hurt, full, groundAt } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { makeRng } from '../rng.js';
 import { ROYALE_PLACE } from './place.js';
 import { inChests } from './arms.js';
+import { pushOut } from './map.js';
 
 const MAP = ROYALE_PLACE.map, TAU = Math.PI * 2;
 export const ROYALE = {
@@ -28,18 +29,28 @@ export const STAGES = [ // bis 6:00 bleibt Platz für Respawns, danach wird es S
   { wait: 30, shrink: 35, r: 21, dps: 18 }, // 9:05
   { wait: 20, shrink: 40, r: 0, dps: 28 },  // 10:05
 ];
+// Heilung und Schild: stack passt in die Tasche, time dauert das Benutzen in Sekunden
 export const ITEMS = {
-  snack: { name: 'Snack', heal: 50 },
-  feast: { name: 'Feast', heal: 100 },
-  shard: { name: 'Shield Shard', armor: 25 },
-  plate: { name: 'Shield Plate', armor: 50 },
+  snack: { name: 'Snack', heal: 50, stack: 4, time: 1.2 },
+  feast: { name: 'Feast', heal: 100, stack: 2, time: 2.4 },
+  shard: { name: 'Shield Potion', armor: 25, stack: 4, time: 1.1 },
+  plate: { name: 'Shield Plate', armor: 50, stack: 2, time: 2 },
 };
 export const ARMOR = 100;
+export const POUCHES = [['heal', ['snack', 'feast']], ['armor', ['shard', 'plate']]]; // Tasche 1 heilt, Tasche 2 gibt Schild
+// Was die Tasche als Nächstes hergibt: das kleinste Stück, das reicht, sonst das größte. null, wenn nichts da ist oder nichts fehlt.
+export function choice(f, pouch) {
+  const [gives, kinds] = POUCHES[pouch], lack = gives === 'heal' ? full(f) - f.hp : ARMOR - f.armor, have = kinds.filter(k => f.kit[k] > 0);
+  return lack < 1 ? null : have.find(k => ITEMS[k][gives] >= lack) ?? have.at(-1) ?? null;
+}
+// Supply Drop: Kiste am Ballon mit der besten Beute. Alle sehen, wo sie landet.
+export const SUPPLY = { first: 65, every: 70, fall: 16, speed: 7.5, crush: 1.6 }; // crush: in diesem Umkreis ist man platt
 // Seltenheit der Waffen je Truhenstufe
 const ODDS = {
   1: { common: 45, uncommon: 35, rare: 15, epic: 5 },
   2: { uncommon: 30, rare: 35, epic: 25, legendary: 10 },
   3: { rare: 25, epic: 35, legendary: 30, mythic: 10 },
+  4: { epic: 40, legendary: 40, mythic: 20 }, // Supply Drop
 };
 const BY_RARITY = Object.fromEntries(Object.keys(RARITY).map(r => [r, WEAPONS.map((w, i) => w.rarity === r && inChests(i) ? i : -1).filter(i => i >= 0)]));
 const pickOdds = (rng, table) => { let x = rng() * Object.values(table).reduce((a, b) => a + b, 0); for (const [k, v] of Object.entries(table)) if ((x -= v) < 0) return k; return Object.keys(table)[0]; };
@@ -56,7 +67,7 @@ export function createRoyale({ players, seed = 1 }) {
   const m = createBrawl({ players, mode: 'ffa', end: 'goal', goal: 100, seed, perks: false, events: true, respawn: ROYALE.back, seats: ROYALE.seats, place: ROYALE_PLACE });
   const rng = m.rng, line = rng() * TAU, side = (rng() - .5) * 160;
   m.phase = 'fight'; m.royale = true; m.rules = RULES; m.wait = 50 + rng() * 20;
-  m.loot = []; m.roll = 1 + Math.floor(rng() * 1e6); m.opened = [...missing(m.roll)]; m.lootId = 1;
+  m.loot = []; m.roll = 1 + Math.floor(rng() * 1e6); m.opened = [...missing(m.roll)]; m.lootId = 1; m.drops = []; m.supply = SUPPLY.first + rng() * 15;
   const goal = MAP.finals[Math.floor(rng() * MAP.finals.length)];
   m.storm = { x: 0, z: 0, r: MAP.size * .55, stage: 0, moving: false, left: STAGES[0].wait, from: null, to: null, goal, dps: 0, tick: 0 };
   aim(m, 0);
@@ -72,7 +83,7 @@ export function createRoyale({ players, seed = 1 }) {
 }
 // Wegpunkte unter freiem Himmel
 const OPEN = MAP.nav.nodes.filter(n => Math.abs(n[2] - ROYALE_PLACE.base(n[0], n[1])) < .1 && ROYALE_PLACE.ground(n[0], n[1], 999) - n[2] < .1);
-const arm = f => { f.bag = [ROYALE.start, -1, -1]; f.slot = 0; f.weapon = ROYALE.start; f.armor = 0; f.home = null; f.pick = null; };
+const arm = f => { f.bag = [ROYALE.start, -1, -1]; f.slot = 0; f.weapon = ROYALE.start; f.armor = 0; f.home = null; f.pick = null; f.kit = { snack: 0, feast: 0, shard: 0, plate: 0 }; f.sip = f.want = null; };
 
 // Nächstes Ziel der Zone: kleiner Kreis ganz im aktuellen, auf dem Weg zum letzten Kreis
 function aim(m, stage) {
@@ -99,6 +110,23 @@ function openChest(m, f, i, emit) {
   if (m.rng() < .25 + .15 * tier) drop(m, m.rng() < .5 ? 'snack' : 'shard', c.x, c.z, c.y);
   emit('chest', { who: f.id, chest: i, x: c.x, y: c.y, z: c.z, tier });
 }
+// Nächste Kiste: ein freier Platz im kommenden Kreis, weg von den letzten
+function callSupply(m, emit) {
+  const s = m.storm, c = s.to ?? s, free = n => { const p = pushOut(n[0], n[1], n[2], 1.5); return Math.abs(p.x - n[0]) + Math.abs(p.z - n[1]) < .01; };
+  const spots = OPEN.filter(n => Math.hypot(n[0] - c.x, n[1] - c.z) < Math.max(5, c.r - 6) && m.drops.every(d => Math.hypot(n[0] - d.x, n[1] - d.z) > Math.min(50, c.r * .5)));
+  for (let i = 0; i < 25 && spots.length; i++) {
+    const n = spots[Math.floor(m.rng() * spots.length)]; if (!free(n)) continue;
+    const d = { id: m.lootId++, x: n[0], z: n[1], y: n[2], left: SUPPLY.fall }; m.drops.push(d);
+    emit('supply', { x: d.x, z: d.z }); return;
+  }
+}
+function openSupply(m, f, d, emit) {
+  m.drops = m.drops.filter(o => o !== d);
+  const first = lootWeapon(m.rng, 4); let second = lootWeapon(m.rng, 4); for (let i = 0; i < 5 && second === first; i++) second = lootWeapon(m.rng, 4);
+  for (const weapon of [first, second]) drop(m, 'gun', d.x, d.z, d.y, { weapon });
+  drop(m, 'feast', d.x, d.z, d.y); drop(m, 'plate', d.x, d.z, d.y); drop(m, 'shard', d.x, d.z, d.y, { n: 2 });
+  emit('crate', { who: f.id, x: d.x, y: d.y, z: d.z });
+}
 const near = (f, p, reach = ROYALE.reach) => Math.hypot(p.x - f.x, p.z - f.z) < reach && Math.abs((p.y ?? 0) - f.y) < 1.6;
 
 // Waffe in einen Platz legen. Ist keiner frei, fliegt die aktuelle raus.
@@ -111,7 +139,25 @@ function take(m, f, item, emit) {
 }
 function switchTo(f, slot) {
   if (f.bag[slot] < 0 || slot === f.slot && f.weapon === f.bag[slot]) return;
-  f.slot = slot; f.weapon = f.bag[slot]; f.act = null; f.ch = null; f.cd = Math.max(f.cd, .8);
+  f.slot = slot; f.weapon = f.bag[slot]; f.act = null; f.ch = null; f.sip = f.want = null; f.cd = Math.max(f.cd, .8);
+}
+
+// Heilen und Schild anlegen: braucht Zeit, macht langsam, jede Aktion bricht ab
+function consume(m, f, input, dt, emit) {
+  if (input.slot >= 3 && !f.sip) f.want = { pouch: input.slot - 3, t: .7 }; // kurz merken, falls gerade noch ein Schlag läuft
+  if (f.want) {
+    const kind = choice(f, f.want.pouch);
+    if (!kind) f.want = null;
+    else if (!f.act && !f.ch && !f.stun) { f.want = null; f.sip = { kind, t: 0, time: ITEMS[kind].time }; emit('sip', { who: f.id, kind }); }
+    else if ((f.want.t -= dt) <= 0) f.want = null;
+  }
+  if (!f.sip) return;
+  if (input.attack || input.ability || input.ult || input.dodge || f.stun || f.ch) { f.sip = null; return; }
+  input.sprint = false; input.move = input.move.map(v => v * .55);
+  if ((f.sip.t += dt) < f.sip.time) return;
+  const { kind } = f.sip, it = ITEMS[kind]; f.sip = null; f.kit[kind]--;
+  if (it.heal) f.hp = Math.min(full(f), f.hp + it.heal); else f.armor = Math.min(ARMOR, f.armor + it.armor);
+  emit('healed', { who: f.id, kind });
 }
 
 // Am Schirm: lenken mit Bewegung, Sprinten heißt Sturzflug
@@ -142,6 +188,11 @@ export const RULES = {
       }
       if (s.moving) { const k = 1 - Math.max(0, s.left) / stage.shrink; s.x = s.from.x + (s.to.x - s.from.x) * k; s.z = s.from.z + (s.to.z - s.from.z) * k; s.r = s.from.r + (s.to.r - s.from.r) * k; s.dps = stage.dps; }
     }
+    if ((m.supply -= dt) <= 0) { m.supply = SUPPLY.every + m.rng() * 20; if (s.r > 40) callSupply(m, emit); }
+    for (const d of m.drops) if (d.left > 0 && (d.left = Math.max(0, d.left - dt)) === 0) { // wer drunter steht, wird platt
+      emit('thud', { x: d.x, y: d.y, z: d.z });
+      for (const f of m.fighters) if (f.alive && !f.chute && Math.hypot(f.x - d.x, f.z - d.z) < SUPPLY.crush && Math.abs(f.y - d.y) < 2.5) hurt(m, f, 9999, -1, { weapon: 'supply', how: 'squash', gore: 1 }, emit);
+    }
     if ((s.tick -= dt) <= 0) {
       s.tick = .5;
       for (const f of m.fighters) if (f.alive && !f.chute && outside(m, f)) wound(m, f, Math.max(1, s.dps) * .5, -1, 'zone', emit);
@@ -154,18 +205,23 @@ export const RULES = {
     if (f.chute) { glide(m, f, input, dt, emit); return true; }
     // Sprungpilze und Trampoline schleudern hoch
     if (f.vy <= .5) for (const p of MAP.pads) if (Math.abs(p.x - f.x) < 5 && Math.hypot(p.x - f.x, p.z - f.z) < p.r + .5 && f.y > p.y - 1.1 && f.y < p.y + .4) { f.y = Math.max(f.y, p.y + .05); f.vy = p.power; f.air = true; f.jumped = .2; emit('bounce', { who: f.id, x: p.x, y: p.y, z: p.z }); break; }
-    if (input.slot !== undefined) switchTo(f, input.slot);
+    if (input.slot < 3) switchTo(f, input.slot);
+    consume(m, f, input, dt, emit);
     for (const l of [...m.loot]) {
       if (!near(f, l, 1.4)) continue;
       const it = ITEMS[l.kind];
-      if (it?.heal && f.hp < full(f)) { f.hp = Math.min(full(f), f.hp + it.heal); m.loot = m.loot.filter(o => o !== l); emit('loot', { who: f.id, kind: l.kind }); }
-      else if (it?.armor && f.armor < ARMOR) { f.armor = Math.min(ARMOR, f.armor + it.armor); m.loot = m.loot.filter(o => o !== l); emit('loot', { who: f.id, kind: l.kind }); }
+      if (it) { // so viel einstecken, wie noch in die Tasche passt
+        const n = Math.min(l.n ?? 1, it.stack - f.kit[l.kind]); if (n <= 0) continue;
+        f.kit[l.kind] += n; l.n = (l.n ?? 1) - n; if (!l.n) m.loot = m.loot.filter(o => o !== l);
+        emit('loot', { who: f.id, kind: l.kind, n });
+      }
       else if (l.kind === 'gun' && f.bag.includes(-1) && !f.bag.includes(l.weapon)) take(m, f, l, emit);
     }
     if (!input.use || f.useCd) return false;
     f.useCd = .35;
     const chest = MAP.chests.findIndex((c, i) => !m.opened.includes(i) && near(f, c));
     if (chest >= 0) { openChest(m, f, chest, emit); return false; }
+    const crate = m.drops.find(d => !d.left && near(f, d, ROYALE.reach + .6)); if (crate) { openSupply(m, f, crate, emit); return false; }
     const gun = m.loot.filter(l => l.kind === 'gun' && near(f, l)).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
     if (gun) take(m, f, gun, emit);
     return false;
@@ -173,7 +229,8 @@ export const RULES = {
   died(m, f, a, e) {
     for (const w of f.bag ?? []) if (w >= 0 && w !== ROYALE.start) drop(m, 'gun', f.x, f.z, f.y, { weapon: w });
     if (f.armor > 0) drop(m, 'shard', f.x, f.z, f.y);
-    f.chute = false; f.armor = 0;
+    for (const [kind, n] of Object.entries(f.kit ?? {})) if (n) drop(m, kind, f.x, f.z, f.y, { n });
+    f.chute = false; f.armor = 0; f.kit = { snack: 0, feast: 0, shard: 0, plate: 0 }; f.sip = f.want = null;
     if (m.t < ROYALE.reload) { e.back = true; return; }
     f.out = true; f.outAt = m.t; e.out = true; e.left = m.fighters.filter(o => !o.out && !o.gone).length;
   },

@@ -9,7 +9,7 @@ import { SEAT, TEAM } from './view.js';
 import { PERKS, PERK_KILL, perkIndex, perkText } from './perks.js';
 
 const HOW = { half: 'got cut in half', head: 'lost their head', boom: 'popped', melt: 'is well done', squash: 'is flat now', drop: 'bled out' };
-const HAZARD = { self: 'your own weapon', bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck', ...PERK_KILL };
+const HAZARD = { self: 'your own weapon', bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck', zone: 'The zone', supply: 'Supply crate', ...PERK_KILL };
 const MULTI = { 2: 'Double kill!', 3: 'Triple butchery!', 4: 'Four-pack!' }, STREAK = { 3: 'Butcher!', 5: 'Slaughterfest!', 8: 'Meat God!' };
 const CURSE = { blind: 'You can’t see a thing!', root: 'Stapled to the floor!', fear: 'Run from the goose!', dizzy: 'Left is right!', float: 'No gravity for you!', drop: 'Wrong exit!', frozen: 'Brain freeze!', miss: 'You can’t hit a thing!', launch: 'Up you go!' };
 // Meldungen zu Perks: für einen selbst und, wo es alle angeht, für die anderen

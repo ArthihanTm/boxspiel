@@ -403,6 +403,32 @@ def _():  # paw shield
     slab(0xe9f1ff, o, .16, .06, line=2.6, seg=3); slab(TEAL, [(x * .8, y * .8) for x, y in o], .22, .06, line=1.4, seg=3); paw(WHITE, (0, -.02, .12), .36, thick=.12); paw(WHITE, (0, -.02, -.12), .36, thick=.12)
 
 
+# --- Supply drop ---
+@model('supply')
+def _():  # chunky toy crate, stands on y = 0
+    box(GOLD, (0, .86, 0), (1.9, 1.5, 1.9), .34, 3, seg=4)
+    for y in (.3, 1.42): box(CREAM, (0, y, 0), (2.02, .26, 2.02), .12, 2.2, seg=3)
+    for a in range(4):
+        r = a * math.pi / 2; s, c = math.sin(r), math.cos(r)
+        lathe(RED, [(0, -.1), (.5, -.1), (.5, .1), (0, .1)], 22, 2, .08, (s * .96, .86, c * .96), (math.pi / 2, r, 0))
+        paw(WHITE, (s * 1.09, .84, c * 1.09), .4, (0, r, 0), .14)
+    for sx in (-1, 1):
+        for sz in (-1, 1): ball(RED, (sx * .84, .14, sz * .84), (.24, .18, .24), 2, u=14, v=9); ball(TEAL, (sx * .78, 1.62, sz * .78), .17, 1.8, u=14, v=9)
+    ring(TEAL, (0, 1.72, 0), .3, .09, 2, (math.pi / 2, 0, 0), 20, 8)
+
+
+@model('balloon')
+def _():  # striped hot air balloon, hangs above the crate; y = 0 is the crate's handle
+    pr = soften([(.55, 1.5), (1.15, 2.2), (2.2, 3.5), (2.55, 4.9), (2.0, 6.2), (1.0, 6.85), (0, 7)], .7, 5); G = 10
+    for g in range(G):
+        def f(u, v, g=g):
+            x, y = pr[round(v * (len(pr) - 1))]; a = (g + u) / G * TAU; x *= 1 + .055 * math.sin(u * math.pi); return Vector((math.cos(a) * x, y, math.sin(a) * x))
+        grid((RED, CREAM)[g % 2], f, 4, len(pr) - 1, 2.6)
+    ring(TEAL, (0, 1.5, 0), .56, .11, 2, n=22, k=7); ball(GOLD, (0, 7.05, 0), (.3, .22, .3), 2, u=14, v=9)
+    for a in range(4): r = (a + .5) * math.pi / 2; tube(CREAM, [(math.cos(r) * .3, .0, math.sin(r) * .3), (math.cos(r) * .5, 1.5, math.sin(r) * .5)], .045, 1.4, 6)
+    for a in range(5): r = a * TAU / 5; ball(YELLOW, (math.cos(r) * 2.62, 4.75, math.sin(r) * 2.62), (.22, .22, .22), 1.8, u=12, v=8)
+
+
 # --- Export: positions as 16 bit, normals as 8 bit, one base64 string per model ---
 def pack(parts):
     P = np.concatenate([np.array(p[2], 'f4') for p in parts]); N = np.concatenate([np.array(p[3], 'f4') for p in parts]); lo, hi = P.min(0), P.max(0); k = float((hi - lo).max()) / 65535

@@ -40,7 +40,7 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
   - `map.js` und `look.js`: Umschaltpunkte für die Map-Daten und die Map-Ansicht;
   - `scene.js` und `client.js`: Ansicht und Anzeige im Browser, nur bei Bedarf geladen.
 - Server (`server/brawl.js`): eigene Royale-Suche getrennt von der Arena, Einstieg bis 1 Minute vor 6:00, 15 Updates pro Sekunde mit gefiltertem Stand (unter 14 KB).
-- Steuerung: `E` öffnet Truhen und nimmt Waffen, `1` bis `3` oder das Mausrad wechseln den Platz.
+- Steuerung: `E` öffnet Truhen und nimmt Waffen, `1` bis `3` oder das Mausrad wechseln den Platz, `4` heilt, `5` legt Schild an. Auf dem Handy tippt man die Plätze und den Hinweis in der Mitte an.
 
 ## Map
 
@@ -63,6 +63,21 @@ Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgel�
 - Pfanne, Pömpel, Schild, Kaktus und Magnet werfen etwas, statt zuzuschlagen.
 - Ultimates, die in der Arena alle treffen, wirken hier nur im Umkreis von 24 m.
 - Nicht in Truhen: Startaxt, Voodoo-Puppe, Baguette, Gans, Känguru, Spiegel und Zombie. Sie brauchen den engen Ring.
+
+## Heilung und Schild tragen
+
+- Heilung und Schild wandern beim Drüberlaufen in die Tasche und werden nie von selbst verbraucht. Es passen 4 Snacks, 2 Feasts, 4 Schildtränke und 2 Schildplatten hinein.
+- Die Taste nimmt das kleinste Stück, das reicht, sonst das größte. Fehlt nichts, passiert nichts.
+- Benutzen dauert 1,1 bis 2,4 Sekunden, macht langsam und verhindert Sprinten. Angriff, Fähigkeit, Ausweichen, Betäubung oder ein Waffenwechsel brechen ab, das Stück bleibt dann erhalten. Andere sehen, was man gerade isst oder trinkt.
+- Beim Tod fällt der Inhalt der Tasche zu Boden.
+
+## Supply Drops
+
+- Der erste kommt nach gut einer Minute, danach alle 70 bis 90 Sekunden, solange die Zone größer als 40 m ist (`SUPPLY` in `rules.js`).
+- Eine Kiste schwebt 16 Sekunden an einem Ballon herab, auf einen freien Platz unter offenem Himmel im kommenden Kreis. Alle hören die Ansage, sehen die Lichtsäule und finden die Kiste auf beiden Karten.
+- Wer im roten Kreis darunter steht, wird platt.
+- Inhalt: zwei Waffen ab Epic, ein Feast, eine Platte und zwei Schildtränke.
+- Zwei von drei Bots in der Nähe laufen hin.
 
 ## 3D-Modelle
 
