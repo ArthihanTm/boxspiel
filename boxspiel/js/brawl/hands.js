@@ -5,6 +5,7 @@ import { BOXERS } from '../roster.js';
 import { weapon, paw, stump } from './models.js';
 import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, swinging } from './grip.js';
 import { WEAPONS } from './weapons.js';
+import { rollWay } from './sim.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
 const FACING = new Set(['pizza', 'pan', 'baguette', 'cactus', 'moon', 'zombie', 'mirror']);
@@ -156,7 +157,7 @@ export function makeHands() {
       if (gun) dir.y += up * (both ? .24 : .54);
       else dir.x += k * up * .13 * Math.sin(time * 10);
     }
-    if (a?.kind === 'dodge') { hand.x -= a.dir * .12; hand.y -= .1; }
+    if (a?.kind === 'dodge') { const way = rollWay(a, f.yaw); hand.x += way.x * .12; hand.y -= .1; hand.z -= way.z * .1; } // vorwärts eng an den Körper, rückwärts nach vorn
     const thin = clamp(aspect / 1.44, .24, 1), narrow = clamp((1.14 - aspect) / .68), compact = clamp((.95 - aspect) / .49);
     const ready = !teeth && !f.ch ? 1 - swinging(a) : 0;
     if (id === 'wood') spin -= k * .29 * ready;

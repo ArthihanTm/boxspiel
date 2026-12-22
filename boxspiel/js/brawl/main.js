@@ -347,6 +347,7 @@ function lockOn() {
 // Ein Battle-Royale-Kampf vom Server braucht erst die eigene Welt
 function startNet(state) {
   if (state.royale && !R) { loadRoyale().then(() => startNet(state)); return; }
+  if (state.royale) state = R.unpack(state);
   state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false;
 }
 const net = network({
@@ -379,7 +380,7 @@ const net = network({
   },
   start(state) { startNet(state); },
   state(state, events) {
-    if (!online) return; state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
+    if (!online) return; if (state.royale) state = R.unpack(state); state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
     if ($('connection').open) { $('connection').close(); input.capture(); }
   },
   lost() { if (online) { input.release(); showDialog('connection'); } },
@@ -445,7 +446,8 @@ addEventListener('pagehide', saveQuests);
 function emit(e) {
   if (!match.practice) achieved(quests.event(e, me, !!match.royale));
   const f = match.fighters[e.who], p = ['boom', 'squeak', 'thud', 'crate'].includes(e.type) ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
-  view.onEvent(e, match, me); hud.onEvent(e, match, me); if (!match.royale || far < HEAR || e.by === me || e.who === me) brawlSound(e, Math.max(0, 1 - far / (match.royale ? HEAR : 26)), e.by === me || e.who === me);
+  view.onEvent(e, match, me); hud.onEvent(e, match, me); if (!match.royale || far < HEAR || e.by === me || e.who === me || R.carries(e, far)) brawlSound(e, Math.max(0, 1 - far / (match.royale ? HEAR : 26)), e.by === me || e.who === me);
+  if (match.royale && e.type === 'ray' && e.who !== me && R.passing(e, match.fighters[me]) < 3) brawlSound({ type: 'whizz' }); // knapp vorbei oder getroffen
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
   if (e.type === 'kill' && e.who === me) phone.buzz(190); else if (e.type === 'kill' && e.by === me) phone.buzz([35, 45, 70]);
   else if (e.type === 'hit' && e.who === me) phone.buzz(Math.min(70, 18 + e.dmg), 110); else if (e.type === 'hit' && e.by === me) phone.buzz(14, 110);
@@ -458,7 +460,7 @@ function emit(e) {
 }
 function smooth(m, dt) { // Serverkorrekturen weich einblenden
   const k = 1 - Math.exp(-14 * dt);
-  return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || f.far || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
+  return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
 }
 let manual = false; // Tests treiben die Uhr selbst an
 let menuWidth = 0, menuHeight = 0;
@@ -492,7 +494,7 @@ function advance(real, now) {
   if (online) {
     const d = input.read(aim, real, f, foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
     if (d.s !== undefined) slotOut = d.s; // Waffenplatz geht nicht verloren, auch wenn gerade nicht gesendet wird
-    const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove || slotOut !== null) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(3)), p: Number(d.p.toFixed(3)), b: bits, ...(slotOut !== null && { s: slotOut }) }); sentAt = now; sentBits = bits; sentMove = mv; slotOut = null; }
+    const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove || slotOut !== null) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(4)), p: Number(d.p.toFixed(4)), b: bits, ...(slotOut !== null && { s: slotOut }) }); sentAt = now; sentBits = bits; sentMove = mv; slotOut = null; }
     match = smooth(ahead(snap, (now - snapAt) / 1000), real);
   } else if ((freeze -= real) <= 0) {
     acc = Math.min(.1, acc + real);
@@ -513,7 +515,7 @@ function hint() {
   const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
   if (match.practice) return 'Scroll or V / B to switch · P for weapons and perks';
-  if (match.royale) return f.ult >= 100 ? 'F: Ultimate' : match.t < 25 ? 'E: open chests and take weapons · 1 to 3: switch weapon · M: map' : '';
+  if (match.royale) return f.ult >= 100 ? 'F: Ultimate' : match.t < 25 ? 'E: open chests and take weapons · Q: roll the way you move · 1 to 3: switch weapon · M: map' : '';
   return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
 function noise(m = match) { // Motoren und Wind nach Entfernung

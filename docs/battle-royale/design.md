@@ -32,11 +32,12 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 - `js/royale/`:
   - `rules.js`: Runde, Zone, Truhen, Beute, Schild, Leben;
   - `bots.js`: Wege per A*, Truhen suchen, Zone meiden; gekämpft wird mit dem Arena-Bot;
-  - `wire.js`: pro Spieler gefilterter Stand, weit entfernte Kämpfer nur als kurze Einträge;
+  - `wire.js`: pro Spieler gefilterter und gepackter Stand (siehe Netz);
+  - `lag.js`: Zurückspulen für faire Treffer (siehe Netz);
   - `map.js` und `look.js`: Umschaltpunkte für die Map-Daten und die Map-Ansicht;
   - `scene.js` und `client.js`: Ansicht und Anzeige im Browser, nur bei Bedarf geladen.
-- Server (`server/brawl.js`): eigene Royale-Suche getrennt von der Arena, Einstieg bis 1 Minute vor 6:00, 15 Updates pro Sekunde mit gefiltertem Stand (unter 14 KB).
-- Steuerung: `E` öffnet Truhen und nimmt Waffen, `1` bis `3` oder das Mausrad wechseln den Platz, `4` heilt, `5` legt Schild an. Auf dem Handy tippt man die Plätze und den Hinweis in der Mitte an.
+- Server (`server/brawl.js`): eigene Royale-Suche getrennt von der Arena, Einstieg bis 1 Minute vor 6:00, 15 Updates pro Sekunde mit gefiltertem Stand (unter 14 KB, `test/royale-shots.test.js` misst ganze Runden).
+- Steuerung: `Q` rollt in Laufrichtung (acht Richtungen, im Stand nach hinten). Die Richtung wird beim Start in der Welt festgelegt (`act.to`), eine Kameradrehung verbiegt die Rolle nicht. `E` öffnet Truhen und nimmt Waffen, `1` bis `3` oder das Mausrad wechseln den Platz, `4` heilt, `5` legt Schild an. Auf dem Handy tippt man die Plätze und den Hinweis in der Mitte an.
 
 ## Map
 
@@ -95,6 +96,19 @@ Wahrzeichen, Pflanzen und die Beute für Heilung und Schild entstehen in Blender
 ## Zielen
 
 Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle Royale zielt jeder selbst.
+
+- Schüsse von Menschen beginnen auf der Insel im Auge der Kamera (`origin` in `skills.js`) und fliegen genau in Blickrichtung. So liegen sie auf jede Entfernung unter dem Fadenkreuz. Gemalt wird der Strahl ab dem Lauf bis zum echten Treffpunkt.
+- Geschosse starten ebenfalls in Blickrichtung, ohne den Hub aus der Arena. Danach zieht die Schwerkraft.
+- Nagelpistole und Tacker streuen weiter, die Mitte der Streuung ist das Fadenkreuz.
+
+## Netz
+
+- `forPlayer` packt den Stand für jeden Spieler, `unpack` stellt ihn im Browser wieder her. Übliche Werte reisen nicht mit. Taschen und Abklingzeiten anderer Spieler auch nicht.
+- Ausführlich kommen die nächsten 12 Kämpfer bis 75 m. Alle anderen sind kurze Einträge mit Lage, Tempo, Haltung, Waffe und Leben in Vierteln.
+- Ab 50 m zeichnet `js/brawl/distant.js` eine einfache Figur. Klein gezeichnet ist sie besser zu erkennen, weil die Konturen der ausführlichen dort zu einem schwarzen Fleck zusammenlaufen.
+- Schüsse und Treffer gehen an alle im Umkreis von 170 m, an Schütze und Ziel auf jede Entfernung und an alle, an denen ein Strahl nah vorbeifliegt.
+- Faire Treffer: Der Server merkt sich 250 ms lang alle Positionen und prüft Strahlen gegen das Bild, das der Schütze gesehen hat, auch für dessen eigene Stelle. Die Verzögerung ist die Laufzeit eigener Pings plus das Alter der letzten Eingabe. Zeitangaben vom Client zählen nicht.
+- Tote sind nie zu treffen, und zurückgespult wird nie über einen Tod, ein neues Leben oder einen Teleport hinweg. Wer jetzt oder im Bild des Schützen in der Rolle unverwundbar ist, bleibt heil. Wände gelten vom Schützen bis zur zurückgespulten Stelle, deshalb kann ein Treffer bis zu 250 ms nach dem Sprung in Deckung ankommen.
 
 ## Offen für später
 

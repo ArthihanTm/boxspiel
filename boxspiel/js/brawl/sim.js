@@ -216,7 +216,7 @@ function stepFighter(m, f, input, dt, emit) {
   const free = !f.stun && !entering;
   if (free && input.dodge && f.act?.kind !== 'dodge' && f.st >= DODGE.cost * stats(f).dodge && !f.ch && (f.lost & LEGS) !== LEGS) {
     f.st -= DODGE.cost * stats(f).dodge;
-    f.act = { kind: 'dodge', dir: input.dodge, t: 0, time: DODGE.time };
+    f.act = here.royale ? { kind: 'dodge', to: rollTo(f.yaw, input.move), t: 0, time: DODGE.time } : { kind: 'dodge', dir: input.dodge, t: 0, time: DODGE.time };
     emit('dodge', { who: f.id });
   }
   if (free && fight && !f.ch) {
@@ -240,6 +240,15 @@ function stepFighter(m, f, input, dt, emit) {
   move(m, f, free || entering ? input : IDLE, dt, ev, emit);
 }
 
+// Auf der Insel rollt man dorthin, wo man hinläuft, in acht Richtungen, im Stand nach hinten. Das Ergebnis ist
+// eine feste Richtung in der Welt: dreht sich die Kamera während der Rolle, bleibt die Bahn gerade.
+export function rollTo(yaw, [side, ahead]) {
+  const step = Math.PI / 4, way = Math.hypot(side, ahead) < .2 ? Math.PI : Math.round(Math.atan2(-side, ahead) / step) * step;
+  return turn(yaw + way);
+}
+// Rollrichtung aus Sicht der Figur: x zeigt nach links, z nach vorn
+export const rollWay = (act, yaw) => act.to === undefined ? { x: -act.dir, z: 0 } : { x: Math.sin(act.to - yaw), z: Math.cos(act.to - yaw) };
+
 const PACE = { solo: .6, guard: .75, spin: 1.35, beam: .35, gatling: .55, whirl: .5, blades: .9, mulch: .8, harvest: .9, ritual: .7, pouch: .8, avalanche: .5 };
 function move(m, f, input, dt, ev, emit) {
   let [side, ahead] = input.move;
@@ -256,8 +265,9 @@ function move(m, f, input, dt, ev, emit) {
   const s = Math.sin(f.yaw), c = Math.cos(f.yaw);
   let tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, grip = f.air ? 3.5 : f.slide ? 3 : f.slick ? 1.2 : ev === 'frost' ? 1.6 : 13;
   if (f.act?.kind === 'dodge') {
-    const k = f.act.dir, v = DODGE.speed * (1 - .5 * f.act.t / f.act.time);
-    tx = -c * k * v; tz = s * k * v; grip = 30;
+    const k = f.act.dir, to = f.act.to, v = DODGE.speed * (1 - .5 * f.act.t / f.act.time);
+    if (to === undefined) { tx = -c * k * v; tz = s * k * v; } else { tx = Math.sin(to) * v; tz = Math.cos(to) * v; }
+    grip = 30;
   }
   if (f.ch?.kind === 'rush') {
     if (f.ch.dir !== undefined) f.ch.dir += clamp(turn(f.yaw - f.ch.dir), -1.7 * dt, 1.7 * dt); // der Rasenmäher lenkt schwer
@@ -543,6 +553,6 @@ function stepZones(m, dt, emit) {
 
 // Nur was Mitspieler sehen müssen. Zahlen werden fürs Netz gerundet.
 export function snapshot(m) {
-  const { rng, bag, wait, lastEvent, next, fits, rules, place, ...rest } = m;
+  const { rng, bag, wait, lastEvent, next, fits, rules, place, past, ...rest } = m;
   return JSON.parse(JSON.stringify(rest, (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v));
 }

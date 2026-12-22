@@ -16,11 +16,15 @@ const SHOTS = {
 const bee = { speed: 10, life: 2, r: .22, home: 11.5, gore: .4 };
 const bone = { speed: 30, dmg: 10, life: .32, r: .14, gore: 1 };
 
-// Aus Augenhöhe, wo jeder selbst zielt: sonst liegt der Treffer unter dem Fadenkreuz
-export const muzzle = f => (here.royale && !f.bot ? 1.55 : 1.25) * size(f);
+// Auf der Insel zielt jeder Mensch selbst. Dort beginnt der Schuss genau im Auge der Kamera (view.js),
+// so liegt er auf jede Entfernung unter dem Fadenkreuz. Den Strahl selbst malt view.js ab dem Lauf.
+export const EYE = 1.62, FRONT = .12; // Augenhöhe und wie weit das Auge vor der Körpermitte sitzt
+const free = f => here.royale && !f.bot;
+export const muzzle = f => (free(f) ? (f.lost & 12) === 12 ? .75 : EYE : 1.25) * size(f);
+export const origin = f => { const k = free(f) ? FRONT : 0; return { x: f.x + Math.sin(f.yaw) * k, y: f.y + muzzle(f), z: f.z + Math.cos(f.yaw) * k }; };
 export function shoot(m, f, kind, dir, set) {
-  const { speed, up = 0, ...o } = here.sling ? here.sling(kind, set) : set;
-  put(m, 'shots', { kind, by: f.id, weapon: f.weapon, x: f.x + dir.x * .7, y: f.y + muzzle(f), z: f.z + dir.z * .7,
+  const { speed, up: lift = 0, ...o } = here.sling ? here.sling(kind, set) : set, own = free(f), up = own ? 0 : lift, at = origin(f); // wer selbst zielt, wirft genau aufs Fadenkreuz
+  put(m, 'shots', { kind, by: f.id, weapon: f.weapon, x: at.x + dir.x * .7, y: at.y + (own ? dir.y * .7 : 0), z: at.z + dir.z * .7,
     vx: dir.x * speed, vy: dir.y * speed + up, vz: dir.z * speed, t: 0, r: .3, hit: {}, ...o, ...(f.miss && o.home ? { home: 0 } : {}) });
 }
 export const rotate = (d, a, up = 0) => ({ x: d.x * Math.cos(a) + d.z * Math.sin(a), y: d.y + up, z: d.z * Math.cos(a) - d.x * Math.sin(a) });
@@ -30,30 +34,34 @@ function bones(m, f, dir, n, o) {
 
 // Strahl: trifft den Ersten oder alle bis zum nächsten Pfeiler. Gibt die Länge zurück.
 function ray(m, f, dir, range, dmg, width, pierce, emit, struck) {
-  const ox = f.x, oy = f.y + muzzle(f), oz = f.z;
+  const then = m.past?.look(m, f), { x: ox, y: oy, z: oz } = origin(then ? { ...f, ...then.self } : f); // online: was der Schütze gesehen hat (js/royale/lag.js)
   let end = range;
-  for (let d = 1; d < range; d += .25) {
+  for (let d = here.royale ? .25 : 1; d < range; d += .25) {
     const x = ox + dir.x * d, y = oy + dir.y * d, z = oz + dir.z * d;
-    if (y < 0 || here.solid(x, y, z)) { end = d; break; }
+    if (here.arena && y < 0 || here.solid(x, y, z)) { end = d; break; }
   }
   const hits = [];
   for (const e of enemies(m, f)) {
-    const dx = e.x - ox, dy = e.y + size(e) - oy, dz = e.z - oz, t = dx * dir.x + dy * dir.y + dz * dir.z;
+    const p = then?.of(e) ?? e, dx = p.x - ox, dy = p.y + size(e) - oy, dz = p.z - oz, t = dx * dir.x + dy * dir.y + dz * dir.z;
     if (t < 0 || t > end + .3) continue;
     if (Math.hypot(dx - dir.x * t, dz - dir.z * t) < width + .42 * size(e) && Math.abs(dy - dir.y * t) < size(e) + width) hits.push([t, e]);
   }
   hits.sort((a, b) => a[0] - b[0]);
   for (const [t, e] of pierce ? hits : hits.slice(0, 1)) {
+    if (then?.of(e)?.safe) { emit('evade', { who: e.id, by: f.id }); if (!pierce) end = t; continue; } // rollte im Bild des Schützen
     hurt(m, e, here.falloff ? dmg * here.falloff(t, range) : dmg, f.id, { weapon: f.weapon, gore: .9, far: true, kx: dir.x * 2, kz: dir.z * 2 }, emit);
     struck?.push(e); if (!pierce) end = t;
   }
   return end;
 }
 
+// Wo ein Schuss begann, gerundet fürs Netz
+const start = (m, f) => { const then = m.past?.look(m, f), o = origin(then ? { ...f, ...then.self } : f); return [o.x, o.y, o.z].map(v => Math.round(v * 100) / 100); };
+
 // Einzelner Schuss. Mit chain springt er vom Getroffenen auf Umstehende über.
 export function shot(m, f, dir, range, dmg, emit, chain = 0) {
   const struck = [], d = ray(m, f, dir, range, dmg, .1, false, emit, struck);
-  emit('ray', { who: f.id, x: dir.x, y: dir.y, z: dir.z, d });
+  emit('ray', { who: f.id, x: dir.x, y: dir.y, z: dir.z, d, ...(here.royale && { from: start(m, f) }) });
   for (let from = struck[0]; from && chain--;) {
     const gap = e => Math.hypot(e.x - from.x, e.z - from.z), next = enemies(m, f).filter(e => !struck.includes(e) && gap(e) < 7).sort((a, b) => gap(a) - gap(b))[0];
     if (!next) break;
@@ -77,7 +85,7 @@ export function fire(m, f, emit) {
   if (a.kind === 'ray') {
     shot(m, f, a.spread ? rotate(dir, (m.rng() - .5) * a.spread, (m.rng() - .5) * a.spread * .6) : dir, a.range, a.dmg, emit, a.chain);
   } else if (a.shot === 'pizza') shoot(m, f, 'pizza', dir, pizza);
-  else if (a.shot === 'bee') for (let i = 0; i < a.pellets; i++) shoot(m, f, 'bee', rotate(dir, (i - 1) * .35, .12), { ...bee, dmg: a.dmg });
+  else if (a.shot === 'bee') for (let i = 0; i < a.pellets; i++) shoot(m, f, 'bee', rotate(dir, (i - 1) * .35, free(f) ? 0 : .12), { ...bee, dmg: a.dmg });
   else if (SHOTS[a.shot]) shoot(m, f, a.shot, dir, { ...SHOTS[a.shot], dmg: a.dmg, gore: a.gore });
   else bones(m, f, dir, a.pellets);
 }

@@ -15,7 +15,7 @@ Fights are in first person. Everyone walks in through their gate while the count
 | Key | Action |
 | --- | --- |
 | WASD, Shift, Space | Move, sprint (forward only), jump |
-| Q / E | Dodge roll left / right |
+| Q / E | Dodge roll left / right. In Battle Royale, Q rolls the way you move |
 | Mouse or arrow keys | Look around and aim |
 | Left click or J | Attack |
 | C, K or right click | Ability with cooldown |
@@ -72,7 +72,10 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 - Supply drops land every minute or so with the best loot. Don't stand under them.
 - `E` opens chests and picks up weapons, `1` to `3` or the mouse wheel switch between your three slots, `M` opens the map. Weapons you walk over go into a free slot, and you only switch to them if they are rarer than the one in your hand.
 - Until 6:00 you come back five seconds after dying, without your loot. After that every death is final. The zone shrinks in six steps, and a match takes about eight to ten minutes.
-- Fights far away stay silent.
+- `Q` rolls in the direction you are moving, in eight directions, or backwards if you stand still. `E` is for loot here.
+- Shots go exactly where the crosshair points, at every distance. The Nail Gun and Stapler scatter around it, and thrown weapons still drop.
+- Fights far away stay silent, except for quiet gunshots up to 170 m away and shots that pass close to you. Fighters are visible from far across the island. From 50 m on, they use a simpler figure that is easier to spot.
+- Online, the server checks a shot against what you saw when you fired, up to 250 ms back.
 - When you are out you get your coins at once, so you can leave or keep watching. Coins count double here: two per kill plus a bonus for the ten best places.
 - Weapons have their own range and strength on the island (`js/royale/arms.js`), separate from the arena.
 
@@ -80,7 +83,7 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 
 - The game always lies sideways, in the menu too, even when you hold the phone upright or have rotation locked. Turn the phone to the left.
 - In Battle Royale, tap Open or Take for loot, tap a slot to switch weapon, heal or shield, hold Dive to fall faster and tap the small map for the whole island.
-- Put your left thumb anywhere on the left half to move, and swipe on the right to look. Push all the way up to sprint. Dragging while you hold Attack, Ability or Ult also turns the camera. Roll goes the way you are moving.
+- Put your left thumb anywhere on the left half to move, and swipe on the right to look. Push all the way up to sprint. Dragging while you hold Attack, Ability or Ult also turns the camera. Roll goes left or right in the arena. In Battle Royale it follows the stick in every direction, or goes backwards if you stand still.
 - **Aim assist** gently pulls towards an enemy near the crosshair, never through a pillar. **Vibration** and **Full screen** only show up where the browser supports them. All three can be turned off in the settings.
 - The back gesture pauses a fight instead of leaving the page, and the screen stays on while you play. Invite opens the share menu of the phone.
 - Rampaws can be installed from the browser menu. Safari on the iPhone has no full screen for websites, so there the way is Share, then Add to Home Screen.

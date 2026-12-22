@@ -38,6 +38,7 @@ export function brawlSound(e, near = 1, own = false) {
       break;
     case 'ability': if (id === 'goose') for (const t of [0, .24]) { o(300, 560, .12, .4, 'sawtooth', t); o(540, 280, .16, .35, 'sawtooth', .1 + t); } o(240, 720, .2, .2, 'triangle'); b(1300, .25, .2, 'bandpass'); if (id === 'bone') { b(1500, .25, .7); o(150, 35, .3, .6); } break;
     case 'ult': [196, 262, 392, 523].forEach((f, i) => o(f, f * 1.02, .4, .2, 'sawtooth', i * .07)); b(600, .6, .35); cheer(.3); break;
+    case 'whizz': b(3600, .09, .3, 'bandpass', 5); o(2400, 900, .1, .07, 'sine'); break;
     case 'dodge': b(800, .2, .12, 'bandpass', 1); break;
     case 'jump': if (own) o(210, 380, .11, .08, 'triangle'); break;
     case 'land': b(300, .1, .16); break;

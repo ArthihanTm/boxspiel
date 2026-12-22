@@ -4,10 +4,10 @@ import { makeBoxer, limb } from '../boxers.js';
 import { BOXERS } from '../roster.js';
 import { weapon, paw, stump } from './models.js';
 import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, swinging, present } from './grip.js';
-import { size } from './sim.js';
+import { size, rollWay } from './sim.js';
 import { WEAPONS } from './weapons.js';
 
-const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
+const Y = V(0, 1, 0), Z = V(0, 0, 1), axis = V(), ease = x => x * x * (3 - 2 * x);
 const ARM = { '1': 1, '-1': 2 }, LEG = { '1': 4, '-1': 8 }, EYE = { '1': 16, '-1': 32 }; // k = 1 ist die eigene linke Seite
 
 export function gladiator(scene) {
@@ -169,10 +169,12 @@ export function gladiator(scene) {
     side += (clamp((-f.vx * c + f.vz * s) / 8, -1, 1) - side) * k6;
     const bob = legs(f, dt, time, o.preview), act = f.act, ch = f.ch?.kind, k0 = f.lost & 2 ? 1 : -1;
 
-    // Rolle um die Körpermitte
-    const roll = act?.kind === 'dodge' ? ease(clamp(act.t / act.time)) * Math.PI * 2 * act.dir : 0;
-    root.rotation.set(0, 0, roll);
-    root.position.set(.85 * Math.sin(roll), .85 - .85 * Math.cos(roll), 0);
+    // Rolle um die Körpermitte, quer zur Bewegung: seitwärts, vorwärts, rückwärts oder schräg
+    if (act?.kind === 'dodge') {
+      const way = rollWay(act, yaw), roll = ease(clamp(act.t / act.time)) * Math.PI * 2, back = -.85 * Math.sin(roll);
+      root.quaternion.setFromAxisAngle(axis.set(way.z, 0, -way.x).normalize(), roll);
+      root.position.set(way.x * back, .85 - .85 * Math.cos(roll), way.z * back);
+    } else { root.rotation.set(0, 0, 0); root.position.set(0, 0, 0); }
     const swirl = ch === 'spin' || ch === 'whirl' || ch === 'blades' || ch === 'staples' ? time * 19 : ch === 'harvest' ? -k0 * time * 14 : 0;
     body.rotation.set(lean * .24 + crouch * 1.2 + (f.ch ? .12 : 0), swirl, side * .16 + (f.stun ? Math.sin(time * 14) * .16 : 0) + hurt * Math.sin(time * 40) * .1);
     body.position.set(0, bob - crouch * .42, -crouch * .7);

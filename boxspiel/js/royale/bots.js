@@ -1,7 +1,7 @@
 // Bots für Battle Royale: landen, plündern, der Zone folgen. Im Nahkampf übernimmt der Arena-Bot.
 import { makeRng } from '../rng.js';
 import { createBot } from '../brawl/bots.js';
-import { full } from '../brawl/sim.js';
+import { full, nearOf } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { MAP, base } from './map.js';
 import { ROYALE_PLACE } from './place.js';
@@ -122,6 +122,10 @@ export function createRoyaleBot(level, seed) {
     if (engaged) {
       const out = brawl(local(m, f), id, dt);
       yaw = out.yaw; plan = null;
+      if (out.dodge) { // Schützen rollen weg oder zur Seite, Nahkämpfer zur Seite oder schräg auf den Gegner zu
+        const side = out.dodge, back = nearOf(f) > 5;
+        out.move = [[side, 0], back ? [side, -1] : [side, 1], back ? [0, -1] : [side, 0]][Math.floor(rng() * 3)];
+      }
       if (input.slot !== undefined) out.slot = input.slot;
       return out;
     }

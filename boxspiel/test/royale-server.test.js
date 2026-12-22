@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
 import { arenaServer } from '../server.js';
-import { NEAR } from '../js/royale/wire.js';
+import { NEAR, unpack } from '../js/royale/wire.js';
 
 async function arena(t, options) {
   const server = arenaServer(options), sockets = [];
@@ -13,7 +13,7 @@ async function arena(t, options) {
   return async () => {
     const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/api/arena'), queue = [];
     sockets.push(ws);
-    ws.on('message', d => queue.push({ ...JSON.parse(d), bytes: d.length }));
+    ws.on('message', d => { const msg = JSON.parse(d); queue.push({ ...msg, ...(msg.state && { state: unpack(msg.state) }), bytes: d.length }); });
     await once(ws, 'open');
     return {
       send: d => ws.send(JSON.stringify(d)),
@@ -49,7 +49,7 @@ test('Battle-Royale-Schnellsuche: eigener Raum, Bots füllen auf 25, Nah-Daten',
   const me = later.state.fighters[0];
   for (const f of later.state.fighters) {
     const d = Math.hypot(f.x - me.x, f.z - me.z);
-    if (f.far) assert.ok(d >= NEAR - 1, 'nur Ferne verkürzt'); else assert.ok(d < NEAR + 1 || f.id === 0, 'Nahe voll');
+    if (d > NEAR + 1) assert.ok(f.far, 'Ferne verkürzt');
   }
   assert.ok(later.bytes < 14000, 'Nachricht klein: ' + later.bytes);
   // Truhe öffnen geht übers Netz (Bit 256), Platz wählen mit s

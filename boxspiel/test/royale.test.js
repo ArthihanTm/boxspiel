@@ -8,7 +8,7 @@ import { DRAW } from '../js/royale/things.js';
 import { VIEW } from '../js/royale/map-data.js';
 import { Batch, Pen } from '../js/royale/pen.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
-import { forPlayer, spot, NEAR } from '../js/royale/wire.js';
+import { forPlayer, spot, unpack, NEAR } from '../js/royale/wire.js';
 import { WEAPONS } from '../js/brawl/weapons.js';
 import { makeRng } from '../js/rng.js';
 
@@ -210,7 +210,7 @@ test('Ferne Ausgeschiedene behalten im Netz ihren Platz', () => {
   for (const id of [2, 1, 3]) { const f = m.fighters[id]; f.safe = 0; hurt(m, f, 9999, 0, { weapon: 0 }, none); run(m, .1); }
   const state = snapshot(m), at = { id: 0, x: 0, z: 0 };
   for (const f of state.fighters) if (f.id) Object.assign(f, { x: NEAR * 3, z: 0 }); // alle anderen weit weg
-  const seen = forPlayer(state, at);
+  const seen = unpack(JSON.parse(JSON.stringify(forPlayer(state, at))));
   assert.ok(seen.fighters[2].far);
   assert.deepEqual([0, 3, 1, 2].map(id => placement(seen, id).place), [1, 2, 3, 4]);
 });

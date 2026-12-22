@@ -8,7 +8,7 @@ import { WEAPONS, gunList } from '../js/brawl/weapons.js';
 import { PERKS, perkText } from '../js/brawl/perks.js';
 import { BOXERS } from '../js/roster.js';
 
-const server = arenaServer();
+const server = arenaServer({ royaleWait: 4000 });
 server.listen(0, '127.0.0.1'); await once(server, 'listening');
 const url = 'http://127.0.0.1:' + server.address().port + '/';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: process.env.GPU ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader'] });
@@ -49,6 +49,29 @@ async function checkRoyale(touch) {
   await p.evaluate(() => { arena.match.fighters[0].bag[2] = 11; }); await tick(1);
   await press('#rSlots div:nth-child(3)', '3'); await tick(.2); assert.equal(await me(p, 'slot'), 2);
   await press('#rMap', 'm'); await tick(.2); assert(await p.locator('#rBig').isVisible()); await shot(screen, name + '-map'); await press('#rBig', 'm'); assert(!await p.locator('#rBig').isVisible());
+  // Rollen: Q in Laufrichtung, mit Touch ohne Stick nach hinten. Danach dreht die Kamera, die Bahn nicht.
+  if (!touch) { await screen.keyboard.down('w'); await screen.keyboard.down('d'); }
+  await press('#touch [data-do=roll]', 'q'); await tick(1 / 30);
+  const rolled = await p.evaluate(() => { const f = arena.match.fighters[0], a = f.act; return a?.kind === 'dodge' && Math.atan2(Math.sin(a.to - f.yaw), Math.cos(a.to - f.yaw)); });
+  if (touch) assert(Math.abs(Math.abs(rolled) - Math.PI) < .02, 'nach hinten: ' + rolled); else assert(Math.abs(rolled + Math.PI / 4) < .02, 'schräg vorwärts: ' + rolled);
+  await tick(.15); await shot(screen, name + '-roll'); if (!touch) { await screen.keyboard.up('w'); await screen.keyboard.up('d'); } await tick(.8);
+  // Freie Sicht: ein Schuss auf 70 m trifft unter dem Fadenkreuz, auf 80 bis 165 m sind Kämpfer noch zu sehen
+  const aimed = await p.evaluate(async () => {
+    const { ROYALE_PLACE: P } = await import('/js/royale/place.js'), m = arena.match, [f, g] = m.fighters, tau = Math.PI * 2, put = (o, x, z) => Object.assign(o, { x, z, y: P.base(x, z), chute: false, air: false, vx: 0, vy: 0, vz: 0, safe: 0, act: null });
+    const free = (a, b) => P.inside(b.x, b.z, 1) && !P.hidden({ ...a, y: P.base(a.x, a.z) }, { ...b, y: P.base(b.x, b.z) }), D = [70, 85, 105, 125, 145, 165];
+    let best = null; for (const n of P.map.nav.nodes) { if (Math.abs(n[2] - P.base(n[0], n[1])) > .1) continue; const at = { x: n[0], z: n[1] }; for (let a = 0; a < tau; a += .13) { const seen = D.filter((d, i) => free(at, { x: at.x + Math.sin(a + (i ? (i % 2 ? .05 : -.05) * i : 0)) * d, z: at.z + Math.cos(a + (i ? (i % 2 ? .05 : -.05) * i : 0)) * d })).length; if (!best || seen > best.seen) best = { at, a, seen }; } if (best?.seen === D.length) break; }
+    const { at, a } = best; put(f, at.x, at.z); f.y = Math.max(f.y, P.base(at.x, at.z)); D.forEach((d, i) => { const b = a + (i ? (i % 2 ? .05 : -.05) * i : 0); put(m.fighters[i + 1], at.x + Math.sin(b) * d, at.z + Math.cos(b) * d); m.fighters[i + 1].yaw = b + Math.PI; m.fighters[i + 1].skin = i % 4; m.fighters[i + 1].weapon = [6, 11, 1, 33, 3, 6][i]; });
+    m.storm.r = 900; f.bag[1] = 6; f.slot = 1; f.weapon = 6; arena.input.face(a); const eye = f.y + 1.62, dist = Math.hypot(g.x - f.x, g.z - f.z) - .12, want = Math.atan2(g.y + 1 - eye, dist);
+    return { seen: best.seen, want, hp: g.hp };
+  });
+  assert(aimed.seen >= 5, 'freie Sicht'); await tick(.3); await shot(screen, name + '-far');
+  const landed = await p.evaluate(({ want }) => { // Blick über eine echte Mausbewegung auf die Brust des Ziels senken
+    const m = arena.match, [f, g] = m.fighters, input = arena.input, k = .0023, step = () => { const now = input.aim(f).pitch; dispatchEvent(new MouseEvent('mousemove', { movementX: 0, movementY: (now - want) / k })); };
+    if (!input.touch) step(); const ok = Math.abs(input.aim(f).pitch - want) < .002; return { ok, tilt: input.aim(f).tilt, pitch: input.aim(f).pitch };
+  }, aimed);
+  assert.equal(landed.tilt, landed.pitch, 'Schuss und Blick sind eins');
+  if (!touch) { assert(landed.ok); await p.locator('#c').dispatchEvent('mousedown', { button: 0 }); await tick(.27); await shot(screen, name + '-shot'); await p.evaluate(() => dispatchEvent(new MouseEvent('mouseup', { button: 0 }))); await tick(.2); assert(await p.evaluate(hp => arena.match.fighters[1].hp < hp, aimed.hp), 'Treffer auf 70 m'); }
+  await tick(1);
   // Wer von rechts schießt, dessen Pfeil steht rechts. Ferne Ultimates bleiben still.
   await p.evaluate(() => {
     const m = arena.match, [f, g] = m.fighters, yaw = arena.input.aim(f).yaw; Object.assign(g, { x: f.x - Math.cos(yaw) * 5, z: f.z + Math.sin(yaw) * 5, y: f.y + 9, chute: false, safe: 99, vx: 0, vy: 0, vz: 0 });
@@ -64,6 +87,25 @@ async function checkRoyale(touch) {
   if (touch) await p.locator('#pauseKey').tap(); else await screen.keyboard.press('p');
   await p.waitForSelector('#pause[open]'); await click(p, 'quit'); assert.equal(await coins(), paid, 'Lohn genau einmal');
   console.log(`Battle Royale ${touch ? 'mit Touch ' : ''}bestanden`); await screen.context().close();
+}
+
+// Zwei Browser in derselben Online-Runde: beide landen, einer rollt, der andere sieht ihn
+async function checkRoyaleOnline() {
+  const both = [await page(), await page()];
+  for (const p of both) { await click(p, 'royale'); await click(p, 'royaleOnline'); }
+  for (const p of both) await until(p, () => arena.match?.royale && arena.match.fighters.length === 25);
+  const [a, b] = both, seat = await a.evaluate(() => arena.me), other = await b.evaluate(() => arena.me); assert.notEqual(seat, other);
+  await a.bringToFront(); await a.keyboard.down('Shift'); await a.keyboard.down('w');
+  await until(a, () => { const f = arena.match.fighters[arena.me]; return f.alive && !f.chute && !f.air; });
+  await a.keyboard.up('Shift'); await a.keyboard.up('w'); await a.waitForTimeout(500);
+  await a.evaluate(() => { window.rolls = []; const t = setInterval(() => { const f = arena.match?.fighters[arena.me]; if (f?.act?.kind === 'dodge') { rolls.push(Math.atan2(Math.sin(f.act.to - f.yaw), Math.cos(f.act.to - f.yaw))); clearInterval(t); } }, 8); });
+  await b.evaluate(i => { window.seenRoll = false; const t = setInterval(() => { if (arena.match?.fighters[i]?.act?.kind === 'dodge') { seenRoll = true; clearInterval(t); } }, 8); }, seat);
+  await a.keyboard.down('a'); await a.waitForTimeout(150); await a.keyboard.press('q'); await until(a, () => rolls.length); await a.keyboard.up('a');
+  const way = await a.evaluate(() => rolls[0]); assert(Math.abs(way - Math.PI / 2) < .1, 'online nach links: ' + way);
+  await until(b, () => seenRoll); await shot(a, 'royale-online-a'); await shot(b, 'royale-online-b');
+  const [ma, mb] = await Promise.all(both.map(p => p.evaluate(i => { const m = arena.match; return { near: m.fighters.filter(f => !f.far).length, far: m.fighters.filter(f => f.far && f.alive).length, x: m.fighters[i].x, z: m.fighters[i].z, opened: m.opened.length }; }, seat)));
+  assert(Math.hypot(ma.x - mb.x, ma.z - mb.z) < 2.5, 'beide sehen ihn am selben Ort'); assert(ma.far > 0 && ma.opened > 10);
+  console.log('Battle Royale online bestanden'); for (const p of both) await p.context().close();
 }
 
 async function checkLobby(p) {
@@ -369,7 +411,7 @@ try {
   const overflow = await c.evaluate(() => document.documentElement.scrollWidth > innerWidth); assert(!overflow, 'Nichts ragt über den Rand');
   await held.context().close();
   console.log('Touch bestanden');
-  await checkRoyale(false); await checkRoyale(true);
+  await checkRoyale(false); await checkRoyale(true); await checkRoyaleOnline();
   assert.deepEqual(errors, []);
 } catch (e) { console.error(errors.join('\n')); throw e; }
 finally { await browser.close(); server.close(); server.closeAllConnections?.(); }

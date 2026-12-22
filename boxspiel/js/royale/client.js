@@ -11,7 +11,7 @@ import { ARMS } from './arms.js';
 import { createRoyaleBot } from './bots.js';
 import { ROYALE_PLACE } from './place.js';
 import { makeRoyaleStage, goodModel } from './scene.js';
-import { focus } from './wire.js';
+import { SEE, focus, passing, unpack } from './wire.js';
 import { MAP } from './map.js';
 import { BOXERS } from '../roster.js';
 import { STYLE } from './style.js';
@@ -105,7 +105,9 @@ export function royaleClient({ view, hud, choose, grab }) {
   }
 
   return {
-    get loaded() { return !!stage; },
+    get loaded() { return !!stage; }, unpack, passing,
+    // Schüsse hört man leise auch von weit her
+    carries: (e, far) => e.type === 'attack' && far < SEE && ARMS[e.weapon]?.atk.kind === 'ray',
     // Spiel gegen 24 Bots
     solo({ name, skin, level = 'mittel' }) {
       const seed = Math.floor(Math.random() * 2 ** 32), names = botNames(ROYALE.seats, seed);
