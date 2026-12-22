@@ -1,7 +1,7 @@
 // Dritte Waffenlieferung. Die meisten dieser Waffen haben statt einer Fähigkeit eine Wirkung, die von selbst läuft (abi.passive).
 import { here } from './place.js';
 import { WEAPONS, indexOf } from './weapons.js';
-import { above, aimAt, blast, enemies, full, groundAt, hurt, melee, put, wound, SPIN, R } from './sim.js';
+import { above, aimAt, blast, crowd, enemies, full, groundAt, hurt, melee, put, wound, SPIN, R } from './sim.js';
 import { ahead, cast, channel, rotate, shoot } from './skills.js';
 import { curse } from './arsenal-skills.js';
 
@@ -40,13 +40,13 @@ export function ultimateLarder(m, f, emit) {
   switch (idOf(f)) {
     case 'baguette': channel(f, 'bakery', 2.8); break;
     case 'cactus': { // einer vor jedem Gegner, der Rest verteilt sich über die Arena
-      const spots = enemies(m, f).map(e => ({ x: e.x + e.vx * .25, z: e.z + e.vz * .25 }));
-      for (let i = 0; spots.length < 12; i++) { const a = i * 2.4 + m.rng(), r = 3.5 + i / 12 * 11; spots.push({ x: Math.sin(a) * r, z: Math.cos(a) * r }); }
+      const spots = crowd(m, f).map(e => ({ x: e.x + e.vx * .25, z: e.z + e.vz * .25 }));
+      for (let i = 0; spots.length < 12; i++) { const a = i * 2.4 + m.rng(), r = 3.5 + i / 12 * 11; spots.push(here.arena ? { x: Math.sin(a) * r, z: Math.cos(a) * r } : { x: f.x + Math.sin(a) * r, z: f.z + Math.cos(a) * r }); }
       for (const s of spots) put(m, 'zones', { kind: 'cactus', by: f.id, weapon: f.weapon, ...inside(s.x, s.z), r: 1.5, t: 0, time: 7, hit: {} });
       cast(f, .5); break;
     }
     case 'jack': { // sechs Kisten, reihum bei den Gegnern
-      const foes = enemies(m, f).sort((a, b) => gap(a, f) - gap(b, f));
+      const foes = crowd(m, f).sort((a, b) => gap(a, f) - gap(b, f));
       for (let i = 0; i < 6; i++) {
         const e = foes[i % (foes.length || 1)], n = Math.floor(i / (foes.length || 1)), a = i * 2.1, at = e ? { x: e.x + e.vx * .4 * n + Math.sin(a) * n * .5, z: e.z + e.vz * .4 * n + Math.cos(a) * n * .5 } : ahead(f, 4);
         put(m, 'zones', { kind: 'box', by: f.id, weapon: f.weapon, ...inside(at.x, at.z), r: 2.3, t: 0, time: 3, pop: .75 + n * .3, dmg: 78 });
@@ -72,7 +72,7 @@ export function ultimateLarder(m, f, emit) {
 export function channelLarder(m, f, c, pulse, dt, emit) {
   switch (c.kind) {
     case 'bakery': if (pulse(.14)) {
-      const foes = enemies(m, f), e = foes.length && m.rng() < .75 ? foes[Math.floor(m.rng() * foes.length)] : null, a = m.rng() * SPIN, r = e ? m.rng() * 1.2 : Math.sqrt(m.rng()) * 9, o = e ?? f;
+      const foes = crowd(m, f), e = foes.length && m.rng() < .75 ? foes[Math.floor(m.rng() * foes.length)] : null, a = m.rng() * SPIN, r = e ? m.rng() * 1.2 : Math.sqrt(m.rng()) * 9, o = e ?? f;
       put(m, 'strikes', { kind: 'baguette', ...inside(o.x + o.vx * .5 + Math.sin(a) * r, o.z + o.vz * .5 + Math.cos(a) * r), r: 1.6, t: 0, time: .75, dmg: 52, by: f.id, weapon: f.weapon });
     } break;
     case 'avalanche': if (pulse(.3)) for (let i = -2; i <= 2; i++) { // eine ganze Wand aus Kugeln

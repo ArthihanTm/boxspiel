@@ -1,7 +1,7 @@
 // Angriffe, Fähigkeiten und Ultimates aller Waffen.
 import { WEAPONS } from './weapons.js';
 import { here } from './place.js';
-import { aimAt, attackOf, untouchable, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
+import { aimAt, attackOf, crowd, untouchable, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
 import { fireNew, abilityNew, ultimateNew, channelNew } from './arsenal-skills.js';
 import { abilityLarder, channelLarder, fireLarder, skew, ultimateLarder } from './larder-skills.js';
 
@@ -16,8 +16,11 @@ const SHOTS = {
 const bee = { speed: 10, life: 2, r: .22, home: 11.5, gore: .4 };
 const bone = { speed: 30, dmg: 10, life: .32, r: .14, gore: 1 };
 
-export function shoot(m, f, kind, dir, { speed, up = 0, ...o }) {
-  put(m, 'shots', { kind, by: f.id, weapon: f.weapon, x: f.x + dir.x * .7, y: f.y + 1.25 * size(f), z: f.z + dir.z * .7,
+// Aus Augenhöhe, wo jeder selbst zielt: sonst liegt der Treffer unter dem Fadenkreuz
+export const muzzle = f => (here.royale && !f.bot ? 1.55 : 1.25) * size(f);
+export function shoot(m, f, kind, dir, set) {
+  const { speed, up = 0, ...o } = here.sling ? here.sling(kind, set) : set;
+  put(m, 'shots', { kind, by: f.id, weapon: f.weapon, x: f.x + dir.x * .7, y: f.y + muzzle(f), z: f.z + dir.z * .7,
     vx: dir.x * speed, vy: dir.y * speed + up, vz: dir.z * speed, t: 0, r: .3, hit: {}, ...o, ...(f.miss && o.home ? { home: 0 } : {}) });
 }
 export const rotate = (d, a, up = 0) => ({ x: d.x * Math.cos(a) + d.z * Math.sin(a), y: d.y + up, z: d.z * Math.cos(a) - d.x * Math.sin(a) });
@@ -27,7 +30,7 @@ function bones(m, f, dir, n, o) {
 
 // Strahl: trifft den Ersten oder alle bis zum nächsten Pfeiler. Gibt die Länge zurück.
 function ray(m, f, dir, range, dmg, width, pierce, emit, struck) {
-  const ox = f.x, oy = f.y + 1.25 * size(f), oz = f.z;
+  const ox = f.x, oy = f.y + muzzle(f), oz = f.z;
   let end = range;
   for (let d = 1; d < range; d += .25) {
     const x = ox + dir.x * d, y = oy + dir.y * d, z = oz + dir.z * d;
@@ -41,7 +44,7 @@ function ray(m, f, dir, range, dmg, width, pierce, emit, struck) {
   }
   hits.sort((a, b) => a[0] - b[0]);
   for (const [t, e] of pierce ? hits : hits.slice(0, 1)) {
-    hurt(m, e, dmg, f.id, { weapon: f.weapon, gore: .9, far: true, kx: dir.x * 2, kz: dir.z * 2 }, emit);
+    hurt(m, e, here.falloff ? dmg * here.falloff(t, range) : dmg, f.id, { weapon: f.weapon, gore: .9, far: true, kx: dir.x * 2, kz: dir.z * 2 }, emit);
     struck?.push(e); if (!pierce) end = t;
   }
   return end;
@@ -62,6 +65,12 @@ export function shot(m, f, dir, range, dmg, emit, chain = 0) {
 
 export function fire(m, f, emit) {
   const a = attackOf(f);
+  // Auf der Insel: Nahkämpfer springen beim Schlag nach vorn, Hausgeräte fliegen
+  if (here.arms) {
+    const t = here.arms[f.weapon].toss;
+    if (t) { const { shot: kind, count = 1, fan = 0, ...o } = t, d = aimAt(m, f, a.range); for (let i = 0; i < count; i++) shoot(m, f, kind, rotate(d, (i - (count - 1) / 2) * fan), { ...o, dmg: a.dmg, gore: a.gore }); return; }
+    if (a.kind === 'melee' && !a.loop && !f.air && f.vx * Math.sin(f.yaw) + f.vz * Math.cos(f.yaw) > 1) { f.vx += Math.sin(f.yaw) * here.lunge; f.vz += Math.cos(f.yaw) * here.lunge; f.slide = Math.max(f.slide, .14); }
+  }
   if (fireNew(m, f, a, emit) || fireLarder(m, f, a, emit)) return;
   if (a.kind === 'melee' || a.kind === 'cone') { melee(m, f, a, emit); return; }
   const dir = aimAt(m, f, a.range);
@@ -183,6 +192,7 @@ export function stepChannel(m, f, dt, emit) {
     } break;
     case 'fan': if (pulse(.08)) { shot(m, f, rotate(aimAt(m, f, 20), (m.rng() - .5) * .09, (m.rng() - .5) * .04), 14, 14, emit); emit('attack', { who: f.id, weapon: f.weapon }); } break;
     case 'deadeye': if (pulse(.3)) {
+      if (here.royale && !f.bot) { shot(m, f, aimAt(m, f, 60), 60, 52, emit); emit('attack', { who: f.id, weapon: f.weapon }); break; } // selbst zielen, dafür mehr Schaden
       const far = e => Math.hypot(e.x - f.x, e.z - f.z), e = enemies(m, f).filter(e => !untouchable(e)).sort((a, b) => far(a) - far(b))[0];
       if (!e) break;
       const x = e.x - f.x, y = e.y + 1 - f.y - 1.25 * size(f), z = e.z - f.z, d = Math.hypot(x, y, z) || 1, dir = { x: x / d, y: y / d, z: z / d };
@@ -194,7 +204,7 @@ export function stepChannel(m, f, dt, emit) {
     } break;
     case 'hive': if (pulse(.1)) { const a = m.rng() * SPIN; shoot(m, f, 'bee', { x: Math.sin(a), y: .5, z: Math.cos(a) }, { ...bee, dmg: 13, life: 4 }); } break;
     case 'solo': if (pulse(.42)) wave(m, f, 6.4, 24, 3, { stun: .3, lift: 2 }, emit); break;
-    case 'thunder': if (pulse(.5)) for (const e of enemies(m, f)) put(m, 'strikes', { kind: 'bolt', x: e.x + e.vx * .35, z: e.z + e.vz * .35, r: 1.9, t: 0, time: .6, dmg: 72, by: f.id, weapon: f.weapon }); break;
+    case 'thunder': if (pulse(.5)) for (const e of crowd(m, f)) put(m, 'strikes', { kind: 'bolt', x: e.x + e.vx * .35, z: e.z + e.vz * .35, r: 1.9, t: 0, time: .6, dmg: 72, by: f.id, weapon: f.weapon }); break;
     case 'revolt': if (pulse(.12)) { const a = m.rng() * SPIN; shoot(m, f, 'gnome', { x: Math.sin(a), y: .3, z: Math.cos(a) }, { speed: 7, dmg: 36, life: 4, r: .35, gore: .9, boom: 2.1, home: 8.5 }); } break;
     case 'gatling': if (pulse(.055)) { bones(m, f, aimAt(m, f, 18, .1), 1, { life: .7 }); emit('attack', { who: f.id, weapon: f.weapon }); }
   }

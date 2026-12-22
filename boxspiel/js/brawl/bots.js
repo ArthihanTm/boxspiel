@@ -1,7 +1,7 @@
 // Computergegner. Sie benutzen dieselben Eingaben wie Menschen.
 import { makeRng } from '../rng.js';
 import { WEAPONS } from './weapons.js';
-import { attackOf, enemies, full } from './sim.js';
+import { attackOf, enemies, full, nearOf } from './sim.js';
 import { here } from './place.js';
 import { HARMLESS } from './perks.js';
 
@@ -39,8 +39,8 @@ export function createBot(level, seed) {
     rest -= dt;
     const foe = foes.find(o => o.id === target), loose = m.crown?.by === -1;
     const goal = loose ? m.crown : foe ?? { x: 0, z: 0 }; // freie Krone zuerst
-    const d = dist(goal), near = loose || !foe ? 0 : WEAPONS[f.weapon].near, bearing = o => Math.atan2(o.x - f.x, o.z - f.z);
-    const to = bearing(goal), delta = turn((foe && dist(foe) < 14 ? bearing(foe) + error : to) - yaw);
+    const d = dist(goal), near = loose || !foe ? 0 : nearOf(f), bearing = o => Math.atan2(o.x - f.x, o.z - f.z);
+    const to = bearing(goal), delta = turn((foe && dist(foe) < (here.arena ? 14 : Math.max(14, attackOf(f).range)) ? bearing(foe) + error : to) - yaw);
     yaw += Math.sign(delta) * Math.min(Math.abs(delta), L.turn * dt);
     input.yaw = yaw;
 

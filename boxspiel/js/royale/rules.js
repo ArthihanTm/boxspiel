@@ -5,6 +5,7 @@ import { createBrawl, wound, full, groundAt } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { makeRng } from '../rng.js';
 import { ROYALE_PLACE } from './place.js';
+import { inChests } from './arms.js';
 
 const MAP = ROYALE_PLACE.map, TAU = Math.PI * 2;
 export const ROYALE = {
@@ -40,9 +41,10 @@ const ODDS = {
   2: { uncommon: 30, rare: 35, epic: 25, legendary: 10 },
   3: { rare: 25, epic: 35, legendary: 30, mythic: 10 },
 };
-const BY_RARITY = Object.fromEntries(Object.keys(RARITY).map(r => [r, WEAPONS.map((w, i) => w.rarity === r ? i : -1).filter(i => i >= 0)]));
+const BY_RARITY = Object.fromEntries(Object.keys(RARITY).map(r => [r, WEAPONS.map((w, i) => w.rarity === r && inChests(i) ? i : -1).filter(i => i >= 0)]));
 const pickOdds = (rng, table) => { let x = rng() * Object.values(table).reduce((a, b) => a + b, 0); for (const [k, v] of Object.entries(table)) if ((x -= v) < 0) return k; return Object.keys(table)[0]; };
 export const lootWeapon = (rng, tier) => { const list = BY_RARITY[pickOdds(rng, ODDS[tier] ?? ODDS[1])]; return list[Math.floor(rng() * list.length)]; };
+export const chestWeapons = () => Object.values(BY_RARITY).flat();
 
 // Jede Runde ist anders: ein Teil der Truhen fehlt, ein Ort ist Hotspot mit bester Beute, der Himmel wechselt.
 // Alles folgt aus einer Zahl, damit jeder Client dasselbe sieht.

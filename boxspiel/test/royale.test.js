@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBrawl, step, snapshot, hurt, placement } from '../js/brawl/sim.js';
 import { here, ARENA } from '../js/brawl/place.js';
-import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside, missing, hotspot } from '../js/royale/rules.js';
+import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, lootWeapon, outside, missing, hotspot, chestWeapons } from '../js/royale/rules.js';
+import { ARMS, falloff } from '../js/royale/arms.js';
+import { DRAW } from '../js/royale/things.js';
+import { Batch, Pen } from '../js/royale/pen.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
 import { forPlayer, spot, NEAR } from '../js/royale/wire.js';
 import { WEAPONS } from '../js/brawl/weapons.js';
@@ -204,4 +207,39 @@ test('Eine ganze Runde mit 25 Bots endet mit einem Sieger', async () => {
   assert.equal(m.result.winners.length, 1);
   assert.equal(final, 24);
   assert.ok(chests > 30, 'Bots plündern');
+});
+
+test('Jede Waffe aus Truhen trifft auf ihrem üblichen Abstand', () => {
+  for (const id of chestWeapons()) {
+    const m = createRoyale({ players: crowd(2), seed: 7 });
+    landed(m); stand(m); m.loot.length = 0;
+    const [a, b] = m.fighters, gap = Math.min(ARMS[id].near, 14);
+    Object.assign(a, { bag: [id, -1, -1], slot: 0, weapon: id, safe: 0 }); Object.assign(b, { x: a.x, z: a.z + gap, safe: 0 });
+    b.y = groundAt(b.x, b.z, 60);
+    const ev = run(m, 4, (f, i) => {
+      if (i) return { move: [0, 0] };
+      const d = Math.hypot(b.x - a.x, b.z - a.z); // hinschauen und im Nahkampf nachrücken
+      return { move: [0, d > Math.max(1.6, gap) ? 1 : 0], yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y - a.y, d), attack: true };
+    });
+    assert.ok(ev.some(e => e.type === 'hit' && e.who === b.id), `${WEAPONS[id].name} trifft auf ${gap} m`);
+  }
+});
+
+test('Truhen geben keine Waffen, die nur in der Arena Sinn ergeben', () => {
+  const ids = chestWeapons().map(i => WEAPONS[i].id);
+  for (const id of ['wood', 'voodoo', 'baguette', 'goose', 'roo', 'mirror', 'zombie']) assert.ok(!ids.includes(id), id);
+  assert.ok(ids.length > 25);
+});
+
+test('Strahlen werden auf Entfernung schwächer, Arena-Werte bleiben gleich', () => {
+  assert.equal(falloff(5, 40), 1);
+  assert.equal(falloff(40, 40), .5);
+  assert.ok(falloff(30, 40) < 1 && falloff(30, 40) > .5);
+  assert.equal(ARENA.arms, undefined);
+});
+
+test('Beute und Wahrzeichen aus Blender haben Fläche und Tusche', () => {
+  for (const kind of ['snack', 'feast', 'shard', 'plate']) { const b = new Batch(); new Pen(b).sculpt(kind); const { fill, ink } = b.build(); assert.ok(fill.geometry.attributes.position.count > 100 && ink.geometry.attributes.position.count > 100, kind); }
+  assert.throws(() => new Pen(new Batch()).sculpt('nothing'));
+  assert.ok(DRAW.duck && DRAW.skull);
 });

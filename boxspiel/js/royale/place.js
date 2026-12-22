@@ -1,5 +1,6 @@
 // Die Battle-Royale-Insel als Ort für die Kampfregeln (Gegenstück zur Arena in js/brawl/place.js)
 import * as map from './map.js';
+import { ARMS, CROWD, LUNGE, falloff, sling } from './arms.js';
 
 const RADIUS = .42, BODY = 1.78, { MAP } = map;
 
@@ -15,6 +16,7 @@ export const ROYALE_PLACE = {
   arena: false,
   royale: true,
   map: MAP,
+  arms: ARMS, falloff, sling, crowd: CROWD, lunge: LUNGE, // Waffenwerte für weite Wege
   posts: [],
   ground: map.groundAt,
   base: map.base, // nur das Gelände, ohne Häuser

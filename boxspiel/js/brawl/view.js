@@ -16,7 +16,8 @@ import { larderView } from './larder-view.js';
 import { perkView } from './perk-view.js';
 import { PERKS } from './perks.js';
 import { perkModel } from './perk-icons.js';
-import { BLOCKS, R, SEATS, size } from './sim.js';
+import { BLOCKS, R, SEATS, attackOf, size } from './sim.js';
+import { muzzle } from './skills.js';
 import { here } from './place.js';
 
 const TAU = Math.PI * 2, Y = V(0, 1, 0), rand = (a = 1) => (Math.random() - .5) * 2 * a;
@@ -127,7 +128,7 @@ export function createView(canvas, first = []) {
       return Object.assign(g, { m });
     }, (g, k) => { g.m.material.opacity = .85 * (1 - k); g.scale.setScalar(.82 + .22 * k); });
   }
-  const attackRange = f => WEAPONS[f.weapon].atk.range * size(f);
+  const attackRange = f => attackOf(f).range * size(f);
   function lightning(x, z, y = 0) {
     effect(.28, () => {
       const g = group(scene), pts = []; let px = x + rand(3), pz = z + rand(3);
@@ -173,7 +174,7 @@ export function createView(canvas, first = []) {
         if (e.type === 'ult') { world.cheer(.9); ringWave(f.x, f.y, f.z, 3, WEAPONS[f.weapon].color, .5); gore.puff(at, 22, { ramp: [0xffffff, WEAPONS[f.weapon].color, C.yellow], speed: 6, size: .2, life: .5, drag: 4 }); bump(.35, at); }
         if (['laser', 'hammer'].includes(WEAPONS[f.weapon].id)) bump(.35, at);
         break;
-      case 'ray': { const a = actors[e.who], p = a.muzzle.clone(), q = V(f.x + e.x * e.d, f.y + 1.25 * size(f) + e.y * e.d, f.z + e.z * e.d); const id = WEAPONS[f.weapon].id, c = BEAM[id] ?? 0x35f0e4, r = { laser: .13, tesla: .06 }[id] ?? .03; if (id === 'tesla') zap(p, q); effect(id === 'laser' ? .16 : .09, () => beam(c), (g, k) => between(g, p, q, r * (1 - k))); gore.puff(q, id === 'laser' ? 5 : 2, { ramp: [0xffffff, c, c], speed: 2.5, size: .14, life: .2 }); break; }
+      case 'ray': { const a = actors[e.who], p = a.muzzle.clone(), q = V(f.x + e.x * e.d, f.y + muzzle(f) + e.y * e.d, f.z + e.z * e.d); const id = WEAPONS[f.weapon].id, c = BEAM[id] ?? 0x35f0e4, r = { laser: .13, tesla: .06 }[id] ?? .03; if (id === 'tesla') zap(p, q); effect(id === 'laser' ? .16 : .09, () => beam(c), (g, k) => between(g, p, q, r * (1 - k))); gore.puff(q, id === 'laser' ? 5 : 2, { ramp: [0xffffff, c, c], speed: 2.5, size: .14, life: .2 }); break; }
       case 'arc': zap(actors[e.from].chest, actors[e.to].chest); break;
       case 'block': { const p = at.clone().add(tmp2.set(Math.sin(f.yaw) * .9, .1, Math.cos(f.yaw) * .9)); gore.puff(p, 10, { ramp: [0xffffff, 0xffec9c, 0x5b9bff], speed: 4, size: .08, life: .3, grow: false }); if (e.who === me) bump(.25); break; }
       case 'dodge': case 'land': gore.puff(tmp2.set(f.x, f.y + .1, f.z), 6, { ramp: DUST, speed: 1.6, flat: .2, size: .2, life: .4 }); break;

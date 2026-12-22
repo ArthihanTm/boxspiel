@@ -38,7 +38,7 @@ export function buildMap({ quality = 'high' } = {}) {
   // Gehwege folgen den krummen Stadtstraßen
   for (const r of ROADS) if (r.city) for (let i = 0; i < r.pts.length - 1; i++) {
     const [x, z] = r.pts[i], [u, v] = r.pts[i + 1], l = Math.hypot(u - x, v - z); if (l < .5) continue;
-    for (const s of [-1, 1]) { const d = r.w / 2 + .95, a = (x + u) / 2 + s * (v - z) / l * d, b = (z + v) / 2 - s * (u - x) / l * d; if (roadGap(a, b) < .8) continue; const y = heightAt(a, b); pen(a, y, b, Math.atan2(u - x, v - z)).box(i % 2 ? 0xd3cfe2 : 0xc6c1da, 0, -.12, 0, 1.7, .36, l + .25, 0); }
+    for (const s of [-1, 1]) { const d = r.w / 2 + .95, a = (x + u) / 2 + s * (v - z) / l * d, b = (z + v) / 2 - s * (u - x) / l * d; if (roadGap(a, b) < .8) continue; const y = heightAt(a, b); pen(a, y, b, Math.atan2(u - x, v - z)).crisp().box(i % 2 ? 0xd3cfe2 : 0xc6c1da, 0, -.12, 0, 1.7, .36, l + .25, 0); }
   }
   // Landstraßen
   for (const r of ROADS) if (!r.dirt) for (let i = 1; i < r.pts.length - 1; i += 2) {

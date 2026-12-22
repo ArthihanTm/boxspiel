@@ -5,9 +5,12 @@ import { full } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { MAP, base } from './map.js';
 import { ROYALE_PLACE } from './place.js';
+import { ARMS } from './arms.js';
 import { ITEMS, ARMOR, ROYALE, outside } from './rules.js';
 
-const FIGHT = 14, START = 8, ORDER = Object.keys(RARITY), worth = w => (w < 0 ? -1 : ORDER.indexOf(WEAPONS[w].rarity));
+// Wie weit ein Bot sich auf einen Kampf einlässt, hängt an seiner Waffe
+const startOf = f => Math.max(8, Math.min(24, ARMS[f.weapon].atk.range * .7)), fightOf = f => startOf(f) + 7;
+const ORDER = Object.keys(RARITY), worth = w => (w < 0 ? -1 : ORDER.indexOf(WEAPONS[w].rarity));
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Wegenetz einmal aufbereiten
@@ -50,7 +53,7 @@ export function createRoyaleBot(level, seed) {
   const rng = makeRng(seed), brawl = createBot(level, seed + 101);
   let plan = null, path = [], think = 0, stuck = 0, px = 0, pz = 0, hop = false, yaw = null, drop = null, engaged = false, avoid = null, calm = 0; // avoid: Ziel, an das wir gerade nicht herankommen
   // Kämpfer in der Nähe bleiben echt, alle anderen sind für den Arena-Bot nicht da
-  const local = (m, f) => ({ ...m, fighters: m.fighters.map(o => (o === f || (o.alive && !o.chute && Math.hypot(o.x - f.x, o.z - f.z) < FIGHT) ? o : { id: o.id, team: o.team, alive: false })) });
+  const local = (m, f) => ({ ...m, fighters: m.fighters.map(o => (o === f || (o.alive && !o.chute && Math.hypot(o.x - f.x, o.z - f.z) < fightOf(f)) ? o : { id: o.id, team: o.team, alive: false })) });
 
   function want(m, f) {
     const s = m.storm, hurt = f.hp < full(f) * .8, bare = f.armor < ARMOR - 20, open = f.bag.includes(-1), low = Math.min(...f.bag.map(worth));
@@ -109,11 +112,11 @@ export function createRoyaleBot(level, seed) {
     const best = f.bag.reduce((b, w, i) => (worth(w) > worth(f.bag[b]) ? i : b), f.slot);
     if (best !== f.slot) input.slot = best;
     // Gegner nah: Arena-Bot kämpft
-    const gap = Math.min(Infinity, ...m.fighters.filter(o => o !== f && o.alive && !o.chute && Math.abs(o.y - f.y) < 4 && Math.hypot(o.x - f.x, o.z - f.z) < FIGHT && !ROYALE_PLACE.hidden(f, o)).map(o => Math.hypot(o.x - f.x, o.z - f.z)));
+    const gap = Math.min(Infinity, ...m.fighters.filter(o => o !== f && o.alive && !o.chute && Math.abs(o.y - f.y) < 4 && Math.hypot(o.x - f.x, o.z - f.z) < fightOf(f) && !ROYALE_PLACE.hidden(f, o)).map(o => Math.hypot(o.x - f.x, o.z - f.z)));
     // Angeschlagen: nur kämpfen, wenn der Gegner schon dran ist, sonst Heilung suchen
     const late = m.t > ROYALE.reload, weak = f.hp < full(f) * (late ? .55 : .35) && f.armor < 10 && gap > (late ? 3 : 4);
     // Kampf beginnt erst aus der Nähe oder wenn man getroffen wird, endet erst mit Abstand
-    engaged = gap < (engaged || f.hitT > 0 ? FIGHT : late ? START * .75 : START) && !weak && !outside(m, f);
+    engaged = gap < (engaged || f.hitT > 0 ? fightOf(f) : startOf(f) * (late ? .75 : 1)) && !weak && !outside(m, f);
     if (engaged) {
       const out = brawl(local(m, f), id, dt);
       yaw = out.yaw; plan = null;

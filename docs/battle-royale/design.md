@@ -9,7 +9,7 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 - 25 Spieler pro Runde. Die Schnellsuche funktioniert wie in der Arena; nach etwa 30 Sekunden füllen Bots die leeren Plätze.
 - Solo-Runde gegen 24 Bots.
 - Absprung mit Gleiten; mit Sprint stürzt man schneller.
-- Alle starten mit der Holzaxt. Truhen geben eine der 40 Waffen (seltener Stufe für Stufe), dazu Snacks (Heilung) und Schildstücke. Es gibt 3 Waffenplätze.
+- Alle starten mit der Holzaxt. Truhen geben eine von 33 Waffen (seltener Stufe für Stufe), dazu Snacks (Heilung) und Schildstücke. Es gibt 3 Waffenplätze.
 - 200 HP plus bis zu 100 Schild.
 - Bis 6:00 kommt man nach dem Tod nach 5 Sekunden aus der Luft zurück, ohne Beute. Danach ist jeder Tod endgültig, und Ausgeschiedene schauen anderen zu.
 - Die Zone schrumpft in 6 Stufen; eine Runde dauert etwa 8 bis 10 Minuten.
@@ -26,7 +26,7 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 
 ## Ansätze
 
-1. **Royale als Regelschicht auf dem Arena-Kampf (gewählt).** Dieselbe Simulation, Waffen und Bots; ein Orts-Layer (`place.js`) tauscht Stadion gegen Insel, und Regel-Hooks (`tick`, `act`, `died`, `respawn`, `judge`, `area`) fügen Zone, Truhen und Leben hinzu. Vorteil: alle 40 Waffen und Effekte funktionieren sofort, Arena-Code bleibt gleich.
+1. **Royale als Regelschicht auf dem Arena-Kampf (gewählt).** Dieselbe Simulation, Waffen und Bots; ein Orts-Layer (`place.js`) tauscht Stadion gegen Insel, und Regel-Hooks (`tick`, `act`, `died`, `respawn`, `judge`, `area`) fügen Zone, Truhen und Leben hinzu. Vorteil: alle Waffen und Effekte funktionieren sofort, Arena-Code bleibt gleich.
 2. Eigene Simulation für Royale. Mehr Freiheit, aber jede Waffe und jeder Effekt müsste doppelt gepflegt werden.
 3. Royale als großer Arena-Modus ohne eigenen Ort. Einfach, aber ohne Häuser, Höhen und Wege fühlt es sich nicht wie Battle Royale an.
 
@@ -53,6 +53,24 @@ Eigene Insel, rund 600 m breit, mit Biomen von Stadt, Wiese, Strand, Wüste und 
 Die Insel selbst ist in jeder Runde gleich. Aus der Zahl `roll` der Runde folgen fehlende Truhen (etwa 30 %), der Hotspot mit bester Beute und der Himmel; die Zone zieht zufällig zur Seite. So sehen alle Spieler dasselbe, ohne dass mehr übertragen wird.
 
 Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgelöst. Die Testseite `royale-map.html` gehört noch zu ihr. Die Platzhalter-Insel (`stub-map.js`) bleibt als Ersatz im Ordner.
+
+## Waffen
+
+`arms.js` ändert die Werte der Arena-Waffen nur für die Insel; in der Arena gilt weiter `weapons.js`.
+
+- Schusswaffen reichen weiter (Pistole 46 m, Laser 72 m) und verlieren ab halber Reichweite Schaden. Geschosse fliegen schneller.
+- Nahkämpfer schlagen etwas weiter und springen beim Schlag nach vorn.
+- Pfanne, Pömpel, Schild, Kaktus und Magnet werfen etwas, statt zuzuschlagen.
+- Ultimates, die in der Arena alle treffen, wirken hier nur im Umkreis von 24 m.
+- Nicht in Truhen: Startaxt, Voodoo-Puppe, Baguette, Gans, Känguru, Spiegel und Zombie. Sie brauchen den engen Ring.
+
+## 3D-Modelle
+
+Wahrzeichen, Pflanzen und die Beute für Heilung und Schild entstehen in Blender: `tools/blender/models.py` baut sie aus weichen, runden Formen und schreibt `js/royale/sculpts.js`. Diese Datei nie von Hand ändern. Neu bauen, im Ordner `boxspiel`:
+
+    blender -b --factory-startup -P tools/blender/models.py
+
+`pen.js` zeichnet sie mit derselben Schattierung und Tuschelinie wie die Figuren und rundet auch die Kanten einfacher Kästen. Waffen am Boden sind die echten Modelle aus `js/brawl/models.js`.
 
 ## Zielen
 

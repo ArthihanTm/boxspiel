@@ -12,7 +12,7 @@ const wheels = (p, x, z, r = .42) => { for (const a of [-1, 1]) for (const b of 
 export const DRAW = {
   crate(p, o) { p.slab(0xd39a5c, 0, 0, o.w, o.d, 0, o.h, 2.2); for (const y of [.12, o.h - .12]) p.box(0x9c6339, 0, y, 0, o.w + .07, .2, o.d + .07, 0); for (const s of [-1, 1]) for (const q of [-1, 1]) p.box(0x9c6339, s * (o.w / 2 - .08), o.h / 2, q * (o.d / 2 - .08), .2, o.h, .2, 0); },
   container(p, o) { const c = BOXES[o.tone]; p.slab(c, 0, 0, o.w, o.d, 0, o.h, 2.6); for (let i = -4; i <= 4; i++) p.box(C.ink, 0, o.h / 2, i * .68, o.w + .03, o.h - .5, .07, 0); for (const s of [-1, 1]) p.box(C.white, s * .1, o.h / 2, o.d / 2 + .03, .06, o.h - .3, .05, 0).box(c, s * (o.w / 2 - .06), o.h / 2, 0, .2, o.h + .06, o.d + .06, 0); },
-  car(p, o) { const c = GAY[o.tone]; p.slab(c, 0, 0, 2, 4.4, .35, .95, 2.4).box(0xcdeffc, 0, 1.18, -.25, 1.7, .5, 2.1, 2).box(c, 0, 1.42, -.25, 1.74, .1, 2, 1.6); for (const s of [-1, 1]) p.box(C.yellow, s * .7, .7, 2.2, .35, .22, .08).box(C.red, s * .7, .7, -2.2, .35, .2, .08); p.box(C.ink, 0, .45, 2.2, 1.8, .16, .12); wheels(p, .92, 1.35); },
+  car(p, o) { p.sculpt('car', GAY[o.tone]); },
   truck(p, o) { const c = BOXES[o.tone]; p.slab(c, 0, 2.2, 2.4, 2.4, .5, 2.4, 2.4).box(0xcdeffc, 0, 1.85, 3.4, 2, .8, .1, 1.4).slab(C.cream, 0, -1.1, 2.5, 4.7, .75, 2.9, 2.4).box(c, 0, 1.7, -1.1, 2.54, .4, 4.72, 0).box(C.ink, 0, .6, 3.45, 2.3, .25, .15); for (const z of [-2.5, -1.4, 2.3]) for (const s of [-1, 1]) p.cyl(C.ink, s * 1.05, .5, z, .5, .4, 0, { rz: Q }); },
   bus(p) { p.slab(C.yellow, 0, 0, 2.6, 9, .45, 2.9, 2.6).box(0xcdeffc, 0, 2.1, 0, 2.64, .8, 8, 0).box(C.ink, 0, 1.3, 0, 2.66, .12, 9.02, 0).box(C.white, 0, 2.95, 0, 2.3, .12, 8.4, 0); for (let i = -3; i <= 3; i++) p.box(C.yellow, 0, 2.1, i * 1.15, 2.67, .82, .16, 0); wheels(p, 1.15, 3, .5); },
   tractor(p) { p.slab(0x4fae4a, 0, .7, 1.1, 2, .7, 1.5, 2.2).slab(0x4fae4a, 0, -.8, 1.3, 1.2, .8, 2.1, 2.2).box(C.yellow, 0, 2.15, -.8, 1.6, .12, 1.4, 1.6).cyl(C.ink, .3, 1.9, 1.1, .07, .9); for (const s of [-1, 1]) p.cyl(C.ink, s * .9, .8, -.9, .8, .42, 0, { rz: Q, n: 14 }).cyl(C.yellow, s * 1.12, .8, -.9, .4, .03, 0, { rz: Q }).cyl(C.ink, s * .75, .42, 1.2, .42, .3, 0, { rz: Q }); },
@@ -49,7 +49,7 @@ export const DRAW = {
   cooling(p, o) { p.cyl(0xe4dfee, 0, 4.5, 0, 7.5, 9, 2.8, { n: 20, top: .72 }).cyl(0xe4dfee, 0, 12, 0, 5.4, 6, 2.6, { n: 20, top: 1.16 }).cyl(C.ink, 0, 15, 0, 5.7, .1, 0, { n: 20 }).cyl(C.coral, 0, 13.7, 0, 6.05, .9, 0, { n: 20, top: 1.03 }); },
   tower(p) { p.cyl(C.coral, 0, 4.5, 0, .5, 9, 2.2).box(C.yellow, 0, 9, 0, 1.4, .8, 1.4, 2); },
   fountain(p, o) { p.cyl(0xd6d2e6, 0, .45, 0, 4.2, .9, 2.4, { n: 20 }).cyl(0x62d9ee, 0, .9, 0, 3.7, .06, 0, { n: 20 }); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; p.orb(0xdcfaff, Math.cos(a) * 2.5, 1.1, Math.sin(a) * 2.5, .28, .5, .28); } },
-  statue(p) { p.cyl(0xd6d2e6, 0, 1.1, 0, 1.3, 2.2, 2.2).orb(C.yellow, 0, 3.4, 0, 1.05, 1.25, .95, 2.4).orb(C.yellow, 0, 5.1, 0, .85, .8, .8, 2.2); for (const s of [-1, 1]) p.cone(C.yellow, s * .5, 5.9, 0, .3, .7, 1.6, 4).orb(C.red, s * 1.45, 4.1 + s * .7, .5, .55, .55, .55, 2).rod(C.yellow, [s * .8, 3.7, 0], [s * 1.4, 4.1 + s * .6, .45], .25); },
+  statue(p) { p.sculpt('statue'); },
   umbrella(p, o) { p.cyl(C.white, 0, 1.3, 0, .07, 2.6, 1.2).cone(BOXES[o.tone], 0, 2.6, 0, 1.7, .8, 2, 8).box(C.white, 1.4, .25, .4, .7, .1, 1.9, 1.4).box(BOXES[o.tone], 1.4, .55, -.6, .7, .08, .8, 1.2, 0, .8); },
   fire(p) { for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; p.gem(STEEL, Math.cos(a) * .7, .14, Math.sin(a) * .7, .22, .18, .22, 1.2); } for (const a of [0, 1, 2]) p.at(0, .2, 0, a).box(DARK, 0, 0, 0, 1.1, .16, .16); p.cone(C.coral, 0, .6, 0, .35, .8, 1.4, 6).cone(C.yellow, 0, .5, .05, .2, .5, 0, 6); },
   pole(p) { p.cyl(DARK, 0, 3.2, 0, .12, 6.4, 1.4); },
@@ -73,8 +73,8 @@ Object.assign(DRAW, WONDERS);
 const FOLIAGE = { oak: [0x5fbf4a, 0x72cf55, 0x4fae45], pine: [0x3f8f6a, 0x4a9f76, 0x378060], palm: [0x58bd4f, 0x6ccb58, 0x4dac49] };
 export function plant(p, o, low) {
   const f = FOLIAGE[o.kind], c = f?.[Math.floor(o.rot * 7) % 3];
-  if (o.kind === 'drumstick') drumstick(p, o, low);
-  else if (o.kind === 'mushroom') mushroom(p, o, low);
+  if (o.kind === 'drumstick') drumstick(p, o);
+  else if (o.kind === 'mushroom') mushroom(p, o);
   else if (o.kind === 'oak') { p.cyl(0x9b613c, 0, 1.5, 0, .42, 3.4, 1.8, { n: 7, top: .7 }).orb(c, 0, 4.2, 0, 2.1, 1.75, 2.1, 2.4); if (!low) p.orb(c, 1.15, 3.6, .7, 1.25, 1.05, 1.25, 2).orb(f[(Math.floor(o.rot * 7) + 1) % 3], -.8, 5.1, -.5, 1.3, 1.1, 1.3, 2); }
   else if (o.kind === 'pine') { p.cyl(0x7a4a2e, 0, .8, 0, .4, 2, 1.6, { n: 7 }); for (const [y, r, h] of low ? [[3.4, 1.8, 4.6]] : [[2.3, 1.95, 2.4], [3.8, 1.55, 2.2], [5.2, 1.05, 2]]) p.cone(c, 0, y, 0, r, h, 2, 9).cone(C.white, 0, y + h * .24, 0, r * .56, h * .54, 0, 9, .3); }
   else if (o.kind === 'palm') { for (let i = 0; i < 4; i++) p.cyl(i % 2 ? 0xb98452 : 0xa87445, Math.sin(i * .4) * .1, .8 + i * 1.45, 0, .3 - i * .025, 1.55, 1.6, { n: 7, top: .85 }); for (let i = 0; i < 7; i++) { const q = p.at(.1, 6.2, 0, i / 7 * TAU); q.box(c, 0, .1, .9, .62, .1, 1.7, 1.5, 0, .05).box(c, 0, -.35, 2.3, .5, .09, 1.4, 1.4, 0, .75); } for (const s of [-1, 1]) p.orb(DARK, s * .25, 5.95, .2, .2, .2, .2, 1); }
