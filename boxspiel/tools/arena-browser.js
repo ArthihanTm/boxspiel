@@ -15,13 +15,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const errors = [];
 const page = async (o = {}) => {
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 }, ...o }), p = await context.newPage();
-  p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error' || m.text().includes('GL_INVALID')) errors.push(m.text()); });
   await p.goto(url); await p.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return p;
 };
 // Auf dem Handy steckt das Spiel in einem Rahmen (turn.js)
 const handheld = async viewport => {
   const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true }), p = await context.newPage();
-  p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error' || m.text().includes('GL_INVALID')) errors.push(m.text()); });
   await context.addInitScript(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id));
   await p.goto(url); const frame = await (await p.waitForSelector('iframe')).contentFrame();
   await frame.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return { page: p, frame };
@@ -87,6 +87,34 @@ async function checkRoyale(touch) {
   if (touch) await p.locator('#pauseKey').tap(); else await screen.keyboard.press('p');
   await p.waitForSelector('#pause[open]'); await click(p, 'quit'); assert.equal(await coins(), paid, 'Lohn genau einmal');
   console.log(`Battle Royale ${touch ? 'mit Touch ' : ''}bestanden`); await screen.context().close();
+}
+
+// Grafik der Insel: Stufen, Schadenszahlen, Trefferzeichen, Zone und Platz für Meldungen
+async function checkIsland() {
+  const p = await page({ viewport: { width: 1000, height: 600 } }), tick = s => p.evaluate(s => arena.tick(s), s);
+  await click(p, 'royale'); await click(p, 'royaleBots'); await until(p, () => arena.match?.royale);
+  await p.evaluate(async () => {
+    const { ROYALE_PLACE: P } = await import('/js/royale/place.js'), m = arena.match, put = (f, x, z) => Object.assign(f, { x, z, y: P.base(x, z), chute: false, air: false, vx: 0, vy: 0, vz: 0, safe: 0, hp: 200, armor: 0 });
+    m.wait = 999; m.t = 60; arena.setBots(m.fighters.map((o, i) => i ? () => ({ move: [0, 0] }) : null)); m.fighters.forEach((f, i) => put(f, i ? -290 : 60, i ? 0 : -100)); const a = Math.atan2(35, -25); put(m.fighters[1], 60 + Math.sin(a) * 7, -100 + Math.cos(a) * 7);
+    m.fighters[0].bag[0] = m.fighters[0].weapon = 11; m.fighters[0].slot = 0; arena.input.face(a); arena.tick(1);
+  });
+  // Große Meldungen bleiben bei jeder Fenstergröße neben Karte und Zonenanzeige
+  for (const [width, height] of [[1000, 600], [820, 560], [1366, 768], [1920, 1080], [700, 900], [2560, 1080]]) {
+    await p.setViewportSize({ width, height }); await tick(.1);
+    const hits = await p.evaluate(() => { const s = document.getElementById('say'), r = e => document.querySelector(e).getBoundingClientRect(), out = []; for (const text of ['Hotspot: Rampage Downtown!', 'Supply drop incoming!', 'Triple butchery!']) { s.textContent = text; s.className = 'big'; s.getAnimations().forEach(a => a.cancel()); const a = r('#say'); for (const e of ['#rMap', '#rZone', '#timer']) { const b = r(e); if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) out.push(text + ' ' + e); } if (a.left < 0 || a.right > innerWidth) out.push(text + ' Rand'); } s.textContent = ''; return out; });
+    assert.deepEqual(hits, [], `Meldung bei ${width}x${height}`);
+  }
+  await p.setViewportSize({ width: 1000, height: 600 });
+  await p.evaluate(() => { document.getElementById('c').dispatchEvent(new MouseEvent('mousedown', { button: 0 })); arena.tick(.15); }); assert(await p.locator('#cross.hit').count() && !await p.locator('#cross.kill').count(), 'Trefferzeichen');
+  assert(await p.evaluate(() => [...document.querySelectorAll('.dmg')].some(d => Number(d.style.opacity) > 0 && getComputedStyle(d).display !== 'none')), 'Schadenszahl'); await shot(p, 'island-hit');
+  await p.evaluate(() => { arena.match.fighters[1].hp = 1; arena.tick(.5); }); assert(await p.locator('#cross.kill').count(), 'Zeichen für den Abschuss'); await shot(p, 'island-kill');
+  await p.evaluate(() => { dispatchEvent(new MouseEvent('mouseup', { button: 0 })); const m = arena.match; Object.assign(m.storm, { x: 200, z: -100, r: 60, to: null }); arena.tick(1.2); });
+  assert(await p.locator('#rStorm.on').count(), 'außerhalb der Zone'); await shot(p, 'island-storm');
+  // Einstellungen wirken sofort und bleiben gespeichert
+  await p.keyboard.press('p'); await p.waitForSelector('#pause[open]');
+  for (const q of ['low', 'high', 'medium', 'auto']) { await p.evaluate(q => { const s = document.getElementById('quality'); s.value = q; s.dispatchEvent(new Event('change')); arena.view.draw(arena.match, 1 / 60, arena.me, { yaw: 0, pitch: 0 }); }, q); assert.equal(await p.evaluate(() => arena.view.level), q === 'auto' ? 'medium' : q); assert.equal(await p.evaluate(() => localStorage.getItem('box-quality')), JSON.stringify(q)); }
+  await p.evaluate(() => document.getElementById('numbers').click()); assert(await p.evaluate(() => getComputedStyle(document.querySelector('.dmg')).display === 'none'), 'Zahlen aus');
+  await click(p, 'quit'); console.log('Inselgrafik bestanden'); await p.context().close();
 }
 
 // Zwei Browser in derselben Online-Runde: beide landen, einer rollt, der andere sieht ihn
@@ -376,7 +404,7 @@ try {
   const wide = () => c.evaluate(() => [innerWidth, innerHeight].join('x'));
   assert.equal(await wide(), '780x390', 'Hochkant gehalten liegt das Spiel quer');
   await held.setViewportSize({ width: 780, height: 390 }); await until(c, () => innerWidth === 780 && innerHeight === 390);
-  assert.equal(await held.locator('iframe').evaluate(f => f.style.transform.includes('rotate')), false, 'Quer gehalten dreht sich nichts mehr');
+  await held.waitForFunction(() => !document.querySelector('iframe').style.transform.includes('rotate')); // quer gehalten dreht sich nichts mehr; die Maße allein sind vorher schon gleich
   await held.setViewportSize({ width: 390, height: 780 }); await held.waitForFunction(() => document.querySelector('iframe').style.transform.includes('rotate')); await c.waitForTimeout(300);
   await c.locator('#controls').tap(); await c.locator('#help [aria-controls=touchGuide]').tap(); assert(await c.locator('#touchGuide').isVisible()); await c.locator('#help .close').tap();
   await shot(held, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(held, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(held, 'touch');
@@ -411,7 +439,7 @@ try {
   const overflow = await c.evaluate(() => document.documentElement.scrollWidth > innerWidth); assert(!overflow, 'Nichts ragt über den Rand');
   await held.context().close();
   console.log('Touch bestanden');
-  await checkRoyale(false); await checkRoyale(true); await checkRoyaleOnline();
+  await checkRoyale(false); await checkRoyale(true); await checkRoyaleOnline(); await checkIsland();
   assert.deepEqual(errors, []);
 } catch (e) { console.error(errors.join('\n')); throw e; }
 finally { await browser.close(); server.close(); server.closeAllConnections?.(); }

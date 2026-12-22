@@ -16,9 +16,25 @@ export const mood = { dim: { value: 0 }, tint: { value: new T.Vector3(1, 1, 1) }
   haze: { value: 0 }, air: { value: new T.Vector3(.73, .9, 1) } };
 const LAMP = { value: new T.Vector3(-.54, .82, .57) }; // Scheinwerfer, dreht sich mit der Kamera
 export const AIR = 'uniform float uHaze; uniform vec3 uAir; vec3 hazy(vec3 c, float d){ return mix(c, uAir, uHaze * smoothstep(50., 520., d)); }';
+// Licht im Freien, nur auf der Insel: echte Schatten der Sonne nahe der Kamera, Wolkenschatten und Lampen in der Nacht.
+// Die Karten füllt js/royale/light.js. Die Arena übersetzt dieselben Farben ohne diesen Teil, sie sieht aus wie immer.
+export const outdoor = { uStill: { value: null }, uMoving: { value: null }, uShadeMat: { value: new T.Matrix4() },
+  uShade: { value: new T.Vector3(0, 36, 47) }, // an oder aus, Beginn und Ende des Übergangs zu den gemalten Schatten
+  uHand: { value: new T.Vector2() }, // 1: Waffe vor der Kamera, dazu wie sehr der Spieler im Schatten steht
+  uNoise: { value: null }, uClock: { value: 0 }, uCloudy: { value: 0 }, uNight: { value: 0 } };
+export const NOISE = `uniform sampler2D uNoise;
+  float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return texture2D(uNoise,(i+f+.5)/256.).r; }`;
+export const SHADE = `precision highp sampler2DShadow; uniform sampler2DShadow uStill,uMoving; uniform mat4 uShadeMat; uniform vec3 uShade; uniform float uClock,uCloudy,uNight; ${NOISE}
+  // x: Schatten an dieser Stelle, y: wie sehr er gilt (weiter weg zählen die gemalten)
+  vec2 shaded(vec3 w, vec3 n, float d){
+    if(uShade.x<.5||d>uShade.z) return vec2(0.);
+    vec3 s=(uShadeMat*vec4(w+n*.09,1.)).xyz; s.z-=.0006;
+    return vec2(1.-min(texture(uStill,s),texture(uMoving,s)),1.-smoothstep(uShade.y,uShade.z,d));
+  }
+  float clouds(vec2 p){ if(uCloudy<.01) return 0.; p+=vec2(uClock*1.5,uClock*.7); return smoothstep(.55,.64,vn(p*.012)*.68+vn(p*.034+9.)*.32)*uCloudy; }`;
 export const res = { value: new T.Vector2(1, 1) };
 const key = (color, width) => color + '/' + width;
-const palette = new Map(), outlines = new Map();
+const palette = new Map(), outlines = new Map(); let outside = false;
 const rgb = color => new T.Color(color).convertLinearToSRGB();
 
 // Drei Hauptfarben mit einer feinen weichen Kante, violettem Unterlicht
@@ -26,14 +42,17 @@ const rgb = color => new T.Color(color).convertLinearToSRGB();
 function paint(color) {
   if (palette.has(color)) return palette.get(color);
   const material = new T.ShaderMaterial({
-    uniforms: { uColor: { value: rgb(color) }, uTint: mood.tint, uDim: mood.dim, uHaze: mood.haze, uAir: mood.air, uSun: LAMP },
-    defines: color === null ? { BATCHED: 1 } : {},
+    uniforms: { uColor: { value: rgb(color) }, uTint: mood.tint, uDim: mood.dim, uHaze: mood.haze, uAir: mood.air, uSun: LAMP, ...outdoor },
+    defines: { ...(color === null ? { BATCHED: 1 } : {}), ...(outside ? { ISLAND: 1 } : {}) },
     vertexShader: `
       uniform vec3 uColor;
       #ifdef BATCHED
         attribute vec3 tint;
       #endif
       varying vec3 vN, vEye, vTint;
+      #ifdef ISLAND
+        attribute float glow; varying vec3 vW, vNW; varying float vGlow;
+      #endif
       void main() {
         vec4 p = modelViewMatrix * vec4(position, 1.);
         vN = normalMatrix * normal;
@@ -43,14 +62,28 @@ function paint(color) {
         #else
           vTint = uColor;
         #endif
+        #ifdef ISLAND
+          vW = (modelMatrix * vec4(position, 1.)).xyz; vNW = mat3(modelMatrix) * normal; vGlow = glow;
+        #endif
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
       uniform vec3 uTint, uSun; uniform float uDim; ${AIR}
       varying vec3 vN, vEye, vTint;
+      #ifdef ISLAND
+        ${SHADE} uniform vec2 uHand; varying vec3 vW, vNW; varying float vGlow;
+      #endif
       void main() {
+        #ifdef FADING
+          // Kleinkram löst sich an der Sichtgrenze auf, statt zu verschwinden
+          if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < smoothstep(56., 71., length(vEye))) discard;
+        #endif
         vec3 n = normalize(vN);
         float light = dot(n, normalize(uSun));
+        #ifdef ISLAND
+          float dist = length(vEye); vec2 sh = uHand.x > .5 ? vec2(1., uHand.y) : shaded(vW, normalize(vNW), dist);
+          light = mix(light, min(light, -.1), sh.x * sh.y);
+        #endif
         float rim = 1. - max(0., isOrthographic ? n.z : dot(n, normalize(vEye)));
         // Die zwei Schattenstufen auch auf kleinen, bewegten Flächen glätten.
         float aa = clamp(.65 * fwidth(light), .028, .22);
@@ -64,6 +97,16 @@ function paint(color) {
         col = mix(col, glow, .62*edge);
         if (vTint.r < .12 && vTint.g < .14) col = vTint;
         col *= uTint * (1. - uDim * .97 * smoothstep(5., 13., length(vEye)));
+        #ifdef ISLAND
+          if (uHand.x < .5) col *= 1. - .13 * clouds(vW.xz);
+          // bis 1: von innen beleuchtet, 2: Fensterscheibe, manche bleiben dunkel, 2.5: Lampe
+          if (vGlow > 2.2) col = mix(col, mix(vTint, vec3(1., .93, .66), .55), .35 + .65 * uNight);
+          else if (vGlow > 1.5) col = mix(col, vec3(1., .84, .45), uNight * step(.42, vn(floor(vW.xz * .8) * 3.7 + floor(vW.y / 3.4) * 11.)));
+          else if (vGlow > 0.) { // Zimmerlicht: Boden hell, Wände je Richtung etwas anders, Decke am dunkelsten
+            vec3 q = normalize(vNW), lit = vTint * (.86 + .14 * q.y + .07 * abs(q.x) - .02 * abs(q.z));
+            col = mix(mix(col, lit, .3), lit * vec3(1.08, .95, .74) + vec3(.05, .03, 0.), vGlow * uNight);
+          }
+        #endif
         gl_FragColor = vec4(hazy(col, length(vEye)),1.);
       }`,
   });
@@ -78,13 +121,16 @@ function ink(width) {
   if (outlines.has(width)) return outlines.get(width);
   const material = new T.ShaderMaterial({
     side: T.BackSide,
-    defines: width === null ? { BATCHED: 1 } : {},
+    defines: { ...(width === null ? { BATCHED: 1 } : {}), ...(outside ? { ISLAND: 1 } : {}) },
     uniforms: { uRes: res, uWidth: { value: width }, uInk: { value: rgb(C.ink) }, uHaze: mood.haze, uAir: mood.air },
     vertexShader: `
       uniform vec2 uRes; varying float vD;
       uniform float uWidth;
       #ifdef BATCHED
         attribute float lineWidth;
+      #endif
+      #ifdef FADING
+        uniform vec2 uLines;
       #endif
       void main(){
         vec4 view = modelViewMatrix * vec4(position,1.);
@@ -93,6 +139,9 @@ function ink(width) {
           float w = lineWidth;
         #else
           float w = uWidth;
+        #endif
+        #ifdef FADING
+          w *= 1. - smoothstep(uLines.x, uLines.y, length(view.xyz));
         #endif
         // Gleichmäßige Kontur am Rand, keine volle Extrusion auf fast
         // frontalen Deckeln. Die Hülle liegt hinter den Farbflächen.
@@ -111,8 +160,19 @@ function ink(width) {
 
 // Für große Welten, die ihre Teile selbst bündeln (js/royale/pen.js). Dort steht die Sonne fest am Himmel.
 export const sun = { value: LAMP.value.clone() };
-let outdoors = null;
-export const batched = { paint: () => { if (!outdoors) { outdoors = paint(null).clone(); Object.assign(outdoors.uniforms, paint(null).uniforms, { uSun: sun }); } return outdoors; }, ink: () => ink(null) };
+const bundles = new Map();
+function bundle(id, make) { if (!bundles.has(id)) bundles.set(id, make()); return bundles.get(id); }
+const copy = (from, defines, uniforms) => { const m = from.clone(); Object.assign(m.uniforms, from.uniforms, uniforms); m.defines = { BATCHED: 1, ISLAND: 1, ...defines }; return m; };
+// lines: Entfernungen, zwischen denen die Kontur dünner wird und verschwindet. fading: die Fläche löst sich mit auf.
+export const batched = {
+  paint: fading => bundle('paint' + !!fading, () => copy(paint(null), fading && { FADING: 1 }, { uSun: sun })),
+  ink: lines => bundle('ink' + lines, () => copy(ink(null), lines && { FADING: 1 }, lines && { uLines: { value: new T.Vector2(...lines) } })),
+};
+// Dieselben Farben mit oder ohne Licht im Freien. Fertig übersetzte Fassungen merkt sich Three.js.
+export function goOutside(on) {
+  if (on === outside) return; outside = on;
+  for (const m of [...palette.values(), ...outlines.values()]) { if (on) m.defines.ISLAND = 1; else delete m.defines.ISLAND; m.needsUpdate = true; }
+}
 
 export function group(parent, pos = [0, 0, 0]) {
   const node = new T.Group();

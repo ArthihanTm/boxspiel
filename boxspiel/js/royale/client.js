@@ -24,9 +24,10 @@ const el = (tag, cls, parent, text) => { const e = document.createElement(tag); 
 const GOODS = ['snack', 'feast', 'shard', 'plate', 'supply'], GIVES = k => (ITEMS[k].heal ? `+${ITEMS[k].heal} health` : `+${ITEMS[k].armor} shield`);
 
 export function royaleClient({ view, hud, choose, grab }) {
-  let stage = null, watch = null, base = null, drawn = 0, told = 0, rolled = null, gone = new Set(), stageNo = -1, wasMoving = null, taught = 0, span = 1, watched = -1;
+  let stage = null, watch = null, base = null, drawn = 0, told = 0, rolled = null, gone = new Set(), stageNo = -1, wasMoving = null, taught = 0, span = 1, watched = -1, panelOf = '';
   const box = el('div', '', document.getElementById('game')); box.id = 'royaleHud'; box.hidden = true;
   if (!document.getElementById('royaleStyle')) { const s = el('style', '', document.head); s.id = 'royaleStyle'; s.textContent = STYLE; }
+  const gale = el('div', '', box); gale.id = 'rStorm'; // Bildrand außerhalb der Zone
   const side = el('div', '', box); side.id = 'rSide';
   const frame = el('div', 'rCard', side), map = el('canvas', '', frame), ctx = map.getContext('2d'); frame.id = 'rMap'; map.width = map.height = 400; el('kbd', '', frame, 'M');
   const zone = el('div', 'rCard', side); zone.id = 'rZone';
@@ -52,7 +53,7 @@ export function royaleClient({ view, hud, choose, grab }) {
   function build() {
     if (stage) return stage;
     stage = makeRoyaleStage(view.scene);
-    base = stage.minimap(1536, 1536);
+    stage.prime(view.renderer); base = stage.minimap(1536, 1536);
     for (const _ of photos(view.renderer, GOODS.map(k => s => { const g = goodModel(k); g.scale.setScalar(1); s.add(g); fitIcon(g); }), [...GOODS.keys()], (i, url) => { pictures[GOODS[i]] = url; })) { /* alle Bilder gleich fertig machen */ }
     return stage;
   }
@@ -116,7 +117,7 @@ export function royaleClient({ view, hud, choose, grab }) {
       return { match, bots: players.map((p, i) => (p.bot ? createRoyaleBot(level, seed + i) : null)) };
     },
     enter() { build(); view.setStage(stage, FAR); stage.air(true); use(ROYALE_PLACE); box.hidden = false; big.hidden = true; watch = null; watched = stageNo = -1; document.body.classList.add('royale'); document.getElementById('vitals').querySelector('div').append(shield); },
-    leave() { if (stage) { view.setStage(null); stage.air(false); } use(); box.hidden = useKey.hidden = true; set(jumpText, 'Jump'); shield.remove(); document.body.classList.remove('royale'); },
+    leave() { if (stage) { view.setStage(null); view.setPanel(null); panelOf = ''; stage.air(false); } use(); box.hidden = useKey.hidden = true; set(jumpText, 'Jump'); shield.remove(); document.body.classList.remove('royale'); },
     // Wen die Kamera zeigt: sich selbst oder, wenn ausgeschieden, jemand anderen
     eye(m, me) { return focus(m, me, watch)?.id ?? me; },
     next(m, me) { const list = m.fighters.filter(o => o.alive && !o.out && o.id !== me).map(o => o.id); const now = this.eye(m, me); watch = list.find(i => i > now) ?? list[0] ?? null; return watch; },
@@ -130,7 +131,7 @@ export function royaleClient({ view, hud, choose, grab }) {
       set(hits.name, 'Kills'); set(hits.time, String(f.kills));
       if (s.stage !== stageNo || s.moving !== wasMoving) { stageNo = s.stage; wasMoving = s.moving; span = Math.max(1, s.left); }
       bar.style.transform = `scaleX(${stg ? Math.max(0, Math.min(1, s.left / span)).toFixed(3) : 1})`; zone.classList.toggle('moving', !!stg && !!s.moving);
-      zone.classList.toggle('hot', !!eye && Math.hypot(eye.x - s.x, eye.z - s.z) > s.r);
+      const outside = !!eye && m.phase !== 'end' && Math.hypot(eye.x - s.x, eye.z - s.z) > s.r; zone.classList.toggle('hot', outside); gale.classList.toggle('on', outside);
       shieldBar.style.transform = `scaleX(${Math.min(1, (f.armor ?? 0) / 100).toFixed(3)})`; shield.hidden = !f.alive;
       slots.hidden = !f.alive || f.out;
       cells.forEach((c, i) => {
@@ -149,6 +150,7 @@ export function royaleClient({ view, hud, choose, grab }) {
       if (item) { set(what, item.text); set(detail, item.detail); picture.hidden = !item.image; if (item.image) { if (picture.src !== item.image) picture.src = item.image; prompt.style.setProperty('--r', item.tone); } usePic.hidden = !item.gun; if (item.gun && usePic.src !== item.image) usePic.src = item.image; set(useText, item.gun ? 'Take' : 'Open'); }
       watching.hidden = !f.out || m.phase === 'end';
       if (!watching.hidden && eye && eye !== f && watched !== eye.id) { watched = eye.id; watching.replaceChildren('Watching ', el('b', '', null, eye.name), ` · ${document.body.classList.contains('touch') ? 'Tap for the next fighter' : 'Click for the next fighter · P: menu'}`); }
+      if (panelOf !== innerWidth + '/' + innerHeight) { panelOf = innerWidth + '/' + innerHeight; const r = side.getBoundingClientRect(); view.setPanel({ left: r.left / innerWidth * 2 - 1, right: r.right / innerWidth * 2 - 1, bottom: 1 - r.bottom / innerHeight * 2 }); } // die Waffe hält Abstand
       if ((drawn -= dt) <= 0 && base) { drawn = .1; drawMap(ctx, m, eye, CLOSE); if (!big.hidden) drawMap(wide, m, eye, FULL); }
     },
     onEvent(e, m, me) {

@@ -77,6 +77,19 @@ Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgel�
 - Inhalt: zwei Waffen ab Epic, ein Feast, eine Platte und zwei Schildtränke.
 - Zwei von drei Bots in der Nähe laufen hin.
 
+## Grafik der Insel
+
+Cartoon mit Tuschelinien und flachen Farben, nur reicher. Die Arena nutzt dieselben Materialien, aber ohne den Zusatz `ISLAND` (`goOutside` in `js/art.js`), deshalb bleibt sie Pixel für Pixel gleich.
+
+- `light.js`: zwei Schattenkarten. Die feste (Häuser, Bäume, Dinge) wird erst nach 5 m Weg neu gezeichnet, die bewegte (Kämpfer) jedes zweite Bild. Ab 36 m gehen sie in die gemalten Bodenschatten über.
+- `ground.js`: Boden, Wasser, Himmel. Eine zweite Karte enthält den weichen Schatten am Fuß der Dinge, das Licht aus Fenstern und Lampen bei Nacht und Stellen ohne Gras.
+- `meadow.js`: Gras und Blumen in Kacheln von 6 m rund um die Kamera, mit Wind. Sie weichen Kämpfern aus.
+- `surface.js`: Material an einer Stelle, ohne Three.js. `sparks.js` macht daraus Einschläge, dazu Mündungsfeuer und Leuchtspuren.
+- Poster, Lampen, Teppiche und Rahmen an den Häusern sind flach oder hängen über Kopfhöhe. Nichts davon versperrt den Weg, die Bots müssen es nicht kennen.
+- Kleinteile und Linien blenden mit der Entfernung aus (`FINE` und `LINES` in `map-view.js`). Wahrzeichen behalten ihre Linie.
+- Die Waffe in der Hand sinkt so weit ab, dass die kleine Karte frei bleibt (`setPanel` in `hands.js`).
+- Stufen in `LEVELS` (`scene.js`). „Auto“ beginnt mit Medium, am Handy mit Low. Reicht das Tempo nicht, sinkt erst die Auflösung bis zur normalen Schärfe, dann die Stufe auf Low, dann weiter die Auflösung.
+
 ## 3D-Modelle
 
 Wahrzeichen, Pflanzen und die Beute für Heilung und Schild entstehen in Blender: `tools/blender/models.py` baut sie aus weichen, runden Formen und schreibt `js/royale/sculpts.js`. Diese Datei nie von Hand ändern. Neu bauen, im Ordner `boxspiel`:

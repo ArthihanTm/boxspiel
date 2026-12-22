@@ -64,7 +64,7 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 - Events: Thunderstorm, Ice Age with drifting controls, Sawmill, Meteor Shower, Moon Gravity, Blood Frenzy, Blackout and Weapon Roulette.
 - After a match, a short highlight replay shows the winner's best moment, such as a multikill, a clutch at low health or the winning kill. A click or Space skips it. There is none after a draw or if the winner has no kills.
 - Online there are private rooms with a code and link, and a quick match with a random mode, never the same one twice in a row. Bots fill empty spots. In a private room the host can turn bots off and play with two to four people, or choose two to four fighters including bots. The host sets the mode, the time (1 to 20 minutes) or the goal (any number, such as 7 kills), bot strength, random events, own or random weapons, health (50%, 100% or 150% of each fighter's own, so 100, 200 or 300 for a fighter with normal health), respawn time and how fast ultimates charge. Prizes shrink for matches shorter than two minutes or with a goal below the smallest preset. Latecomers then wait for the next match, and anyone who leaves for good is out. If you lose connection, your spot is kept for 45 seconds.
-- The settings can replace blood and organs with confetti and turn off camera shake.
+- The settings can replace blood and organs with confetti, and turn off camera shake and damage numbers.
 
 ## Battle Royale
 
@@ -78,6 +78,8 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 - Online, the server checks a shot against what you saw when you fired, up to 250 ms back.
 - When you are out you get your coins at once, so you can leave or keep watching. Coins count double here: two per kill plus a bonus for the ten best places.
 - Weapons have their own range and strength on the island (`js/royale/arms.js`), separate from the arena.
+- A cross on the crosshair marks a hit, a bigger red one a kill. Shots throw splinters, sparks, sand, snow or water, depending on what they hit. Outside the zone the screen turns purple.
+- **Island graphics** in the settings has four levels. Low leaves out moving shadows, grass and cloud shadows. Medium has them all. High adds denser grass and sharper shadows. Auto starts with Medium on a computer and Low on a phone, and drops to Low if the picture stutters. The arena always looks the same.
 
 ## On a phone
 
@@ -92,6 +94,7 @@ Six weapons have a passive instead of an ability. It works on its own, so there 
 ## Running and testing
 
 - `npm test` checks rules, collection and server. `npm run test:browser` uses Chromium to check the interface and two separate online players. Set `CHROME_PATH` to your Chrome file if needed.
+- `node tools/royale-shots.js <folder> [low|medium|high]` photographs six fixed spots on the island by day and night, and measures frame time, draw calls and triangles there.
 - `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js`. Choose the inner `boxspiel` folder as the project root.
 - Perks live in `perks.js` (values), `perk-rules.js` (rules), `perk-view.js` (effects), `perk-menu.js` and `perk-icons.js` (menu). `node tools/arena.js --perks` measures their balance in bot fights.
 - `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.

@@ -126,7 +126,11 @@ for (const [id, ok] of [['#fullMode', phone.can.full], ['#buzzMode', phone.can.b
 setting('#fullMode', 'full', true, v => { phone.full = v; });
 setting('#buzzMode', 'buzz', true, v => { phone.buzzing = v; phone.buzz(25); });
 setting('#aimMode', 'assist', true, v => { input.assist = v; });
-setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = phone.touch = v; $('copy').lastElementChild.textContent = copyText(); document.body.classList.toggle('touch', v); });
+setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = phone.touch = v; $('copy').lastElementChild.textContent = copyText(); document.body.classList.toggle('touch', v); view.setQuality($('quality').value, v); });
+setting('#numbers', 'numbers', true, v => { document.body.classList.toggle('noNumbers', !v); });
+const quality = () => { view.setQuality($('quality').value, input.touch); };
+$('quality').value = ['low', 'medium', 'high'].includes(storage.get('quality', 'auto')) ? storage.get('quality', 'auto') : 'auto'; quality();
+$('quality').onchange = () => { storage.set('quality', $('quality').value); quality(); uiSound('toggle'); };
 setting('.noMouse', 'keys', false, v => { input.noMouse = v; keyLabels(); });
 function keyLabels() { const v = input.noMouse; $('abi').querySelector('kbd').textContent = v ? 'K' : 'C'; $('ult').querySelector('kbd').textContent = v ? 'L' : 'F'; }
 function updateSpeed() {

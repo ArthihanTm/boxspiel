@@ -1,5 +1,5 @@
 // Arenaansicht: Kamera in den Augen des eigenen Kämpfers, Geschosse, Flächen und Effekte.
-import { T, V, C, add, oval, band, group, bake, clamp, lerp, res } from '../art.js';
+import { T, V, C, add, oval, band, group, bake, clamp, lerp, res, outdoor } from '../art.js';
 import { photos, fitIcon } from '../props.js';
 import { makeHead } from '../boxers.js';
 import { BOXERS } from '../roster.js';
@@ -58,7 +58,9 @@ export function createView(canvas, first = []) {
   // Je Bild ein kleiner Schritt, auf schnellen Geräten mehrere
   function develop(budget = 5) {
     const end = performance.now() + budget;
+    if (!shots) return; const sunny = [outdoor.uShade.value.x, outdoor.uCloudy.value, outdoor.uNight.value]; outdoor.uShade.value.x = outdoor.uCloudy.value = outdoor.uNight.value = 0; // Bilder ohne Schatten und Nacht der Insel
     while (shots && performance.now() < end) if (shots.next().done) shots = null;
+    [outdoor.uShade.value.x, outdoor.uCloudy.value, outdoor.uNight.value] = sunny;
   }
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1.5, .08, 150), target = stains();
   // Die Arena ist der Standard. Ein anderer Ort (Battle Royale) bringt eine eigene Welt mit
@@ -157,7 +159,10 @@ export function createView(canvas, first = []) {
 
   const extra = arsenalView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }), larder = larderView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }), perks = perkView({ scene, gore, world, actors, pooled, ringWave, bump });
 
+  // Ein anderer Ort kann eigene Effekte mitbringen, die Insel tut das
+  const sparks = () => (stage3d.sparks ??= stage3d.effects?.({ scene, gore, actors, pooled, effect, ringWave, between }) ?? null);
   function onEvent(e, m, me) {
+    sparks()?.event(e, m, own);
     if (larder.event(e, m, me) || extra.event(e, m, me) || perks.event(e, m, me)) return;
     const f = m.fighters[e.who], at = f ? chestOf(e.who) : tmp.set(e.x ?? 0, e.y ?? 0, e.z ?? 0);
     switch (e.type) {
@@ -286,6 +291,7 @@ export function createView(canvas, first = []) {
       }
       if ((f.ch?.kind === 'spin' || f.ch?.kind === 'whirl') && rate(30)) { const q = Math.random() * TAU; gore.puff(tmp.set(f.x + Math.sin(q) * 2.5, f.y + 1, f.z + Math.cos(q) * 2.5), 1, { ramp: f.ch.kind === 'spin' ? DUST : [0xff4058, 0xd3122f, 0xffa0a8], x: Math.cos(q) * 6, z: -Math.sin(q) * 6, speed: .4, size: .2, life: .3, drag: 3 }); }
     });
+    sparks()?.shots(m.shots, own);
     for (const p of pools.values()) for (let i = p.used; i < p.list.length; i++) p.list[i].visible = false;
     return out;
   }
@@ -370,8 +376,9 @@ export function createView(canvas, first = []) {
     if (first) hands.worldMuzzle(cam, actors[own].muzzle);
     for (let i = fx.length; i--;) { const e = fx[i]; e.t += dt; const k = e.t / e.life; if (k >= 1) { scene.remove(e.o); e.o.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); fx.splice(i, 1); } else e.step(e.o, k); }
     if (here.arena) for (const b of BLOCKS) if (b.h > 2 && Math.random() < dt * 22) gore.puff(tmp.set(b.x + rand(.3), b.h + .4, b.z + rand(.3)), 1, { ramp: FIRE, speed: .3, y: 1.6, size: .42, life: .6, rise: 2 });
-    world.update(dt, time, kind, dir, intro, eye, calm); gore.update(dt); gore.flush(renderer, dt);
-    renderer.render(scene, cam); if (first) hands.render(renderer); prepare();
+    world.update(dt, time, kind, dir, intro, eye, calm); sparks()?.update(dt, eye, !!stage3d.outside, calm); gore.update(dt); gore.flush(renderer, dt);
+    stage3d.shadows?.(renderer, eye, actors.filter((a, i) => (a.holder.visible || i === own) && a.holder.position.distanceTo(eye) < 48).map(a => a.holder));
+    renderer.render(scene, cam); scene.matrixWorldAutoUpdate = true; if (first) { outdoor.uHand.value.x = here.arena ? 0 : 1; hands.render(renderer); outdoor.uHand.value.x = 0; } prepare();
   }
 
   function draw(m, dt, me, aim, o = {}) {
@@ -429,9 +436,13 @@ export function createView(canvas, first = []) {
     still = stage.draw(renderer, dt, pick, pose, cam.aspect, calm) ? { ...pick, ...pose } : null;
   }
 
+  // Grafikstufe der Insel. Auto beginnt am Rechner mit mittel und auf Touchgeräten mit niedrig.
+  let wish = 'auto', level = 'medium', touch = false;
+  function applyQuality(next = wish === 'auto' ? (touch ? 'low' : 'medium') : wish) { level = next; stage3d.quality?.(level); }
   let mean = 1 / 60, slow = 0, fast = 0, full = null;
   function watchSpeed(dt) { // anhaltend niedrige Bildraten senken die Auflösung
     mean += (dt - mean) * .05; slow = mean > .023 ? slow + dt : 0; fast = mean < .0178 ? fast + dt : 0; const r = renderer.getPixelRatio();
+    if (slow > 1.6 && r <= 1.01 && wish === 'auto' && level !== 'low' && stage3d.quality) { slow = 0; applyQuality('low'); return; } // erst einfachere Grafik, dann weniger Auflösung
     if (slow > 1.6 && r > .7 && full?.fixed !== true) {
       full ??= { mean, r }; slow = 0;
       // Handys im Stromsparmodus zeichnen fest mit 30 Bildern. Hilft weniger
@@ -449,10 +460,11 @@ export function createView(canvas, first = []) {
     setStage(other = null, distance = 150) {
       const next = other ?? arena; if (next === stage3d) return;
       stage3d.root.visible = false; next.root.visible = true; stage3d = next;
-      far = distance; cam.far = far; cam.updateProjectionMatrix();
+      far = distance; cam.far = far; cam.updateProjectionMatrix(); stage3d.quality?.(level);
     },
     taunt() { still = null; stage.taunt(); }, swing: i => stage.swing(i, calm), whenHit: stage.whenHit,
-    reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
+    setPanel: hands.setPanel, setQuality(v, onTouch = touch) { wish = v; touch = onTouch; applyQuality(); }, get level() { return level; },
+    reset() { stage3d.sparks?.clear(); hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
     weapon: id => images[id],
     face: id => images[WEAPONS.length + id],

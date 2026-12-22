@@ -46,7 +46,7 @@ export function makeHud(view, onPick, owned) {
   const leaf = dir => { page += dir; stock(); };
   $('pagePrev').onclick = () => leaf(-1); $('pageNext').onclick = () => leaf(1);
   const numbers = Array.from({ length: 22 }, () => ({ n: el('div', 'dmg', $('tags')), t: 0 }));
-  let sayT = 0, next = 0, splat = 0, pain = 0, mark = 0, killer = null, feed = [], ready = true, test = null;
+  let sayT = 0, next = 0, splat = 0, pain = 0, mark = 0, done = 0, killer = null, feed = [], ready = true, test = null;
 
   const from = hitDir($('hitDir'));
 
@@ -100,6 +100,7 @@ export function makeHud(view, onPick, owned) {
         if (typeof e.weapon === 'number') el('img', '', item).src = view.weapon(e.weapon); else el('em', '', item).textContent = HAZARD[e.weapon] ?? '?';
         const v = el('b', '', item); v.textContent = f.name; v.style.color = color(m, f); feed.push({ item, t: 5 }); if (feed.length > 5) feed.shift().item.remove();
         if (e.who === me) { killer = { by: e.by, how: e.how, weapon: e.weapon }; splat = 1; }
+        if (e.by === me && m.royale) done = .5; // eigenes Zeichen im Fadenkreuz
         if (e.by === me) say(MULTI[e.multi] ?? STREAK[e.streak] ?? (e.first ? 'First blood!' : `${f.name} ${HOW[e.how] ?? 'is history'}`), e.multi > 1 || STREAK[e.streak] ? 'big' : 'good', 1.6);
         else if (e.first) say('First blood!', 'mid', 1.2);
         if (e.next != null && e.by === me) say((e.last ? 'Last weapon: ' : 'New weapon: ') + WEAPONS[e.next].name, e.last ? 'big' : 'good', 1.8);
@@ -151,7 +152,7 @@ export function makeHud(view, onPick, owned) {
     });
     for (const d of numbers) { if (d.t <= 0) continue; d.t -= dt; d.y -= 62 * dt; put(d.n, 'opacity', clamp(d.t * 4).toFixed(2)); d.n.style.transform = `translate(${d.x}px,${d.y}px) translate(-50%,-50%)`; }
 
-    put($('vitals'), 'hidden', !f.alive || m.phase === 'end'); put($('arms'), 'hidden', !f.alive || m.phase === 'end'); put($('cross'), 'hidden', !f.alive || !fight); put($('cross'), '.hit', (mark -= dt) > 0);
+    put($('vitals'), 'hidden', !f.alive || m.phase === 'end'); put($('arms'), 'hidden', !f.alive || m.phase === 'end'); put($('cross'), 'hidden', !f.alive || !fight); put($('cross'), '.hit', (mark -= dt) > 0); put($('cross'), '.kill', (done -= dt) > 0);
     from.update(f, o.yaw, dt, f.alive && fight);
     put($('hp'), 'transform', `scaleX(${clamp(f.hp / (f.max ?? 100)).toFixed(3)})`); put($('hpText'), 'text', String(Math.max(0, Math.ceil(f.hp)))); put($('st'), 'transform', `scaleX(${clamp(f.st / 100).toFixed(3)})`); put($('vitals'), '.low', f.hp < .35 * (f.max ?? 100));
     for (const p of $('body').querySelectorAll('[data-bit]')) put(p, '.lost', !!(f.lost & Number(p.dataset.bit)));

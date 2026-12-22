@@ -278,11 +278,13 @@
   <button class="setting audio"><span>Sound and crowd</span><i></i></button>
   <button class="setting" id="shake"><span>Camera shake<small>Turn off for calmer menus and fights</small></span><i></i></button>
   <button class="setting" id="blood"><span>Blood and organs<small>Turn off for confetti</small></span><i></i></button>
+  <button class="setting" id="numbers"><span>Damage numbers<small>Shows how hard you hit</small></span><i></i></button>
   <button class="setting" id="touchMode"><span>Touch controls<small>Show on-screen buttons</small></span><i></i></button>
   <button class="setting touchOnly" id="aimMode"><span>Aim assist<small>Pulls gently toward enemies</small></span><i></i></button>
   <button class="setting touchOnly" id="buzzMode"><span>Vibration<small>Feel hits and kills</small></span><i></i></button>
   <button class="setting touchOnly" id="fullMode"><span>Full screen<small>Hides the browser during fights</small></span><i></i></button>
   <button class="setting noMouse"><span>Play without a mouse<small>Aims for you, arena only</small></span><i></i></button>
+  <label class="field">Island graphics<select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
   <label class="field">Aim speed<input type="range" id="speed" min=".3" max="2.5" step=".1"><output id="speedText" for="speed"></output></label>
   <button class="btn yellow wide" data-close>Done</button>
 </dialog>
@@ -351,6 +353,8 @@
       <p>Hits and time charge your ultimate. Kills restore health. Lose an arm and you swing slower. Lose both and you fight with your teeth. You get your limbs back when you respawn.</p>
       <h3><svg aria-hidden="true"><use href="assets/icons.svg#coin"/></svg>Spend your winnings</h3>
       <p>Earn a coin for each kill and a bonus for finishing in the top three. Spin for weapons or perks. Each weapon holds one perk. Duplicates can upgrade a perk to level three.</p>
+      <h3><svg aria-hidden="true"><use href="assets/icons.svg#shield"/></svg>On the island</h3>
+      <p>A cross on the crosshair is a hit, a big red one is a kill. If the screen turns purple, you are outside the zone: run. If the game stutters, set <b>Island graphics</b> to Low in Settings.</p>
     </section>
   </div>
   <button class="btn yellow wide" data-close>Got it</button>

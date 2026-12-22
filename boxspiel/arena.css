@@ -564,6 +564,7 @@ dialog p.modeHint { margin: 10px 0 0; color: #554067; font-size: .94rem; }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-weight: 650; padding: 6px 4px; }
 .field input { min-width: 0; width: 58%; }
 .field input[type=text] { padding: 9px 13px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; user-select: text; }
+.field select { padding: 7px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font: inherit; }
 .field input[type=range] { accent-color: #19bfa9; height: 30px; }
 #online[open]:has(#room:not([hidden])) {
   display: grid; grid-template-rows: minmax(0,1fr); padding-block: 16px 24px; overflow: hidden;
@@ -836,6 +837,7 @@ body[data-mode=play].captured #c { cursor: none; }
 .bar { width: 76px; height: 9px; margin: 2px auto 0; border: 2px solid var(--ink); border-radius: 6px; background: #51405f; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--c); }
 .dmg { opacity: 0; font: 400 21px Titan,sans-serif; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.noNumbers .dmg { display: none; }
 .dmg.huge { font-size: 36px; color: #ff5c6c; }
 .dmg.venom { font-size: 17px; color: #8fe04a; }
 .dmg.thorn { font-size: 17px; color: #c9e27a; }
