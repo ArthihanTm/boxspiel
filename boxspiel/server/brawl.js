@@ -6,10 +6,12 @@ import { WEAPONS, MODES, ENDS, RULES, DEFAULTS, cleanGoal, isTime, weaponId, wor
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
 import { armBots, cleanFits, tidyFits } from '../js/brawl/perks.js';
+import { trophyChange } from '../js/brawl/economy.js';
+import { canStart } from '../js/royale/arms.js';
 import { BOXERS } from '../js/roster.js';
 import { use } from '../js/brawl/place.js';
 import { seatOf } from '../js/brawl/works-skills.js';
-import { createRoyale, ROYALE } from '../js/royale/rules.js';
+import { adoptStart, createRoyale, ROYALE } from '../js/royale/rules.js';
 import { createRoyaleBot } from '../js/royale/bots.js';
 import { forPlayer, focus, concerns, slim, RATE } from '../js/royale/wire.js';
 import { createPast, delayOf } from '../js/royale/lag.js';
@@ -24,7 +26,7 @@ const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) : '') || 'Gladiator';
 
 const LATE = 20; // Sekunden: wer später dazukommt, bekommt nur eigene Kills und Aufgaben, keinen Lohn für den Platz
-const STRANGER = { id: null, owned: STARTERS.map(indexOf), kit: STARTERS.map(indexOf), fits: [], trophies: 0 };
+const STRANGER = { id: null, owned: STARTERS.map(indexOf), kit: STARTERS.map(indexOf), fits: [], fighters: [], coats: [] };
 
 export function createArena(wss, { accounts = null, grace = 45000, wait = 12000, after = 20000, royaleWait = 30000 } = {}) {
   const rooms = new Map(), tokens = new Map();
@@ -45,7 +47,7 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
   }
   function vacate(p) {
     const { room } = p, f = room.match?.fighters[p.seat];
-    settle(room, p, false); // wer geht, behält seine Kills
+    settle(room, p, false, true); // wer geht, behält seine Kills
     room.seats[p.seat] = null; tokens.delete(p.token);
     if (room.strict && f && !f.gone && room.match.phase !== 'end') { retire(room.match, p.seat); room.events.push({ type: 'left', who: p.seat }); }
   }
@@ -56,12 +58,14 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
   // --- Konten: der Server zählt selbst mit und zahlt am Ende aus ---
   const checked = !!accounts?.enabled;
   const gun = (p, id) => { const i = weaponId(id); return !checked || p.owner.owned.includes(i) ? i : p.owner.kit[0]; };
-  const look = (p, id) => { const i = skinId(id); return !checked || unlocked(i, p.owner.trophies) ? i : 0; };
+  const look = (p, id) => { const i = skinId(id); return !checked || unlocked(i, p.owner.fighters) ? i : 0; };
+  const starter = (p, id) => { const i = weaponId(id); return canStart(i) && (!checked || p.owner.owned.includes(i)) ? i : ROYALE.start; };
+  const wardrobe = p => checked ? p.owner.coats : []; // ohne Konto gibt es keine Skins
   // Ab jetzt zählt, was dieser Spieler selbst tut. late: er übernimmt einen Bot mitten im Kampf
   function track(room, p, late = false) {
     if (!checked || !room.match) return;
     const log = questLog(null, () => zoned());
-    p.tally = p.owner.id ? { id: p.owner.id, key: room.match.key, log, kills: 0, ranked: !late || room.match.t < LATE } : null;
+    p.tally = p.owner.id ? { id: p.owner.id, key: room.match.key, log, kills: 0, late, ranked: !late || room.match.t < LATE } : null;
   }
   function tally(room, news) {
     if (checked) for (const p of online(room)) if (p.tally) for (const e of news) { // nur solange jemand wirklich da ist, für einen Bot gibt es nichts
@@ -69,21 +73,28 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
       if (e.type === 'kill' && e.by === p.seat && e.who !== p.seat) p.tally.kills++;
     }
   }
-  function settle(room, p, present = true) {
+  // Trophäen gibt es nur in schnellen Kämpfen. Wer geht, wird Letzter. Wer spät einen Bot übernimmt, kann nichts verlieren,
+  // und in der Arena auch nichts gewinnen: dort reicht sonst ein guter Platz des Bots in den letzten Sekunden.
+  function trophies(room, t, spot, left) {
+    if (!room.open || !t.ranked && !room.royale) return 0;
+    const n = trophyChange(!!room.royale, left ? { won: false, place: spot.of, of: spot.of } : spot);
+    return t.late ? Math.max(0, n) : n;
+  }
+  function settle(room, p, present = true, left = false) {
     const t = p.tally, m = room.match; if (!t || !m) return;
     p.tally = null;
     const spot = placement(m, p.seat), won = m.phase === 'end' && !!m.result?.winners.includes(p.seat), ranked = present && t.ranked;
     if (ranked) t.log.finish({ won, place: spot.place }, !!room.royale);
-    accounts.settle(t.id, t.key, { won, ...spot, kills: t.kills, ranked, share: room.royale ? 2 : worth(m), day: t.log.day, quests: t.log.save.have })
-      .then(out => { if (out !== null) send(p.ws, { type: 'paid', key: t.key, ...(out ?? { failed: true }) }); });
+    accounts.settle(t.id, t.key, { won, ...spot, kills: t.kills, ranked, share: room.royale ? 2 : worth(m), day: t.log.day, quests: t.log.save.have, trophies: trophies(room, t, { won, ...spot }, left) })
+      .then(out => { if (out !== null) send(p.ws, { type: 'paid', key: t.key, ...(out ?? { failed: true }), ...(!room.open && { trophies: null }) }); }); // private Räume zeigen keine Trophäen
   }
 
   // Battle Royale: jeder sieht nur seine Umgebung
   const stateFor = (room, p) => room.royale ? forPlayer(snapshot(room.match), seatOf(room.match, focus(room.match, p.seat, p.watch))) : snapshot(room.match);
   function beginRoyale(room) {
     const seed = randomInt(2 ** 32), names = botNames(ROYALE.seats, seed);
-    const players = room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, bot: !p.ws }
-      : { name: names[i], skin: randomInt(BOXERS.length), bot: true });
+    const players = armBots(room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.start, perks: p.perks, coats: p.coats, bot: !p.ws }
+      : { name: names[i], skin: randomInt(BOXERS.length), weapon: ROYALE.start, bot: true }));
     room.match = createRoyale({ players, seed });
     room.match.key = randomBytes(6).toString('hex');
     room.match.past = createPast();
@@ -104,7 +115,7 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
       for (const p of here) send(p.ws, { type: 'seat', seat: p.seat, token: p.token });
     }
     const taken = humans(room).map(p => p.skin), looks = [...BOXERS.keys()].filter(i => !taken.includes(i)).map(i => [randomInt(1e6), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i); // Bots nehmen Figuren, die noch keiner hat
-    const players = armBots((room.strict ? online(room) : room.seats.slice(0, count)).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, perks: p.perks, bot: !p.ws }
+    const players = armBots((room.strict ? online(room) : room.seats.slice(0, count)).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, perks: p.perks, coats: p.coats, bot: !p.ws }
       : { name: names[i], skin: looks.pop(), weapon: randomInt(WEAPONS.length), bot: true }));
     room.match = createBrawl({ ...options, players, seed });
     room.match.key = randomBytes(6).toString('hex'); // damit ein Sieg nur einmal ausgezahlt wird
@@ -155,12 +166,12 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
     }
     const seat = room.seats.findIndex(p => !p);
     const p = { token: randomBytes(24).toString('hex'), seat, room, ws, owner, name: cleanName(msg.name), perks: tidyFits(checked ? owner.fits : msg.perks), input: { b: 0 } };
-    p.skin = look(p, msg.skin); p.weapon = gun(p, msg.weapon);
+    p.skin = look(p, msg.skin); p.weapon = gun(p, msg.weapon); p.start = starter(p, msg.start); p.coats = wardrobe(p);
     room.seats[seat] = p; ws.player = p; tokens.set(p.token, p);
     send(ws, { type: 'seat', seat, token: p.token });
     const f = room.match?.fighters[seat];
     if (f && !room.strict) { // Nachzügler übernehmen einen Bot, ohne Bots warten sie auf den nächsten Kampf
-      reskin(f, p.skin); room.match.fits[seat] = cleanFits(p.perks); Object.assign(f, { bot: false, name: p.name, pick: p.weapon, before: f.kills }); track(room, p, true);
+      reskin(f, p.skin); room.match.fits[seat] = cleanFits(p.perks); Object.assign(f, { bot: false, name: p.name, pick: p.weapon, before: f.kills, coats: p.coats }); if (room.royale) adoptStart(f, p.start); track(room, p, true);
       send(ws, { type: 'start', state: stateFor(room, p), late: true });
     }
     info(room);
@@ -218,7 +229,7 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
     if (msg.type === 'resume') {
       const back = tokens.get(msg.token);
       if (!back || back.ws || checked && ws.owner && back.owner.id && back.owner.id !== ws.owner.id) return error('expired'); // der Platz gehört dem Konto
-      if (ws.owner) { back.owner = ws.owner; back.weapon = gun(back, back.weapon); if (!back.room.match) { back.skin = look(back, back.skin); back.perks = tidyFits(back.owner.fits); } }
+      if (ws.owner) { back.owner = ws.owner; back.weapon = gun(back, back.weapon); if (!back.room.match) { back.skin = look(back, back.skin); back.perks = tidyFits(back.owner.fits); back.start = starter(back, back.start); back.coats = wardrobe(back); } }
       return comeBack(ws, back);
     }
     if (msg.type === 'join') {

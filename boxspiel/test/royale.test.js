@@ -13,7 +13,7 @@ import { WEAPONS } from '../js/brawl/weapons.js';
 import { makeRng } from '../js/rng.js';
 
 const DT = 1 / 60, none = () => {};
-const crowd = n => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, skin: i % 4, weapon: 5, bot: true }));
+const crowd = n => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, skin: i % 4, bot: true }));
 const run = (m, seconds, input = () => ({ move: [0, 0] })) => {
   const all = [];
   for (let t = 0; t < seconds; t += DT) all.push(...step(m, m.fighters.map((f, i) => input(f, i)), DT));

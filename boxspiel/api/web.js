@@ -1,4 +1,4 @@
-// Konten und Spielstand auf Vercel. vercel.json leitet /api/auth/* und /api/game/* hierher.
+// Konten und Spielstand auf Vercel. vercel.json leitet /api/auth/*, /api/game/* und /api/pay/* hierher.
 import { createServer } from 'node:http';
 import { createAccounts, originalUrl } from '../server/accounts.js';
 

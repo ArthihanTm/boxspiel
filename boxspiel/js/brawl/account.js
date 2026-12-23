@@ -41,7 +41,7 @@ export function account({ apply, changed }) {
           if (cache) { storage.set('account', null); location.reload(); }
           me.mode = 'local'; return;
         }
-        Object.assign(me, { mode: 'server', info: data.account, offers: data.offers });
+        Object.assign(me, { mode: 'server', info: data.account, offers: data.offers, pay: data.pay });
         if (old) storage.set('moved', true); // der alte Stand bleibt liegen, wird aber nie noch einmal geschickt
         if (data.imported) me.moved = data.imported;
       } catch (e) {

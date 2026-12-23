@@ -181,7 +181,7 @@ export function makeHud(view, onPick, owned) {
       put($('perkImg'), 'src', view.perk(p));
       put($('perkImg'), 'title', `${PERKS[p].name} · ${perkText(p, f.lv)}`);
     }
-    put($('weaponImg'), 'src', view.weapon(f.weapon)); put($('weaponName'), 'text', w.name + (f.pig ? ` +${f.pig * 10}%` : '') + (w.id === 'washer' ? ` ${socksOf(f)}/6` : '')); put($('abiName'), 'text', w.abi.name); put($('ultName'), 'text', w.ult.name); put($('arms'), '--c', w.color);
+    put($('weaponImg'), 'src', view.weapon(f.weapon, f.coats)); put($('weaponName'), 'text', w.name + (f.pig ? ` +${f.pig * 10}%` : '') + (w.id === 'washer' ? ` ${socksOf(f)}/6` : '')); put($('abiName'), 'text', w.abi.name); put($('ultName'), 'text', w.ult.name); put($('arms'), '--c', w.color);
     const auto = !!w.abi.passive, cd = auto ? 0 : f.cd; put(document.body, '.passive', auto); // wirkt von selbst, also keine Taste und keine Abklingzeit
     put($('abi'), '--k', (1 - clamp(cd / (w.abi.cd || 1))).toFixed(2)); put($('abi'), '.ready', !cd && !f.mute); put($('abi'), '.muted', !!f.mute); put($('ult'), '.muted', !!f.mute); put($('abiTime'), 'text', cd ? String(Math.ceil(cd)) : auto && f.orbit ? String(f.orbit) : '');
     const full = f.ult >= 100; put($('ult'), '--k', (f.ult / 100).toFixed(2)); put($('ult'), '.ready', full && !f.mute); put($('ultTime'), 'text', full ? '' : Math.floor(f.ult) + '%');
@@ -189,7 +189,7 @@ export function makeHud(view, onPick, owned) {
       // Auf Touchgeräten sind die Anzeigen gleichzeitig die Tasten.
       const ability = $('touchAbility'), ult = $('touchUlt');
       put($('touchLock'), 'aria-pressed', o.target != null);
-      put($('touchWeapon'), 'src', view.weapon(f.weapon));
+      put($('touchWeapon'), 'src', view.weapon(f.weapon, f.coats));
       put(ability, 'disabled', auto);
       put(ability.lastElementChild, 'text', auto ? 'Passive' : w.abi.hold ? 'Scope' : 'Ability');
       put(ability.firstElementChild, 'text', cd ? Math.ceil(cd) + 's' : auto && f.orbit ? String(f.orbit) : '');

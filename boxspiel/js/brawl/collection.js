@@ -1,5 +1,6 @@
 // Geld, Waffen und Perks der Arena. Neues gibt es nur an den Automaten, Geld nur für Kämpfe.
 import { WEAPONS, RARITY, STARTERS, SORTED, indexOf } from './weapons.js';
+import { exclusive } from './economy.js';
 import { PERKS, LEVELS, PERK_COST, REFUND, perkIndex, drawPerk } from './perks.js';
 
 export const COST = 50;
@@ -48,11 +49,12 @@ export function loadout(state, saved, first = -1) {
   return [...new Set([...old.filter(i => i >= 0 && i < WEAPONS.length && owns(state, i)), ...ownedList(state)])].slice(0, KIT);
 }
 
+export const SLOTS = SORTED.filter(i => !exclusive(i)); // was der Automat hergibt
 // Erst die Stufe nach ihren Prozenten, dann jede Waffe der Stufe gleich wahrscheinlich
 export function draw(rng = Math.random) {
   let x = rng() * Object.values(RARITY).reduce((n, r) => n + r.odds, 0), tier = 'common';
   for (const [id, r] of Object.entries(RARITY)) { tier = id; if ((x -= r.odds) < 0) break; }
-  const pool = SORTED.filter(i => WEAPONS[i].rarity === tier);
+  const pool = SLOTS.filter(i => WEAPONS[i].rarity === tier);
   return pool[Math.floor(rng() * pool.length)];
 }
 export function roll(state, rng = Math.random) {

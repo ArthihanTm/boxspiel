@@ -169,9 +169,12 @@ export const batched = {
   ink: lines => bundle('ink' + lines, () => copy(ink(null), lines && { FADING: 1 }, lines && { uLines: { value: new T.Vector2(...lines) } })),
 };
 // Dieselben Farben mit oder ohne Licht im Freien. Fertig übersetzte Fassungen merkt sich Three.js.
+// Eigene Fassungen der Farbe, etwa Skins, wechseln mit
+const followers = new Set();
+export const follow = m => { followers.add(m); return m; };
 export function goOutside(on) {
   if (on === outside) return; outside = on;
-  for (const m of [...palette.values(), ...outlines.values()]) { if (on) m.defines.ISLAND = 1; else delete m.defines.ISLAND; m.needsUpdate = true; }
+  for (const m of [...palette.values(), ...outlines.values(), ...followers]) { if (on) m.defines.ISLAND = 1; else delete m.defines.ISLAND; m.needsUpdate = true; }
 }
 
 export function group(parent, pos = [0, 0, 0]) {

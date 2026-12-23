@@ -69,3 +69,6 @@ export const STRIDE = 1.26, TOUGH = .48; // auf offenem Feld laufen Nahkämpfer 
 // Voodoo Doll trifft von selbst durch jede Wand, die anderen brauchen eine Menge auf engem Raum.
 const UNFIT = new Set(['wood', 'voodoo', 'baguette', 'goose', 'roo', 'mirror', 'zombie']);
 export const inChests = i => !UNFIT.has(WEAPONS[i].id);
+// Womit man selbst starten darf: höchstens Rare und nichts, was nicht auch in Truhen liegt. Die Holzaxt geht immer.
+const EARLY = new Set(['common', 'uncommon', 'rare']);
+export const canStart = i => WEAPONS[i]?.id === 'wood' || !!WEAPONS[i] && EARLY.has(WEAPONS[i].rarity) && inChests(i);

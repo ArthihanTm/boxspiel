@@ -6,6 +6,7 @@ import { weapon, paw, stump } from './models.js';
 import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, riding, stuffed, swinging, present } from './grip.js';
 import { size, rollWay } from './sim.js';
 import { WEAPONS } from './weapons.js';
+import { coatOf } from './economy.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), axis = V(), ease = x => x * x * (3 - 2 * x);
 const ARM = { '1': 1, '-1': 2 }, LEG = { '1': 4, '-1': 8 }, EYE = { '1': 16, '-1': 32 }; // k = 1 ist die eigene linke Seite
@@ -15,8 +16,9 @@ export function gladiator(scene) {
   let actor, held, phase = 0, speed = 0, hurt = 0, yaw = null, lean = 0, side = 0, big = 1, crouch = 0, lastHp = 100, ride = 0, fill = 1, sail = 0, bloat = 0, wag = 0;
   const muzzle = V(), chest = V();
 
-  function outfit(skin, w) {
-    if (actor && actor === actors.get(skin) && held === arms.get(w)) return;
+  function outfit(skin, w, coats) {
+    const coat = coatOf(coats, w), gun = coat < 0 ? w : w + '/' + coat;
+    if (actor && actor === actors.get(skin) && held === arms.get(gun)) return;
     if (!actors.has(skin)) {
       const a = makeBoxer(holder, skin, paw);
       a.stumps = {};
@@ -34,8 +36,8 @@ export function gladiator(scene) {
     actor?.root.removeFromParent();
     actor = actors.get(skin);
     if (!actor.root.parent) holder.add(actor.root);
-    if (!arms.has(w)) arms.set(w, weapon(holder, w));
-    held = arms.get(w);
+    if (!arms.has(gun)) arms.set(gun, weapon(holder, w, coat));
+    held = arms.get(gun);
     actor.body.add(held);
   }
 
@@ -157,7 +159,7 @@ export function gladiator(scene) {
     holder.visible = f.alive || !!dead;
     if (!holder.visible) { yaw = null; return; }
     if (dead) f = { ...f, ...dead.f, vx: 0, vz: 0, air: false, act: null, ch: null, stun: 0, alive: true, safe: 0, lost: dead.lost };
-    outfit(f.skin, f.weapon);
+    outfit(f.skin, f.weapon, f.coats);
     const { root, body, head, pivot, eyes, smile, surprised } = actor;
     if (f.hp < lastHp - 2) hurt = 1;
     lastHp = f.hp; hurt *= Math.exp(-5 * dt);

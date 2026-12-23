@@ -56,7 +56,7 @@ export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', ti
   if (mode === 'crown') m.crown = { x: 0, z: 0, by: -1 };
   m.fighters = players.slice(0, seats).map((p, i) => ({
     id: i, name: p.name, skin: p.skin ?? 0, weapon: mode === 'ladder' ? m.ladder[0] : weaponId(p.weapon), home: null, pick: null, bot: !!p.bot, team: mode === 'team' ? i % 2 : i,
-    kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, gone: false, swing: 0, ...fresh(),
+    kills: 0, deaths: 0, score: 0, lives: mode === 'lives' ? m.goal : 0, parts: 0, out: false, gone: false, swing: 0, ...(p.coats?.length && { coats: p.coats }), ...fresh(),
   }));
   for (const f of m.fighters) {
     f.hp = f.max = Math.round(BASE * stats(f).hp * health);

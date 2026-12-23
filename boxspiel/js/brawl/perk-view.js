@@ -41,7 +41,7 @@ export function perkView({ scene, gore, world, actors, pooled, ringWave, bump })
     },
     // viewer: durch wessen Augen man schaut. Lose Arme leuchten nur für den, der sie anlegen kann.
     zone(z, time, rate, viewer) {
-      const y = groundAt(z.x, z.z, 1), left = z.time - z.t, pop = Math.max(.01, clamp(Math.min((z.t + .01) * 6, left * 3)));
+      const y = z.y ?? groundAt(z.x, z.z, 1), left = z.time - z.t, pop = Math.max(.01, clamp(Math.min((z.t + .01) * 6, left * 3)));
       switch (z.kind) {
         case 'blood': { const o = pooled('perk-blood', puddle), tone = gore.on ? 0xb10d2c : 0x35b8c8; o.position.set(z.x, y + .014 + (z.id % 7) * .001, z.z); o.rotation.y = z.id; o.scale.set(z.r * pop, 1, z.r * pop); o.children.slice(0, 5).forEach(m => m.material.color.set(tone)); return true; }
         case 'limb': {
@@ -52,9 +52,9 @@ export function perkView({ scene, gore, world, actors, pooled, ringWave, bump })
           const big = z.skin === 3, o = pooled('perk-candy' + z.skin + z.what, () => big ? gift(z.what === 'ult' ? 0x8a5cf0 : 0xff5a6e) : candy(SWEET[z.skin])), fall = z.t < 0 ? -z.t * 16 : 0;
           o.position.set(z.x, y + .42 + fall + (fall ? 0 : .07 * Math.sin(time * 4 + z.id)), z.z); o.rotation.set(fall ? time * 5 : .25, time * 2 + z.id, 0); o.scale.setScalar(fall ? 1 : pop); const r = pooled('perk-ring', ring); r.position.set(z.x, y + .03, z.z); r.material.color.set(z.what === 'ult' ? 0xb98bff : 0xff8fb5); r.scale.setScalar(big ? 1.5 : 1); return true;
         }
-        case 'rope': { const o = pooled('perk-rope', rope), dx = z.x2 - z.x, dz = z.z2 - z.z; o.position.set((z.x + z.x2) / 2, z.y ?? 0, (z.z + z.z2) / 2); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.set(Math.hypot(dx, dz) / 4, pop, pop); return true; }
+        case 'rope': { const o = pooled('perk-rope', rope), dx = z.x2 - z.x, dz = z.z2 - z.z; const dy = (z.y2 ?? y) - y; o.position.set((z.x + z.x2) / 2, (z.y ?? 0) + dy / 2, (z.z + z.z2) / 2); o.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), 'YXZ'); o.scale.set(Math.hypot(dx, dz) / 4, pop, pop); return true; }
         case 'grenade': { const o = pooled('perk-bomb', bomb), fall = z.t < 0 ? -z.t * 16 : 0; o.scale.setScalar(1.35); o.position.set(z.x, y + .3 + fall, z.z); o.rotation.set(.3, time * 3, .2); fuse(o, left, time); danger(z, y, time); return true; }
-        case 'corpse': danger(z, y, time); gore.puff(tmp.set(z.x + rand(.4), .3, z.z + rand(.4)), 1, { ramp: FIRE, speed: 2, size: .25, life: .3 }); return true;
+        case 'corpse': danger(z, y, time); gore.puff(tmp.set(z.x + rand(.4), y + .3, z.z + rand(.4)), 1, { ramp: FIRE, speed: 2, size: .25, life: .3 }); return true;
       }
       return false;
     },
@@ -70,7 +70,7 @@ export function perkView({ scene, gore, world, actors, pooled, ringWave, bump })
       if (e.type === 'boom' && ['potato', 'grenade', 'corpse'].includes(e.kind)) {
         tmp.set(e.x, e.y + .4, e.z); gore.puff(tmp, 26, { ramp: FIRE, speed: 6, size: .6, life: .5, drag: 4, rise: 1.5 }); gore.puff(tmp, 8, { ramp: SMOKE, speed: 3, size: .5, life: .8 });
         if (e.kind === 'corpse') { gore.spray(tmp, 90, 8, { y: .6 }); if (gore.on) for (const p of ['meat', 'bone', 'liver']) gore.chunk(p, -1, tmp.clone(), 5, { y: 6 }); }
-        ringWave(e.x, 0, e.z, e.r, 0xff9a3c); gore.stamp(e.x, e.z, e.r, 'burn'); bump(.6, tmp); return true;
+        ringWave(e.x, Math.max(0, e.y - (e.kind === 'potato' ? 1 : .4)), e.z, e.r, 0xff9a3c); gore.stamp(e.x, e.z, e.r, 'burn'); bump(.6, tmp); return true;
       }
       if (e.type !== 'perk') return false;
       const at = actors[e.who].chest, sparkle = (ramp, n = 18) => gore.puff(at, n, { ramp, speed: 4, size: e.who === me ? .08 : .15, life: .5, grow: false });

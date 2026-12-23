@@ -11,6 +11,7 @@ import { V } from '../art.js';
 import { createRoyale, ROYALE, STAGES, ITEMS, POUCHES, SUPPLY, choice, hotspot, missing } from './rules.js';
 import { ARMS } from './arms.js';
 import { createRoyaleBot } from './bots.js';
+import { armBots } from '../brawl/perks.js';
 import { ROYALE_PLACE } from './place.js';
 import { makeRoyaleStage, goodModel } from './scene.js';
 import { SEE, focus, passing, unpack } from './wire.js';
@@ -112,9 +113,9 @@ export function royaleClient({ view, hud, choose, grab }) {
     // Schüsse hört man leise auch von weit her
     carries: (e, far) => e.type === 'attack' && far < SEE && ARMS[e.weapon]?.atk.kind === 'ray',
     // Spiel gegen 24 Bots
-    solo({ name, skin, level = 'mittel' }) {
+    solo({ name, skin, weapon, perks, coats, level = 'mittel' }) {
       const seed = Math.floor(Math.random() * 2 ** 32), names = botNames(ROYALE.seats, seed);
-      const players = [{ name, skin }, ...Array.from({ length: ROYALE.seats - 1 }, (_, i) => ({ name: names[i], skin: (skin + 1 + i) % BOXERS.length, bot: true }))];
+      const players = armBots([{ name, skin, weapon, perks, coats }, ...Array.from({ length: ROYALE.seats - 1 }, (_, i) => ({ name: names[i], skin: (skin + 1 + i) % BOXERS.length, weapon: ROYALE.start, bot: true }))]);
       const match = createRoyale({ players, seed });
       return { match, bots: players.map((p, i) => (p.bot ? createRoyaleBot(level, seed + i) : null)) };
     },
@@ -138,8 +139,8 @@ export function royaleClient({ view, hud, choose, grab }) {
       shieldBar.style.transform = `scaleX(${Math.min(1, (f.armor ?? 0) / 100).toFixed(3)})`; shield.hidden = !f.alive;
       slots.hidden = !f.alive || f.out;
       cells.forEach((c, i) => {
-        const w = f.bag?.[i] ?? -1;
-        if (c.w !== w) { c.w = w; c.img.hidden = w < 0; if (w >= 0) { c.img.src = view.weapon(w); c.d.style.setProperty('--r', RARITY[WEAPONS[w].rarity].color); } else c.d.style.removeProperty('--r'); }
+        const w = f.bag?.[i] ?? -1, src = w < 0 ? '' : view.weapon(w, f.coats);
+        if (c.w !== w || c.src !== src) { c.w = w; c.src = src; c.img.hidden = w < 0; if (w >= 0) { c.img.src = src; c.d.style.setProperty('--r', RARITY[WEAPONS[w].rarity].color); } else c.d.style.removeProperty('--r'); }
         c.d.classList.toggle('on', f.slot === i); c.d.classList.toggle('empty', w < 0);
       });
       if (f.kit) pouches.forEach((c, i) => { // zeigt, was die Taste als Nächstes benutzt

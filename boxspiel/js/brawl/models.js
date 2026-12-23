@@ -1,4 +1,5 @@
 // Waffen, Pfoten, Innereien und abgetrennte Teile im gemeinsamen Cartoon-Stil.
+import { wearCoat } from './coats.js';
 import { T, V, C, add, oval, rbox, tube, band, line, group, bake, starShape, profile } from '../art.js';
 import { BOXERS } from '../roster.js';
 import { makeHead, shoe, shorts } from '../boxers.js';
@@ -330,9 +331,10 @@ export const ammo = {
   orb(p) { const g = group(p); oval(g, 0xd8f4ff, [0, 0, 0], [.32, .32, .32], 2, 16); for (let i = 0; i < 3; i++) turned(add(g, new T.TorusGeometry(.48, .03, 6, 24), 0x7ab8ff, undefined, undefined, 1.2), i * 1.05, i * .8); return bake(g); },
 };
 const templates = new Map();
-export function weapon(parent, id) {
-  const key = 'weapon' + id;
-  if (!templates.has(key)) { const root = new T.Group(); builders[WEAPONS[id].id](group(root)); templates.set(key, Object.assign(bake(root), { name: WEAPONS[id].id })); }
+// coat: Nummer des Skins aus economy.js oder -1
+export function weapon(parent, id, coat = -1) {
+  const key = 'weapon' + id + '/' + coat;
+  if (!templates.has(key)) { const root = new T.Group(); builders[WEAPONS[id].id](group(root)); templates.set(key, Object.assign(bake(root), { name: WEAPONS[id].id })); if (coat >= 0) wearCoat(root, coat); }
   const copy = templates.get(key).clone(); parent.add(copy); return copy;
 }
 
@@ -348,8 +350,8 @@ const ICONS = {
   gnome: [.23, 1.03, .39], duck: [.12, 1.02, .15], shark: [.14, 1.19, .25],
   laser: [.12, 1.28, .21], snow: [.13, 1.03, .36], saw: [.25, 1.38, .69],
 };
-export function iconModel(scene, id) {
-  const w = weapon(scene, id), name = WEAPONS[id].id;
+export function iconModel(scene, id, coat) {
+  const w = weapon(scene, id, coat), name = WEAPONS[id].id;
   const angles = ICONS[name] ?? (GUNS.has(name) ? [.17, 1.26, .52] : [.1, .23, -.49]);
   w.rotation.set(...angles, 'ZYX');
   fitIcon(w);

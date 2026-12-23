@@ -19,6 +19,7 @@ import { lift } from './circus-skills.js';
 import { gadgetView } from './gadget-view.js';
 import { perkView } from './perk-view.js';
 import { PERKS } from './perks.js';
+import { SKINS, coatOf } from './economy.js';
 import { perkModel } from './perk-icons.js';
 import { BLOCKS, R, SEATS, attackOf, rollWay, size } from './sim.js';
 import { muzzle } from './skills.js';
@@ -48,7 +49,9 @@ export function createView(canvas, first = []) {
     ...WEAPONS.map((_, i) => s => iconModel(s, i)),
     ...BOXERS.map(portrait),
     ...PERKS.map(p => s => perkModel(s, p.id)),
+    ...SKINS.map((k, n) => s => iconModel(s, indexOf(k.weapon), n)),
   ];
+  const PERK = WEAPONS.length + BOXERS.length, SKIN = PERK + PERKS.length;
   // Das Menü wartet nicht auf die 70 Vorschaubilder. Bis eines fertig ist, steht
   // ein leeres Bild mit eigener Nummer an seiner Stelle und wird dann ersetzt.
   const images = builders.map((_, i) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E#${i}`);
@@ -97,7 +100,7 @@ export function createView(canvas, first = []) {
     const o = p.list[p.used++]; o.visible = true; return o;
   }
   const models = {
-    pizza: () => weapon(scene, 7), duck: () => weapon(scene, 8), axe: () => weapon(scene, 1), hook: () => weapon(scene, 4), bone: () => boneShot(scene), shield: () => weapon(scene, indexOf('shield')),
+    pizza: () => weapon(scene, indexOf('pizza')), duck: () => weapon(scene, indexOf('duck')), axe: () => weapon(scene, indexOf('axe')), hook: () => weapon(scene, indexOf('hook')), bone: () => boneShot(scene), shield: () => weapon(scene, indexOf('shield')),
     ...Object.fromEntries(Object.entries(ammo).map(([k, make]) => [k, () => make(scene)])),
     blade: () => { const g = group(scene); for (let i = 0; i < 3; i++) add(g, new T.ConeGeometry(.12, .62, 4), 0xffb14d, [Math.sin(i / 3 * TAU) * .26, 0, Math.cos(i / 3 * TAU) * .26], [1, 1, .3], 2).rotation.set(Math.PI / 2, 0, -i / 3 * TAU); return bake(g); },
   };
@@ -242,7 +245,7 @@ export function createView(canvas, first = []) {
     for (const s of m.shots) {
       if (s.by === own && s.t < .06) { if (['axe', 'hook', 'shield', 'ball', 'bigball', 'plunger'].includes(s.kind)) out.add(s.by); continue; } // nicht direkt vor der Nase auftauchen
       if (s.kind === 'plunger' || (s.kind === 'ball' || s.kind === 'bigball') && s.t < .55) out.add(s.by);
-      if (gadget.shot(s, time, rate, own, m) || extra.shot(s, time, rate) || larder.shot(s, time, rate) || perks.shot(s, time, rate)) continue;
+      if (gadget.shot(s, time, rate, own, m) || extra.shot(s, time, rate, m.fighters[s.by]?.coats) || larder.shot(s, time, rate) || perks.shot(s, time, rate)) continue;
       const o = pooled(s.kind, models[s.kind]), spin = time * 17 + s.id; o.position.set(s.x, s.y, s.z); const yaw = Math.atan2(s.vx, s.vz);
       if (s.kind === 'pizza') { o.position.y -= .25; o.rotation.set(.35, spin, 0); if (rate(20)) gore.puff(o.position, 1, { ramp: [0xffe9a0, 0xffc139, 0xff8b4d], speed: .4, size: .09, life: .3 }); }
       else if (s.kind === 'axe') { o.rotation.set(0, yaw, 0); o.rotateX(spin * 1.2); o.rotateY(-Math.PI / 2); out.add(s.by); }
@@ -450,7 +453,7 @@ export function createView(canvas, first = []) {
     if (!lobby || needsResize()) { resize(true); still = null; }
     prepare();
     // Bei reduzierter Bewegung bleibt die Bühne zwischen zwei Eingaben stehen.
-    if (calm && still && still.skin === pick.skin && still.weapon === pick.weapon &&
+    if (calm && still && still.skin === pick.skin && still.weapon === pick.weapon && String(still.coats) === String(pick.coats) &&
         still.turn === pose.turn && still.x === pose.x && still.y === pose.y && still.w === pose.w && still.h === pose.h) return;
     still = stage.draw(renderer, dt, pick, pose, cam.aspect, calm) ? { ...pick, ...pose } : null;
   }
@@ -485,9 +488,11 @@ export function createView(canvas, first = []) {
     setPanel: hands.setPanel, setQuality(v, onTouch = touch) { wish = v; touch = onTouch; applyQuality(); }, get level() { return level; }, get zoom() { return mag; },
     reset() { stage3d.sparks?.clear(); hands.reset(); circus.reset(); gadget.reset(); mag = 1; rise = 0; gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
-    weapon: id => images[id],
+    // coats: angelegte Skins, damit das Bild zur Waffe in der Hand passt
+    weapon(id, coats) { const n = coatOf(coats, id); return images[n < 0 ? id : SKIN + n]; },
+    skin: n => images[SKIN + n],
     face: id => images[WEAPONS.length + id],
-    perk: i => images[WEAPONS.length + BOXERS.length + i],
+    perk: i => images[PERK + i],
     veiled: (m, me, i) => !!gadget.veil(m, me, m.fighters[i]), soaked: m => gadget.soaked(m),
     setShake(on) { calm = !on; }, setBlood(on) { gore.set(on); stage.setBlood(on); },
   };

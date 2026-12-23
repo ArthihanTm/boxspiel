@@ -6,6 +6,7 @@ import { CREATURES, flap } from '../creatures.js';
 import { weapon, paw, stump } from './models.js';
 import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, riding, stuffed, swinging } from './grip.js';
 import { WEAPONS } from './weapons.js';
+import { coatOf } from './economy.js';
 import { rollWay } from './sim.js';
 import { here } from './place.js';
 
@@ -47,7 +48,7 @@ export function makeHands() {
   // Stützpunkte einer Waffe, um zu sehen, ob sie hinter einer Karte am Bildrand steckt
   const samples = new Map(), spot = V();
   function points(id) {
-    if (samples.has(id)) return samples.get(id); const w = arms.get(id), list = [], back = w.matrixWorld.clone().invert();
+    if (samples.has(id)) return samples.get(id); const w = held, list = [], back = w.matrixWorld.clone().invert();
     w.traverse(o => { const p = o.isMesh && o.geometry.attributes.position; if (p) for (let i = 0, n = Math.max(1, Math.floor(p.count / 500)); i < p.count; i += n) list.push(V().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(back)); });
     samples.set(id, list); return list;
   }
@@ -147,8 +148,9 @@ export function makeHands() {
     if (last !== f.weapon) {
       last = f.weapon; raise = 1;
       held?.removeFromParent();
-      if (!arms.has(last)) arms.set(last, weapon(rig, last));
-      held = arms.get(last);
+      const coat = coatOf(f.coats, last), gun = coat < 0 ? last : last + '/' + coat;
+      if (!arms.has(gun)) arms.set(gun, weapon(rig, last, coat));
+      held = arms.get(gun);
       if (!held.parent) rig.add(held);
     }
     raise *= Math.exp(-9 * dt);

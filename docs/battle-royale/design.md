@@ -9,9 +9,9 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 - 25 Spieler pro Runde. Die Schnellsuche funktioniert wie in der Arena; nach etwa 30 Sekunden füllen Bots die leeren Plätze.
 - Solo-Runde gegen 24 Bots.
 - Absprung mit Gleiten; mit Sprint stürzt man schneller.
-- Alle starten mit der Holzaxt. Truhen geben eine von 36 Waffen (seltener Stufe für Stufe), dazu Snacks (Heilung) und Schildstücke. Es gibt 3 Waffenplätze.
+- Alle starten mit ihrer Startwaffe (siehe unten), Bots mit der Holzaxt. Truhen geben eine von 43 Waffen (seltener Stufe für Stufe), dazu Snacks (Heilung) und Schildstücke. Es gibt 3 Waffenplätze.
 - 200 HP plus bis zu 100 Schild.
-- Bis 6:00 kommt man nach dem Tod nach 5 Sekunden aus der Luft zurück, ohne Beute. Danach ist jeder Tod endgültig, und Ausgeschiedene schauen anderen zu.
+- Bis 6:00 kommt man nach dem Tod nach 5 Sekunden aus der Luft zurück, nur mit der Startwaffe. Danach ist jeder Tod endgültig, und Ausgeschiedene schauen anderen zu.
 - Die Zone schrumpft in 6 Stufen; eine Runde dauert etwa 8 bis 10 Minuten.
 - Arena-Events laufen in einem Gebiet der Insel, nicht überall.
 - Münzen: doppelt so viele wie in der Arena, pro Kill und als Bonus für die besten zehn Plätze. Wer ausscheidet, bekommt sie sofort und darf gehen.
@@ -68,6 +68,13 @@ Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgel�
 - Pfanne, Pömpel, Schild, Kaktus und Magnet werfen etwas, statt zuzuschlagen.
 - Ultimates, die in der Arena alle treffen, wirken hier nur im Umkreis von 24 m.
 - Nicht in Truhen: Startaxt, Voodoo-Puppe, Baguette, Gans, Känguru, Spiegel und Zombie. Sie brauchen den engen Ring.
+
+## Startwaffe und Perks
+
+- Zur Wahl stehen eigene Waffen bis Selten, die auch in Truhen liegen (`canStart` in `arms.js`), sonst die Holzaxt. Sie liegt im Fach `own`, fällt beim Tod nicht zu Boden und ist nach dem Neustart wieder da. Wer sie gegen eine Fundwaffe tauscht, lässt sie wie jede andere liegen und bekommt sie beim nächsten Leben zurück.
+- Ein Perk hängt an seiner Waffe, egal ob Startwaffe oder Fund. Bots tragen nur Perks, wenn ein Mensch welche mitbringt.
+- Unverändert übernommen: Sharpened, Light, Quick Hands, Vampire, Heavy, Bonesaw, Sauce, Adrenaline, Hype, Chicken, Meat, Grudge, Encore, Loan, Nine Lives und Headless. An die Insel angepasst: Slip, Parts, Sender, Corpse, Piñata, Rope, Crowd, Potato, Laugh (Höhe des Bodens, Reichweite) und Final Form (die Uhr läuft erst nach der Landung).
+- `test/royale-perks.test.js` hat für jeden der 26 Perks einen Beweis.
 
 ## Figuren mit eigener Regel
 
@@ -158,3 +165,12 @@ Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle 
 - `settled` merkt sich abgerechnete Kämpfe. Online ist der Beleg die zufällige Kennung des Kampfs, bei Bots eine vom Browser. Gezählt werden nur Ereignisse, während der Spieler wirklich verbunden ist.
 - Im Browser kennt `account.js` drei Zustände: `local` (Server ohne Datenbank), `server` und `down`. In `down` wird nichts gutgeschrieben, auch nicht zum Schein.
 - Geht der Spielserver mitten im Kampf verloren, ist dieser Kampf nicht abgerechnet.
+
+## Trophäen, Geschenke und Shop
+
+- Alle Werte stehen in `js/brawl/economy.js`, das Browser und Server laden. Entscheiden darf nur der Server (`progress.js`), der Browser schickt höchstens die Nummer einer Stufe oder eines Angebots.
+- Trophäen gibt es nur in offenen Räumen (`room.open`). Der Platz zählt am Ende der Runde. Wer geht, ist Letzter. Wer nur die Verbindung verliert und nicht zurückkommt, behält den Platz, den er wirklich hatte.
+- Tageswechsel ist Mitternacht in Zürich, auch an den Tagen der Zeitumstellung.
+- Angebote entstehen aus dem Datum und sind für alle gleich. Was jemand schon besitzt, wird durch das nächste aus derselben Reihe ersetzt. Der Preis steht nie in der Anfrage.
+- Skins malt `coats.js` im Shader über das fertige Modell, die Form bleibt gleich. Der Server prüft beim Beitreten, ob der Skin dem Spieler gehört.
+- Käufe: `payments.js` rechnet nach jeder Nachricht aus, wie viele Edelsteine ein Kauf gerade wert ist, und bucht nur den Unterschied. Deshalb sind doppelte und vertauschte Nachrichten egal. Sind Edelsteine aus einer Rückzahlung schon ausgegeben, sperrt `pay_block` weitere Käufe, das Guthaben wird nie negativ.

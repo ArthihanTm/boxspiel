@@ -2,12 +2,10 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { findPostgres, startPostgres } from '../tools/pg.js';
-import { openDb, migrate } from '../server/db.js';
+import { accounts, balanced, base, browser, close, codes, guest, id, logs, now, open, player, rich, seat, server, skip, travel, url } from '../tools/account-kit.js';
+
 import { createAccounts, originalUrl, settings } from '../server/accounts.js';
 import { mailer } from '../server/mail.js';
 import { arenaServer } from '../server.js';
@@ -15,48 +13,7 @@ import { WEAPONS, STARTERS, indexOf } from '../js/brawl/weapons.js';
 import { PERKS } from '../js/brawl/perks.js';
 import { pickFor, dayOf, zoned } from '../js/brawl/quests.js';
 
-const skip = !process.env.TEST_DATABASE_URL && !findPostgres() && 'Kein PostgreSQL gefunden (PG_BIN oder TEST_DATABASE_URL setzen)';
-let own, folder, url, accounts, server, base; const codes = new Map(), logs = [], sockets = [];
-let shift = 0; const now = () => new Date(Date.now() + shift);
-before(async () => {
-  if (skip) return;
-  if (!process.env.TEST_DATABASE_URL) { folder = await mkdtemp(join(tmpdir(), 'rampaws-')); own = await startPostgres(folder); }
-  url = process.env.TEST_DATABASE_URL ?? own.url;
-  const db = openDb(url); assert.deepEqual(await migrate(db), ['001_accounts.sql', '002_progress.sql']); assert.deepEqual(await migrate(db), [], 'ein zweites Mal ändert nichts'); await db.end();
-  accounts = createAccounts({ ...settings({}), url, now, mail: async (to, code) => { codes.set(to, code); }, log: (...a) => logs.push(a.join(' ')) });
-  server = arenaServer({ accounts, wait: 60, after: 400, grace: 1500 }); server.listen(0, '127.0.0.1'); await once(server, 'listening');
-  base = 'http://127.0.0.1:' + server.address().port;
-});
-after(async () => { if (skip) return; for (const ws of sockets) ws.terminate(); server.closeAllConnections(); await new Promise(r => server.close(r)); await accounts.stop(); await own?.stop(); if (folder) await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
-
-let n = 0; const id = () => 'kennung-' + String(++n).padStart(6, '0');
-// Ein Browser: merkt sich Cookies
-function browser() {
-  const jar = new Map();
-  const b = {
-    jar, get cookie() { return [...jar].map(([k, v]) => k + '=' + v).join('; '); },
-    async raw(path, body, headers = {}) {
-      const res = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json', Origin: base, Cookie: b.cookie, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body ?? {}) });
-      b.set = res.headers.getSetCookie();
-      for (const c of b.set) { const [k, v] = c.split(';')[0].split('='); if (v && !/max-age=0/i.test(c)) jar.set(k, v); else jar.delete(k); }
-      return { status: res.status, data: await res.json().catch(() => null) };
-    },
-    async game(name, body) { const r = await b.raw('/api/game/' + name, body); assert.equal(r.status, 200, name + ' ' + JSON.stringify(r.data)); return r.data; },
-    async signIn(email) {
-      assert.equal((await b.raw('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })).status, 200);
-      return b.raw('/api/auth/sign-in/email-otp', { email, otp: codes.get(email) });
-    },
-  };
-  return b;
-}
-const guest = async old => { const b = browser(); b.first = await b.game('start', { old }); return b; };
-const rich = (money = 2000, more = {}) => guest({ wallet: { money, ...more } });
-const player = async b => { const s = await accounts.auth.api.getSession({ headers: new Headers({ cookie: b.cookie }) }); return (await accounts.db.query('select * from player where user_id = $1', [s.user.id])).rows[0]; };
-// Guthaben und Buchungen müssen immer dasselbe ergeben
-async function balanced() {
-  const { rows } = await accounts.db.query("select p.id from player p left join ledger l on l.player = p.id group by p.id having p.coins <> coalesce(sum(l.amount) filter (where l.currency = 'coins'), 0) or p.gems <> coalesce(sum(l.amount) filter (where l.currency = 'gems'), 0)");
-  assert.deepEqual(rows, []);
-}
+before(() => open()); after(close);
 
 test('Ein Gast bekommt sofort ein Konto mit den Startwaffen und behält es über das Cookie', { skip }, async () => {
   const b = browser(), first = await b.game('start');
@@ -68,10 +25,10 @@ test('Ein Gast bekommt sofort ein Konto mit den Startwaffen und behält es über
 });
 
 test('Der alte Stand kommt genau einmal herüber, mit höchstens 2.000 Münzen', { skip }, async () => {
-  const wallet = { money: 90000, owned: ['saw', 'nonsense', WEAPONS[40].id], perks: { sharp: 3, vampire: 9, unsinn: 2 }, worn: { saw: 'sharp', duck: 'nine' }, gems: 500, trophies: 9000 };
+  const wallet = { money: 90000, owned: ['saw', 'nonsense', 'cement'], perks: { sharp: 3, vampire: 9, unsinn: 2 }, worn: { saw: 'sharp', duck: 'nine' }, gems: 500, trophies: 9000 };
   const b = await guest({ wallet, loadout: ['saw', 'wood', 'nonsense'] }), s = b.first.state;
   assert.deepEqual(b.first.imported, { coins: 2000, lost: 88000 }); assert.equal(s.money, 2000); assert.equal(s.trophies, 0);
-  assert.deepEqual(s.owned.toSorted(), [...new Set([...STARTERS, 'saw', WEAPONS[40].id])].toSorted()); assert.deepEqual(s.perks, { sharp: 3, vampire: 3 }); assert.deepEqual(s.worn, { saw: 'sharp' });
+  assert.deepEqual(s.owned.toSorted(), [...new Set([...STARTERS, 'saw', 'cement'])].toSorted()); assert.deepEqual(s.perks, { sharp: 3, vampire: 3 }); assert.deepEqual(s.worn, { saw: 'sharp' });
   assert.deepEqual(s.loadout.slice(0, 2), ['saw', 'wood']);
   const again = await b.game('start', { old: { wallet: { money: 2000, owned: WEAPONS.map(w => w.id) } } });
   assert.equal(again.state.money, 2000); assert.equal(again.state.owned.length, s.owned.length); assert.equal((await player(b)).gems, 0);
@@ -109,7 +66,7 @@ test('Bot-Kämpfe: jeder zählt einmal, höchstens 600 Münzen am Tag, nie Edels
   await Promise.all(Array.from({ length: 6 }, () => b.game('bots', { match: { ...win, id: id(), kills: 1e9, share: 1e9, gems: 50, trophies: 50 } })));
   const p = await player(b); assert.deepEqual([p.coins, p.gems, p.trophies], [600, 0, 0]);
   const last = await b.game('bots', { match: { ...win, id: id() } }); assert.equal(last.prize.total, 0); assert.equal(last.capped, true);
-  shift = 25 * 3600e3; assert.equal((await b.game('bots', { match: { ...win, id: id() } })).prize.total, 160, 'am nächsten Tag geht es weiter'); shift = 0;
+  travel(25 * 3600e3); assert.equal((await b.game('bots', { match: { ...win, id: id() } })).prize.total, 160, 'am nächsten Tag geht es weiter'); travel(0);
   for (const match of [undefined, null, {}, { id: 'x' }, { id: 5 }]) assert.equal((await b.raw('/api/game/bots', { match })).status, 400);
   await b.game('bots', { match: { id: id(), won: 'ja', place: -4, of: NaN, kills: -7, share: -1, level: '__proto__', quests: { kills: 'x' } } });
   await balanced();
@@ -161,21 +118,12 @@ test('Fremde Seiten, falsche Formate und unbekannte Adressen werden abgewiesen',
 });
 
 test('Zu viele Anfragen werden gebremst', { skip }, async () => {
-  const b = await guest(); shift = 90 * 24 * 3600e3 / 90; // eigenes Zeitfenster, damit die anderen Tests nicht mitzählen
-  const all = await Promise.all(Array.from({ length: 100 }, () => b.raw('/api/game/gear', {}))); shift = 0;
+  const b = await guest(); travel(24 * 3600e3); // eigenes Zeitfenster, damit die anderen Tests nicht mitzählen
+  const all = await Promise.all(Array.from({ length: 100 }, () => b.raw('/api/game/gear', {}))); travel(0);
   assert(all.filter(r => r.status === 429).length >= 5); assert(all.some(r => r.status === 200));
 });
 
 // --- Spielserver ---
-async function seat(b) {
-  const ws = new WebSocket(base.replace('http', 'ws') + '/api/arena', { headers: { Cookie: b?.cookie ?? '' } }), queue = [];
-  sockets.push(ws); ws.on('message', d => queue.push(JSON.parse(d))); await once(ws, 'open');
-  return { ws, send: d => ws.send(JSON.stringify(d)), async next(type, ok = () => true) {
-    for (const until = Date.now() + 10000; Date.now() < until;) { const i = queue.findIndex(m => m.type === type && ok(m)); if (i >= 0) return queue.splice(0, i + 1).at(-1); await new Promise(r => setTimeout(r, 10)); }
-    assert.fail('Keine Meldung ' + type);
-  } };
-}
-
 test('In den Kampf kommt nur, was einem gehört: Waffe, Perkstufe und Figur', { skip }, async () => {
   const b = await guest({ wallet: { owned: ['saw'], perks: { sharp: 1 }, worn: { saw: 'sharp' } }, loadout: ['saw'] }), s = await seat(b);
   s.send({ type: 'create', name: 'A', skin: 7, weapon: indexOf('duck'), perks: [[indexOf('saw'), 0, 3], [indexOf('duck'), 5, 3]] });
@@ -183,7 +131,6 @@ test('In den Kampf kommt nur, was einem gehört: Waffe, Perkstufe und Figur', { 
   s.send({ type: 'pick', weapon: indexOf('duck'), skin: 6 }); assert.deepEqual((await s.next('room')).players[0].weapon, indexOf('saw'));
   await accounts.db.query('insert into player_weapon (player, weapon) values ($1, $2)', [(await player(b)).id, 'duck']);
   s.send({ type: 'pick', weapon: indexOf('duck') }); await s.next('room', r => r.players[0].weapon === indexOf('duck')); // eben gewonnen, gilt sofort
-  await accounts.db.query('update player set trophies = 5000 where id = $1', [(await player(b)).id]);
   const twin = await seat(b); twin.send({ type: 'join', code: room.code, skin: 7 }); assert.equal((await twin.next('seat')).seat, 0, 'zweiter Tab übernimmt denselben Platz'); assert.equal((await s.next('error')).reason, 'elsewhere');
   const start = await (twin.send({ type: 'begin' }), twin.next('start')); assert.deepEqual(start.state.fits?.[0] ?? { [indexOf('saw')]: [0, 1] }, { [indexOf('saw')]: [0, 1] });
   twin.send({ type: 'leave' });

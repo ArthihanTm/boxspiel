@@ -19,9 +19,9 @@ const BLANK = {
   home: null, pick: null, bot: false, kills: 0, deaths: 0, score: 0, lives: 0, parts: 0, out: false, gone: false, swing: 0,
   alive: true, wait: 0, safe: 0, hp: 200, st: 100, ult: 0, cd: 0, lost: 0, bleed: 0, burn: 0, burnBy: -1, stun: 0, slide: 0, giant: 0, rage: 0, slow: 0,
   act: null, ch: null, air: false, jumped: 0, sprint: false, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0, streak: 0, multi: 0, multiT: 0, hitBy: -1, hitT: 0, tauntCd: 0,
-  slot: 0, armor: 0, want: null, sip: null, chute: false, useCd: 0, dry: 0,
+  slot: 0, own: 0, armor: 0, want: null, sip: null, chute: false, useCd: 0, dry: 0,
 };
-const SELF = new Set(['bag', 'kit', 'slot', 'want', 'useCd', 'dry', 'foe', 'pick', 'home', 'st', 'cd', 'tauntCd', 'wait', 'jumped', 'multiT', 'latch', 'spring', 'top', 'bouncy', 'pigT', 'cash', 'tab', 'seen', 'socks', 'sockT', 'fly', 'regrow', 'stole', 'sting']); // geht nur einen selbst etwas an
+const SELF = new Set(['bag', 'kit', 'slot', 'want', 'useCd', 'dry', 'foe', 'pick', 'home', 'st', 'cd', 'tauntCd', 'wait', 'jumped', 'multiT', 'latch', 'spring', 'top', 'bouncy', 'pigT', 'cash', 'tab', 'seen', 'socks', 'sockT', 'fly', 'regrow', 'stole', 'sting', 'own', 'start', 'perk', 'lv', 'itch', 'spice', 'fuse', 'saved', 'grown', 'fled', 'last']); // geht nur einen selbst etwas an
 const PLACE = new Set(['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'hp', 'ult']);
 
 const own = f => Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'team' && v !== BLANK[k]).map(([k, v]) => [k, MINE[k] ? MINE[k](v) : v]));
@@ -30,7 +30,7 @@ const FAR = ['id', 'name', 'skin', 'weapon', 'bot', 'alive', 'out', 'outAt', 'go
 const neck = n => ({ h: tenths(n.h) }); // vom langen Hals zählt für andere nur die Höhe
 // Was andere von einem Zustand sehen müssen, und mehr nicht
 const MINE = { alarm: a => ({ t: tenths(a.t) }), seen: s => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, tenths(v)])) }; // auch einem selbst genügt das
-const BRIEF = { neck, small: v => v && tenths(v) || v, puff: v => v && tenths(v) || v, mute: v => v && tenths(v) || v, stuck: v => v && tenths(v) || v, camo: c => c.on ? { on: true } : undefined, mask: k => ({ t: tenths(k.t), skin: k.skin }), alarm: a => ({ t: tenths(a.t) }), carry: c => ({ id: c.id, by: c.by }),
+const BRIEF = { neck, tiny: v => v && tenths(v) || v, rush: v => v && tenths(v) || v, slick: v => v && tenths(v) || v, headless: v => v && tenths(v) || v, potato: p => ({ t: tenths(p.t) }), giant: v => v && tenths(v) || v, small: v => v && tenths(v) || v, puff: v => v && tenths(v) || v, mute: v => v && tenths(v) || v, stuck: v => v && tenths(v) || v, camo: c => c.on ? { on: true } : undefined, mask: k => ({ t: tenths(k.t), skin: k.skin }), alarm: a => ({ t: tenths(a.t) }), carry: c => ({ id: c.id, by: c.by }),
   snap: s => ({ x: tenths(s.x), y: tenths(s.y), z: tenths(s.z), t: tenths(s.t) }), tow: w => ({ to: w.to, t: tenths(w.t), ...(w.to === undefined && { x: tenths(w.x), y: tenths(w.y), z: tenths(w.z) }) }) };
 function far(f) {
   const o = { far: 1, x: tenths(f.x), y: cents(f.y), z: tenths(f.z), yaw: tenths(f.yaw) };
