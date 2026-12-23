@@ -47,5 +47,5 @@ export function accountMenu(me, sound) {
   $('accountKeep').onclick = show;
   $('accountGone').onclick = () => run(async () => { await me.call('delete', { confirm: true }); me.forget(); await me.open(); show(); say('Your account and all its data are deleted. You now play as a new guest.'); });
   show();
-  return { show, moved(m) { $('movedNote').hidden = false; $('movedText').textContent = `Your weapons, perks and ${m.coins.toLocaleString('en-US')} ${m.coins === 1 ? 'coin' : 'coins'} moved to your new account.${m.lost ? ` That is the most that can be carried over.` : ''}`; } };
+  return { show, moved(m) { $('movedNote').hidden = false; $('movedText').textContent = `Your weapons, perks, characters, skins and ${m.coins.toLocaleString('en-US')} ${m.coins === 1 ? 'coin' : 'coins'} moved to your new account.${m.lost ? ` That is the most that can be carried over.` : ''}${m.fresh ? ' Trophies, gems and trophy road weapons start fresh.' : ''}`; } };
 }

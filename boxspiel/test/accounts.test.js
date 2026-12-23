@@ -25,9 +25,10 @@ test('Ein Gast bekommt sofort ein Konto mit den Startwaffen und behält es über
 });
 
 test('Der alte Stand kommt genau einmal herüber, mit höchstens 2.000 Münzen', { skip }, async () => {
-  const wallet = { money: 90000, owned: ['saw', 'nonsense', 'cement'], perks: { sharp: 3, vampire: 9, unsinn: 2 }, worn: { saw: 'sharp', duck: 'nine' }, gems: 500, trophies: 9000 };
+  const wallet = { money: 90000, owned: ['saw', 'nonsense', 'cement'], perks: { sharp: 3, vampire: 9, unsinn: 2 }, worn: { saw: 'sharp', duck: 'nine' }, gems: 500, trophies: 9000, fighters: ['axel', 'x'], skins: ['hotrod', 'galaxy', 'x'], coats: ['hotrod', 'galaxy'], road: [50] };
   const b = await guest({ wallet, loadout: ['saw', 'wood', 'nonsense'] }), s = b.first.state;
-  assert.deepEqual(b.first.imported, { coins: 2000, lost: 88000 }); assert.equal(s.money, 2000); assert.equal(s.trophies, 0);
+  assert.deepEqual(b.first.imported, { coins: 2000, lost: 88000, fresh: true }); assert.equal(s.money, 2000); assert.deepEqual([s.trophies, s.gems, s.road], [0, 0, []]);
+  assert.deepEqual([s.fighters, s.skins.toSorted(), s.coats], [['axel'], ['galaxy', 'hotrod'], ['hotrod']], 'ein Skin ohne die Waffe dazu wird nicht angelegt');
   assert.deepEqual(s.owned.toSorted(), [...new Set([...STARTERS, 'saw', 'cement'])].toSorted()); assert.deepEqual(s.perks, { sharp: 3, vampire: 3 }); assert.deepEqual(s.worn, { saw: 'sharp' });
   assert.deepEqual(s.loadout.slice(0, 2), ['saw', 'wood']);
   const again = await b.game('start', { old: { wallet: { money: 2000, owned: WEAPONS.map(w => w.id) } } });

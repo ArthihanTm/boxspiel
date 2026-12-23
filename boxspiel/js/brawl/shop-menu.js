@@ -1,4 +1,4 @@
-// Shop: Tages- und Wochenangebote, Figuren und Edelsteine. Angebote und Preise nennt der Server.
+// Shop: Tages- und Wochenangebote, Figuren und Edelsteine. Angebote und Preise nennt mit Konto der Server, sonst pocket.js.
 import { $, showDialog } from '../menu.js';
 import { PACKS, francs } from './economy.js';
 import { icon, number, plural, until } from './goods.js';
@@ -9,17 +9,17 @@ const DOWN = 'The server can’t be reached right now. Try again later.';
 const WHY = { money: 'You don’t have enough for that.', ended: 'That offer has ended.', again: 'You already bought that.', slow: 'Too many tries. Wait a minute.', link: 'Sign in first.', blocked: 'Purchases are blocked for this account because gems from a refunded payment were already spent.', off: 'Gem packs aren’t on sale right now.', stripe: 'The payment page couldn’t be opened. You haven’t been charged.' };
 const STATES = { open: 'Not finished', waiting: 'Waiting for payment', paid: 'Paid', failed: 'Failed', cancelled: 'Cancelled' };
 
-export function shopMenu({ state, goods, account, sound }) {
+export function shopMenu({ state, goods, account, call, sound }) {
   let tab = 'daily', shop = null, busy = false, pack = null, sure = null;
   const say = (text, bad = false) => { $('shopNote').textContent = text; $('shopNote').classList.toggle('bad', bad); };
-  const offline = () => account.mode !== 'server';
+  const offline = () => account.mode === 'down';
   async function run(work) {
     if (busy) return;
     busy = true; $('shop').classList.add('busy'); say('');
     try { await work(); } catch (e) { say(WHY[e.reason] ?? DOWN, true); if (e.reason === 'ended') await load().catch(() => {}); }
     finally { busy = false; $('shop').classList.remove('busy'); }
   }
-  const load = async () => { shop = (await account.call('shop')).shop; draw(); };
+  const load = async () => { shop = (await call('shop')).shop; draw(); };
   const price = (o, text) => icon(o.currency === 'gems' ? 'gem' : 'coin') + (text ?? number(o.price));
   function card(o) {
     const li = el('li', o.bought ? 'bought' : ''), d = goods.describe(o); li.append(goods.picture(o)); const text = el('div', '', li);
@@ -32,7 +32,7 @@ export function shopMenu({ state, goods, account, sound }) {
       const have = o.currency === 'gems' ? state.gems : state.money;
       if (have < o.price) { say(`You need ${plural(o.price - have, o.currency === 'gems' ? 'more gem' : 'more coin')} for that.`, true); return; }
       if (sure !== o.id) { sure = o.id; b.innerHTML = price(o, 'Buy?'); b.classList.add('sure'); b.setAttribute('aria-label', `Confirm: buy ${d.name} for ${money}`); return; }
-      sure = null; run(async () => { const out = await account.call('buy', { offer: o.id }); shop = out.shop; sound('select'); draw(); say(goods.got(out.result)); });
+      sure = null; run(async () => { const out = await call('buy', { offer: o.id }); shop = out.shop; sound('select'); draw(); say(goods.got(out.result)); });
     };
     b.onblur = () => { if (sure === o.id) sure = null; plain(); };
     return li;
@@ -78,7 +78,7 @@ export function shopMenu({ state, goods, account, sound }) {
   $('openShop').onclick = () => open();
   return {
     open,
-    show() { $('openShop').hidden = account.mode === 'local'; $('gemCount').textContent = number(state.gems); $('openShop').setAttribute('aria-label', `Shop, ${plural(state.gems, 'gem')}`); if ($('shop').open) { $('shopCoins').textContent = number(state.money); $('shopGems').textContent = number(state.gems); } },
+    show() { $('gemCount').textContent = number(state.gems); $('openShop').setAttribute('aria-label', `Shop, ${plural(state.gems, 'gem')}`); if ($('shop').open) { $('shopCoins').textContent = number(state.money); $('shopGems').textContent = number(state.gems); } },
     // Zurück von der Bezahlseite. Die Seite selbst schreibt nichts gut, deshalb ein paarmal nachsehen.
     async back(how) {
       open('gems'); if (how !== 'thanks') { say('You cancelled. You haven’t been charged.'); return; }

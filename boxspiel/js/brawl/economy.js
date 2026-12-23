@@ -22,6 +22,15 @@ export function trophyChange(royale, { won, place, of }) {
   return won ? first : place >= of && of > 1 ? last : spot === 2 ? second : middle;
 }
 
+// Was ein Kampf an Trophäen bringt. open: schneller Kampf, nur dort gibt es welche. Wer geht, wird Letzter.
+// Wer spät einen Bot übernimmt, kann nichts verlieren und in der Arena auch nichts gewinnen: dort reicht sonst ein guter Platz des Bots in den letzten Sekunden.
+export const LATE = 20; // Sekunden: wer später dazukommt, bekommt in der Arena keinen Lohn für den Platz
+export function trophiesFor({ open, royale, late, ranked, left, spot }) {
+  if (!open || !ranked && !royale) return 0;
+  const n = trophyChange(!!royale, left ? { won: false, place: spot.of, of: spot.of } : spot);
+  return late ? Math.max(0, n) : n;
+}
+
 // --- Trophäenstraße ---
 export const ROAD = [
   { at: 50, coins: 100 }, { at: 100, perk: 'quick' }, { at: 150, fighter: 'axel' }, { at: 200, gems: 10 }, { at: 300, weapon: 'piggy' },
@@ -54,6 +63,9 @@ const PAINTED = SKINS.map(s => indexOf(s.weapon));
 export const skinsFor = weapon => SKINS.filter((_, n) => PAINTED[n] === weapon);
 // coats: Nummern der angelegten Skins. Zurück kommt der Skin für diese Waffe oder -1.
 export const coatOf = (coats, weapon) => coats?.find(n => PAINTED[n] === weapon) ?? -1;
+
+// Nur gültige Nummern und je Waffe höchstens ein Skin
+export const tidyCoats = list => (Array.isArray(list) ? list : []).filter((n, i, all) => Number.isInteger(n) && n >= 0 && n < SKINS.length && !all.slice(0, i).some(o => SKINS[o]?.weapon === SKINS[n].weapon)).slice(0, SKINS.length);
 
 // --- Shop ---
 export const PRICES = { // [Waffe, Perk] in Edelsteinen

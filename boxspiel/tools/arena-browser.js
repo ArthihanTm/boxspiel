@@ -170,6 +170,46 @@ async function checkRewards(touch) {
   } finally { await context.close(); srv.closeAllConnections(); srv.close(); await db.end(); await accounts.stop(); await own.stop(); await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
+// Shop, Belohnungen, Skins und Trophäen ohne Konten: alles geht, und der Browser merkt es sich
+async function checkPocket(touch) {
+  const srv = arenaServer({ wait: 1200, royaleWait: 1200, after: 1500 }), name = touch ? 'pocket-touch-' : 'pocket-'; srv.listen(0, '127.0.0.1'); await once(srv, 'listening');
+  const context = await browser.newContext(touch ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1366, height: 768 } }), screen = await context.newPage(); let won = false;
+  screen.on('pageerror', e => errors.push(e.stack)); screen.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  if (touch) await context.addInitScript(() => { localStorage.setItem('box-blood', 'false'); localStorage.setItem('box-shake', 'false'); });
+  // Mit won endet der nächste Kampf mit einem Sieg, statt Minuten zu dauern
+  let seat = 0; await context.routeWebSocket(/api\/arena/, ws => { const up = ws.connectToServer(); up.onMessage(m => { const d = JSON.parse(m); if (d.type === 'seat') seat = d.seat; if (won && d.type === 'state' && d.state.phase === 'fight') { d.state.phase = 'end'; d.state.result = { winners: [seat], how: 'time' }; m = JSON.stringify(d); } ws.send(m); }); });
+  const load = async () => { await screen.goto('http://127.0.0.1:' + srv.address().port); const f = touch ? await (await screen.waitForSelector('iframe')).contentFrame() : screen; await f.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return f; };
+  const press = l => touch ? l.tap() : l.click(), text = l => l.textContent(), note = (p, id, r) => p.waitForFunction(([id, r]) => new RegExp(r).test(document.getElementById(id).textContent), [id, r], { timeout: 8000 }), saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('box-arena-wallet')));
+  const trophies = (p, n) => p.waitForFunction(n => document.getElementById('trophyCount').textContent === n, n, { timeout: 8000 });
+  try {
+    // Ganz neu: Shop und Belohnungen sind da, das Geschenk wartet, kaufen kann man noch nichts
+    let p = await load(); assert(await p.locator('#openShop').isVisible() && await p.locator('#openRewards').isVisible()); assert(await p.locator('#openAccount').isHidden()); await shot(screen, name + 'menu');
+    await press(p.locator('#openRewards')); await press(p.locator('#rewardTabs [data-tab=gift]')); await press(p.locator('#claimGift')); await note(p, 'rewardNote', 'You got 25 coins!'); assert(await p.locator('#claimGift').isHidden()); await press(p.locator('#rewards [data-close]'));
+    await press(p.locator('#openShop')); await p.waitForFunction(() => document.querySelectorAll('#offers li').length === 6); await press(p.locator('#offers .btn').first()); await note(p, 'shopNote', 'You need'); assert.equal((await saved(p)).gifts, 1);
+    await p.evaluate(() => { const w = JSON.parse(localStorage.getItem('box-arena-wallet')); localStorage.setItem('box-arena-wallet', JSON.stringify({ ...w, money: 5000, gems: 900, trophies: 330, owned: ['bowling'], skins: ['galaxy'] })); localStorage.setItem('box-name', '"Tester"'); });
+    p = await load(); await trophies(p, '330'); assert.equal(await text(p.locator('#gemCount')), '900');
+    // Straße: drei Belohnungen, darunter Axel, und nach dem Neuladen bleibt alles
+    await press(p.locator('#openRewards')); assert.equal(await p.locator('#roadTrack .can').count(), 5); for (const r of ['You got 100 coins!', 'Quick Hands, level 1', 'You got Axel!']) { await press(p.locator('#roadTrack .can .btn').first()); await note(p, 'rewardNote', r); } await shot(screen, name + 'road'); await press(p.locator('#rewards [data-close]'));
+    assert.equal(await p.locator('#choices .locked').count(), 3, 'Axel ist frei');
+    // Shop: ein Angebot am Tag, ein Skin, eine Figur
+    await press(p.locator('#openShop')); await p.waitForFunction(() => document.querySelectorAll('#offers li').length === 6); const buy = async tab => { await press(p.locator(`#shopTabs [data-tab=${tab}]`)); const b = p.locator('#offers .btn:not([disabled])').first(); await press(b); assert.match(await text(b), /Buy\?/); await press(b); await note(p, 'shopNote', 'You got'); };
+    await buy('daily'); await shot(screen, name + 'shop'); await buy('fighters'); assert.equal(await p.locator('#offers li').count(), 2); await press(p.locator('#shopTabs [data-tab=gems]')); assert(await p.locator('#gemPacks').isHidden() && await p.locator('#payHistory').isHidden()); assert.match(await text(p.locator('#gemText')), /for free/); await press(p.locator('#shop [data-close]'));
+    // Skin anlegen und Startwaffe wählen
+    await p.evaluate(() => document.querySelector('#weapons button[aria-label^="Bowling Ball"]').click()); await press(p.locator('#skinSlot')); await press(p.locator('#skinPut')); assert.equal(await text(p.locator('#skinPut')), 'Take it off'); await press(p.locator('#skinBox [data-close]')); await press(p.locator('#royale')); await press(p.locator('#startGrid [aria-label="Bowling Ball"]')); await press(p.locator('#royaleBox [data-close]'));
+    const before = await saved(p); p = await load(); await trophies(p, '330'); assert.deepEqual(await saved(p), before); assert.equal(await p.locator('#choices .locked').count(), 2); assert.deepEqual([before.road, before.coats, before.fighters.length], [[50, 100, 150], ['galaxy'], 2]);
+    await press(p.locator('#openShop')); await p.waitForFunction(() => document.querySelectorAll('#offers .bought').length === 1); await press(p.locator('#shop [data-close]'));
+    // Battle Royale mit Skin: wer geht, verliert fünf Trophäen
+    await press(p.locator('#royale')); await press(p.locator('#royaleOnline')); await p.waitForFunction(() => window.arena.match?.royale, null, { timeout: 25000 }); const mine = await p.evaluate(() => { const f = arena.match.fighters[arena.me]; return [f.weapon, f.coats]; }); assert.deepEqual(mine, [WEAPONS.findIndex(w => w.id === 'bowling'), [5]]);
+    await p.evaluate(() => document.getElementById('quit').click()); await trophies(p, '325');
+    // Arena: ein Sieg bringt zwölf, auch wenn man mittendrin neu lädt
+    await press(p.locator('#multi')); await press(p.locator('#quick')); await until(p, () => window.arena.match?.phase === 'fight'); p = await load(); await until(p, () => window.arena.match?.phase === 'fight'); won = true; await p.waitForSelector('#end[open]', { timeout: 20000 }); won = false;
+    assert.equal(await text(p.locator('#endTrophies')), '+12'); await shot(screen, name + 'end'); assert.equal((await saved(p)).trophies, 337); await p.evaluate(() => document.getElementById('toMenu').click()); await trophies(p, '337');
+    // Private Räume geben keine Trophäen
+    await press(p.locator('#multi')); await press(p.locator('#host')); await press(p.locator('#beginRoom')); await until(p, () => window.arena.match?.phase === 'fight'); await p.evaluate(() => document.getElementById('quit').click()); await p.waitForTimeout(300); assert.equal((await saved(p)).trophies, 337);
+    console.log(`Shop und Belohnungen ohne Konto bestanden (${touch ? 'Touch' : 'Maus'})`);
+  } finally { await context.close(); srv.closeAllConnections(); srv.close(); }
+}
+
 // Die vier Figuren der Trophy Road: gesperrt im Menü, im Waffentest spielbar, Segeln, Nachwachsen, Stacheln und Ricos Gespür
 async function checkFighters(touch) {
   const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page({ viewport: { width: 1300, height: 800 } }), screen = held ? held.page : p, name = touch ? 'fighter-touch-' : 'fighter-', face = i => p.locator('#choices button').nth(i), tick = s => p.evaluate(s => arena.tick(s), s);
@@ -421,9 +461,10 @@ async function checkFull(touch) {
   console.log(`Ganze Runde gegen Bots bestanden (${touch ? 'Touch' : 'Maus'}), Ergebnis nach ${Math.round(now)} s Spielzeit: ${await q.locator('#endTitle').textContent()}`); await screen.context().close();
 }
 
-// Mit PART=main|weapons|accounts|royale läuft nur ein Teil. So lassen sich die Teile gleichzeitig starten.
+// Mit PART=main|weapons|accounts|pocket|royale läuft nur ein Teil. So lassen sich die Teile gleichzeitig starten.
 const part = process.env.PART, parts = {
   async weapons() { await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true); await checkFighters(false); await checkFighters(true); },
+  async pocket() { await checkPocket(false); await checkPocket(true); },
   async accounts() { await checkAccounts(); await checkRewards(false); await checkRewards(true); await checkFinals(); },
   async royale() { await checkRoyale(false); await checkRoyale(true); await checkRoyaleOnline(); await checkIsland(); },
   async full() { await checkFull(false); }, async fulltouch() { await checkFull(true); }, // nur einzeln, weil sie lange dauern

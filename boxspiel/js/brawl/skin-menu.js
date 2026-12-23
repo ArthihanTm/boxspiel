@@ -28,6 +28,6 @@ export function skinMenu({ view, state, sound, changed, shop }) {
   }
   return {
     start,
-    show(w, local) { const b = $('skinSlot'), list = local ? [] : skinsFor(w); b.hidden = !list.length; if (b.hidden) return; const on = coatOf(state.coats, w) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-label', `Skin for ${WEAPONS[w].name}${on ? ', on' : ''}`); b.onclick = () => { weapon = w; paint(); showDialog('skinBox'); }; },
+    show(w) { const b = $('skinSlot'), list = skinsFor(w); b.hidden = !list.length; if (b.hidden) return; const on = coatOf(state.coats, w) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-label', `Skin for ${WEAPONS[w].name}${on ? ', on' : ''}`); b.onclick = () => { weapon = w; paint(); showDialog('skinBox'); }; },
   };
 }
