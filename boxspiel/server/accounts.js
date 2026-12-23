@@ -7,6 +7,13 @@ import { createProgress, Refused } from './progress.js';
 import { mailer } from './mail.js';
 
 export const isAccountPath = url => /^\/api\/(?:auth|game)\//.test(url);
+// Nach einer Weiterleitung auf Vercel kann statt der ursprünglichen Adresse das Ziel ankommen, mit den Teilen als Parametern
+export function originalUrl(url) {
+  const u = new URL(url, 'http://x'), area = u.searchParams.get('area');
+  if (u.pathname !== '/api/web' || !['auth', 'game'].includes(area)) return url;
+  const path = u.searchParams.getAll('path').join('/'); u.searchParams.delete('area'); u.searchParams.delete('path');
+  return `/api/${area}/${path}${u.search}`;
+}
 const MAX_BODY = 32 * 1024;
 const reply = (res, status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(data)); };
 

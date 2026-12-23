@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { findPostgres, startPostgres } from '../tools/pg.js';
 import { openDb, migrate } from '../server/db.js';
-import { createAccounts, settings } from '../server/accounts.js';
+import { createAccounts, originalUrl, settings } from '../server/accounts.js';
 import { mailer } from '../server/mail.js';
 import { arenaServer } from '../server.js';
 import { WEAPONS, STARTERS, indexOf } from '../js/brawl/weapons.js';
@@ -227,4 +227,11 @@ test('Ohne DATABASE_URL gibt es keine Konten, online ohne Geheimnis startet nich
   assert.throws(() => createAccounts(settings(env)), /BETTER_AUTH_SECRET/); assert.throws(() => createAccounts(settings({ ...env, BETTER_AUTH_SECRET: 'x'.repeat(40), SITE_URL: 'http://a.example' })), /https/);
   assert.equal(settings(env).mail, null, 'online landet nie ein Code im Protokoll'); assert.equal(mailer({ live: true }), null);
   let sent; await mailer({ key: 'k', from: 'a@b.c', live: true, send: async (u, o) => { sent = JSON.parse(o.body); return { ok: true }; } })('x@y.z', '123456'); assert.deepEqual(sent.to, ['x@y.z']); assert.match(sent.text, /123456/);
+});
+
+test('Die Adresse stimmt auch nach einer Weiterleitung auf Vercel', async t => {
+  for (const [url, want] of [['/api/game/start', '/api/game/start'], ['/api/web?area=game&path=start', '/api/game/start'], ['/api/web?area=auth&path=callback/google&code=a%2Fb&state=c', '/api/auth/callback/google?code=a%2Fb&state=c'],
+    ['/api/web?area=auth&path=sign-in&path=social', '/api/auth/sign-in/social'], ['/api/web?area=etc&path=x', '/api/web?area=etc&path=x'], ['/api/web', '/api/web']]) assert.equal(originalUrl(url), want);
+  const { default: web } = await import('../api/web.js'); web.listen(0, '127.0.0.1'); await once(web, 'listening'); t.after(() => { web.closeAllConnections(); web.close(); });
+  for (const path of ['/api/game/start', '/api/web?area=game&path=start']) assert.deepEqual(await (await fetch(`http://127.0.0.1:${web.address().port}${path}`, { method: 'POST' })).json(), { accounts: false });
 });
