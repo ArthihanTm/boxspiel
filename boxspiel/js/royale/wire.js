@@ -3,9 +3,11 @@
 // forPlayer packt auf dem Server, unpack stellt auf dem Client wieder den gewohnten Zustand her.
 import { MAP } from './map.js';
 import { ITEMS, missing } from './rules.js';
+import { coatOf } from '../brawl/economy.js';
+import { BASE, stats } from '../brawl/fighters.js';
 
 export const NEAR = 75, SEE = 170, LOOT = 75, RATE = 4; // Meter voll, Meter für Schüsse und Treffer, Meter für Beute; alle 4 Takte senden
-const CLOSE = 12, PILES = 60, FLYING = 30; // Obergrenzen, damit eine Nachricht auch im größten Gedränge klein bleibt
+const CLOSE = 12, PILES = 48, FLYING = 30, LIMBS = 14, CROWDED = 50; // Obergrenzen, damit eine Nachricht auch im größten Gedränge klein bleibt
 
 const cents = v => Math.round(v * 100) / 100, tenths = v => Math.round(v * 10) / 10;
 const away = (o, at) => Math.hypot(o.x - at.x, o.z - at.z);
@@ -26,6 +28,7 @@ const PLACE = new Set(['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'hp', 'u
 
 const own = f => Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'team' && v !== BLANK[k]).map(([k, v]) => [k, MINE[k] ? MINE[k](v) : v]));
 const close = f => Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'team' && !SELF.has(k) && v !== BLANK[k]).map(([k, v]) => [k, PLACE.has(k) ? cents(v) : BRIEF[k] ? BRIEF[k](v) : v]).filter(([k, v]) => v !== BLANK[k] && v !== undefined));
+const worn = f => { const o = close(f), n = coatOf(f.coats, f.weapon); delete o.coats; if (n >= 0) o.coats = [n]; return o; }; // von anderen zählt nur der Skin in der Hand
 const FAR = ['id', 'name', 'skin', 'weapon', 'bot', 'alive', 'out', 'outAt', 'gone', 'chute', 'kills', 'score', 'air', 'sprint', 'lost', 'giant', 'tiny', 'stun', 'max', 'scope', 'small', 'mute', 'glide'];
 const neck = n => ({ h: tenths(n.h) }); // vom langen Hals zählt für andere nur die Höhe
 // Was andere von einem Zustand sehen müssen, und mehr nicht
@@ -47,6 +50,11 @@ function far(f) {
   return o;
 }
 
+// Was sich von selbst versteht, ergänzt unpack: Nummer, Bot, volles Leben der Figur, Punkte gleich Kills
+const whole = f => Math.round(BASE * stats(f).hp);
+const lean = (make, f) => { const { id, bot, max, score, ...o } = make(f); if (!f.bot) o.bot = false; if (f.max !== whole(f)) o.max = f.max; if (f.score !== f.kills) o.score = f.score; return o; };
+const LEAN = { worn: f => lean(worn, f), far: f => lean(far, f) };
+
 const KINDS = ['gun', ...Object.keys(ITEMS)];
 const heap = l => [l.id, KINDS.indexOf(l.kind), l.x, l.z, cents(l.y), l.kind === 'gun' ? l.weapon : l.n ?? 0];
 const pile = ([id, kind, x, z, y, extra]) => ({ id, kind: KINDS[kind], x, z, y, ...(kind ? extra && { n: extra } : { weapon: extra }) });
@@ -57,10 +65,11 @@ const listed = text => [...text].flatMap((c, i) => { const n = parseInt(c, 16); 
 let known = { roll: null, list: [] };
 const absent = roll => { if (known.roll !== roll) known = { roll, list: [...missing(roll)] }; return known.list; };
 
-const UNSEEN = new Set(['hit', 'dmg', 'gore', 'knock', 'boom', 'pierce', 'burn', 'curse', 'dps', 'weapon', 'again', 'bounce', 'grav', 'plow', 'plane']); // Trefferregeln braucht nur der Server
+const UNSEEN = new Set(['hit', 'dmg', 'gore', 'knock', 'boom', 'pierce', 'burn', 'curse', 'dps', 'weapon', 'again', 'bounce', 'grav', 'plow', 'plane', 'every', 'lift']); // Trefferregeln braucht nur der Server
 const sock = o => ({ id: o.id, kind: o.kind, by: o.by, x: tenths(o.x), y: tenths(o.y), z: tenths(o.z), t: tenths(o.t) }); // davon liegen viele herum
+const limb = o => ({ id: o.id, kind: o.kind, part: o.part, skin: o.skin, x: tenths(o.x), y: cents(o.y), z: tenths(o.z), t: tenths(o.t), time: o.time }); // davon noch mehr
 const brick = w => ({ ...thing(w), by: undefined, hp: Math.ceil(w.hp) });
-const thing = o => o.kind === 'sock' && o.by !== undefined && o.vx === undefined ? sock(o) : Object.fromEntries(Object.entries(o).filter(([k]) => !UNSEEN.has(k)).map(([k, v]) => [k, typeof v === 'number' ? cents(v) : v]));
+const thing = o => o.kind === 'limb' ? limb(o) : o.kind === 'sock' && o.by !== undefined && o.vx === undefined ? sock(o) : Object.fromEntries(Object.entries(o).filter(([k]) => !UNSEEN.has(k)).map(([k, v]) => [k, typeof v === 'number' ? (k[0] === 'v' ? tenths : cents)(v) : v]));
 const LISTS = { shots: SEE, strikes: SEE, zones: SEE, saws: LOOT };
 
 // Gepackt wird jeder Eintrag nur einmal je Schnappschuss, egal wie viele Spieler ihn bekommen
@@ -70,14 +79,17 @@ const packed = new WeakMap(), once = (make, o) => { let p = packed.get(o); if (!
 export function forPlayer(state, at) {
   const s = state.storm, full = new Set(nearest(state.fighters.filter(f => f.id !== at.id && !f.out), at, NEAR, CLOSE).map(f => f.id));
   const out = { ...state, small: 1,
-    fighters: state.fighters.map(f => (f.id === at.id ? own(f) : once(full.has(f.id) ? close : far, f))),
+    fighters: state.fighters.map(f => (f.id === at.id ? lean(own, f) : once(full.has(f.id) ? LEAN.worn : LEAN.far, f))),
     loot: nearest(state.loot, at, LOOT, PILES).map(l => once(heap, l)),
     opened: once(bits, state.opened),
     storm: { x: s.x, z: s.z, r: s.r, stage: s.stage, moving: s.moving, left: s.left, to: s.to, dps: s.dps } };
   for (const [k, r] of Object.entries(LISTS)) { // eigene Geschosse sieht man immer
     const mine = state[k].filter(o => o.by === at.id && away(o, at) >= r);
-    out[k] = [...nearest(state[k], at, r, FLYING), ...mine].map(o => once(thing, o));
+    out[k] = [...nearest(k === 'zones' ? state[k].filter(o => o.kind !== 'limb') : state[k], at, r, FLYING), ...mine].map(o => once(thing, o));
   }
+  // Abgetrennte Glieder zuletzt: nur nahe, und nur so viele, wie noch Platz ist
+  const room = Math.min(LIMBS, CROWDED - out.shots.length - out.zones.length - out.strikes.length);
+  if (room > 0) out.zones.push(...nearest(state.zones.filter(o => o.kind === 'limb'), at, LOOT, room).map(o => once(thing, o)));
   if (state.walls) out.walls = nearest(state.walls, at, SEE, 12).map(w => once(brick, w));
   return out;
 }
@@ -85,7 +97,7 @@ export function forPlayer(state, at) {
 export function unpack(state) {
   if (!state?.small) return state;
   const { small, ...rest } = state;
-  return { ...rest, fighters: state.fighters.map(f => ({ ...BLANK, bag: [-1, -1, -1], team: f.id, ...f })),
+  return { ...rest, fighters: state.fighters.map((f, i) => ({ ...BLANK, bag: [-1, -1, -1], id: i, team: i, bot: true, max: whole(f), ...f, score: f.score ?? f.kills ?? 0 })),
     loot: state.loot.map(pile), opened: [...new Set([...absent(state.roll), ...listed(state.opened)])] };
 }
 

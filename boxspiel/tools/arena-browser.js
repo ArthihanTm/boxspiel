@@ -224,7 +224,7 @@ async function checkRoyale(touch) {
   const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page(), screen = held ? held.page : p, name = touch ? 'royale-touch' : 'royale';
   const press = (sel, key) => touch ? p.locator(sel).tap() : screen.keyboard.press(key), tick = s => p.evaluate(s => arena.tick(s), s);
   const coins = () => p.evaluate(() => JSON.parse(localStorage.getItem('box-arena-wallet') ?? '{}').money ?? 0), before = await coins();
-  await click(p, 'royale'); await click(p, 'royaleBots'); await until(p, () => arena.match?.royale);
+  await p.evaluate(() => { document.getElementById('royale').click(); document.getElementById('royaleBots').click(); }); await until(p, () => arena.match?.royale); assert.equal(await p.locator('#rBig').count(), 1, 'auch bei schnellen Klicks nur eine Anzeige');
   await p.evaluate(async () => {
     const { ROYALE_PLACE: P } = await import('/js/royale/place.js'), m = arena.match, f = m.fighters[0]; m.wait = 999; arena.tick(.2);
     arena.setBots(m.fighters.map((o, i) => i ? () => ({ move: [0, 0] }) : null));
@@ -405,11 +405,28 @@ async function checkPerkRewards(p) {
     assert.deepEqual(overflow, [], `Perk-Belohnungen bei ${width} × ${height}`);
   }
 }
+// Ein ganzes Battle Royale gegen Bots, mit 20 Bildern je Sekunde gezeichnet, bis zum Ergebnis. Auch die eigene Figur steuert ein Bot. Dauert ein paar Minuten.
+async function checkFull(touch) {
+  const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page(), screen = held ? held.page : p, name = touch ? 'full-touch' : 'full';
+  await p.evaluate(touch => { localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned: ['wood', 'pistol', 'shield', 'bowling'], perks: { corpse: 3, slip: 2 }, worn: { bowling: 'corpse', wood: 'slip' } })); localStorage.setItem('box-start', JSON.stringify('bowling')); if (touch) { localStorage.setItem('box-blood', 'false'); localStorage.setItem('box-shake', 'false'); } }, touch);
+  await screen.reload(); const q = held ? await (await screen.waitForSelector('iframe')).contentFrame() : p; await q.waitForFunction(() => window.arena && document.getElementById('loading').hidden);
+  await click(q, 'royale'); await q.evaluate(() => document.getElementById('royaleBots').click()); await until(q, () => arena.match?.royale); assert.equal(await q.evaluate(() => arena.match.fighters[0].weapon), WEAPONS.findIndex(w => w.id === 'bowling'), 'Startwaffe');
+  await q.evaluate(async () => { const { createRoyaleBot } = await import('/js/royale/bots.js'); arena.setBots(arena.match.fighters.map((_, i) => createRoyaleBot(i ? 'mittel' : 'schwer', 40 + i))); });
+  let next = 0, now = 0, open = false;
+  for (let i = 0; i < 400; i++) {
+    const s = await q.evaluate(() => { arena.tick(3, .05); const m = arena.match, f = m?.fighters[0]; return m && { t: m.t, end: m.phase === 'end', out: f.out, ok: [f.x, f.y, f.z, f.hp].every(Number.isFinite), left: m.fighters.filter(o => !o.out).length, place: document.getElementById('end').open }; });
+    if (open = s?.place) break; if (s.end) continue; /* nach dem Sieg läuft noch die Wiederholung */ now = s.t; assert(s.ok); if (now > next) { await shot(screen, `${name}-${Math.round(next / 60)}min`); next += 120; }
+  }
+  assert(open, 'Ergebnis'); await screen.waitForTimeout(600); await shot(screen, name + '-end');
+  console.log(`Ganze Runde gegen Bots bestanden (${touch ? 'Touch' : 'Maus'}), Ergebnis nach ${Math.round(now)} s Spielzeit: ${await q.locator('#endTitle').textContent()}`); await screen.context().close();
+}
+
 // Mit PART=main|weapons|accounts|royale läuft nur ein Teil. So lassen sich die Teile gleichzeitig starten.
 const part = process.env.PART, parts = {
   async weapons() { await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true); await checkFighters(false); await checkFighters(true); },
   async accounts() { await checkAccounts(); await checkRewards(false); await checkRewards(true); await checkFinals(); },
   async royale() { await checkRoyale(false); await checkRoyale(true); await checkRoyaleOnline(); await checkIsland(); },
+  async full() { await checkFull(false); }, async fulltouch() { await checkFull(true); }, // nur einzeln, weil sie lange dauern
 };
 if (parts[part]) {
   try { await parts[part](); assert.deepEqual(errors, []); console.log('Teil bestanden: ' + part); }

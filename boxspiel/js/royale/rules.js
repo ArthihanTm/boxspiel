@@ -180,8 +180,9 @@ function glide(m, f, input, dt, emit) {
   const speed = (dive ? ROYALE.glide * .6 : ROYALE.glide) / n, s = Math.sin(f.yaw), c = Math.cos(f.yaw);
   const tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, k = 1 - Math.exp(-2.5 * dt);
   f.vx += (tx - f.vx) * k; f.vz += (tz - f.vz) * k; f.vy = -(dive ? ROYALE.fall * 2.4 : ROYALE.fall);
-  f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.air = true;
-  ROYALE_PLACE.push(f);
+  const from = f.y; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.air = true;
+  // Von der alten Höhe aus: im Sturzflug fällt man in einem Schritt tiefer, als ein schräges Dach dick ist
+  f.y = Math.max(f.y, groundAt(f.x, f.z, from)); ROYALE_PLACE.push(f);
   const ground = groundAt(f.x, f.z, f.y);
   if (f.y <= ground) {
     Object.assign(f, { y: ground, vy: 0, air: false, chute: false, safe: Math.max(f.safe, 2.5) }); // kurz geschützt nach der Landung

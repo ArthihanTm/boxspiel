@@ -57,8 +57,8 @@ const view = createView($('c'), kit);
 
 const phone = device({ playing, busy: () => mode === 'play' || mode === 'pause' || !!room, pause });
 // Battle Royale wird erst geladen, wenn man es wählt
-let R = null;
-const loadRoyale = async () => R ??= (await import('../royale/client.js')).royaleClient({ view, hud, choose: i => input.choose(i), grab: () => input.grab() });
+let R = null, coming = null; // coming: wird gerade geladen. Sonst entsteht die Anzeige doppelt, wenn man schnell weiterklickt.
+const loadRoyale = () => coming ??= import('../royale/client.js').then(m => R = m.royaleClient({ view, hud, choose: i => input.choose(i), grab: () => input.grab() })).catch(e => { coming = null; throw e; });
 const spectate = () => { if (!match?.royale || !match.fighters[me]?.out) return false; const id = R.next(match, me); if (online && id != null) net.send({ type: 'watch', id }); return true; };
 const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, gliding: () => !!match?.royale && !!match.fighters[me]?.chute, scoping: () => { const f = match?.fighters[me]; return !!f && !!WEAPONS[f.weapon].abi.hold; }, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
@@ -454,9 +454,10 @@ const net = network({
 });
 const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon, perks: fitsOf(stash), start: stash.start }, code); };
 $('quick').onclick = () => enter('search');
-$('royale').onclick = () => { $('royaleError').hidden = true; skins.start(); showDialog('royaleBox'); loadRoyale(); };
-$('royaleBots').onclick = () => soloRoyale().catch(() => { $('royaleError').textContent = 'Battle Royale could not load.'; $('royaleError').hidden = false; });
-$('royaleOnline').onclick = async () => { await loadRoyale(); closeAll(); enter('royale'); }; $('host').onclick = () => enter('create');
+$('royale').onclick = () => { $('royaleError').hidden = true; skins.start(); showDialog('royaleBox'); loadRoyale().catch(() => {}); };
+const noIsland = () => { $('royaleError').textContent = 'Battle Royale could not load.'; $('royaleError').hidden = false; };
+$('royaleBots').onclick = () => soloRoyale().catch(noIsland);
+$('royaleOnline').onclick = () => loadRoyale().then(() => { closeAll(); enter('royale'); }).catch(noIsland); $('host').onclick = () => enter('create');
 $('join').onsubmit = e => { e.preventDefault(); enter('join', $('code').value.trim().toUpperCase()); };
 $('beginRoom').onclick = () => net.send({ type: 'begin' });
 function showLobby() {
@@ -609,4 +610,4 @@ screen('menu'); $('loading').hidden = true;
 const query = new URL(location.href).searchParams, code = query.get('room') ?? query.get('raum'); // alte Links gelten weiter
 if (code) { $('code').value = code; enter('join', code.toUpperCase()); } else net.restore();
 requestAnimationFrame(frame);
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.arena = { get match() { return match; }, get me() { return me; }, view, input, begin, createBrawl, createBot, setBots: b => { bots = b; }, tick(s) { manual = true; for (let i = 0; i < s * 60; i++) advance(DT, performance.now()); }, get mode() { return mode; } };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.arena = { get match() { return match; }, get me() { return me; }, view, input, begin, createBrawl, createBot, setBots: b => { bots = b; }, tick(s, dt = DT) { manual = true; for (let i = 0; i < Math.round(s / dt); i++) advance(dt, performance.now()); }, get mode() { return mode; } };

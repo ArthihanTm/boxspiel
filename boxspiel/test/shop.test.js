@@ -157,3 +157,12 @@ test('In der Datenbank der echten Seite schreibt ein Testkauf nichts gut', { ski
   const b = payer, before = await gems(b), o = await order(b); await q("insert into fact (key, value) values ('database', 'live')"); assert.equal((await send(event('checkout.session.completed', o.session()))).data.ignored, true); assert.equal(await gems(b), before); await no(b, 'checkout', { pack: 'small' }, 'off', 409);
   await q("delete from fact where key = 'database'");
 });
+test('Negative und kaputte Zahlen ändern an keiner Stelle ein Guthaben', { skip }, async () => {
+  const b = await give(await guest(), 'gems', 100); await give(b, 'coins', 100); await give(b, 'trophies', 40); const key = ['coins', 'gems', 'trophies'], before = await player(b);
+  for (const v of [-1, -50, -1e308, 1e308, .5, '50', null, true, [], {}]) {
+    for (const [name, body] of [['claim', { step: v }], ['buy', { offer: v }], ['buy', { offer: 'fighters:fighter.puff', price: v, amount: v }], ['checkout', { pack: v, gems: v, price: v }], ['spin', { kind: v, id: 'kennung-neg' }], ['bots', { match: { id: 'kennung-n' + JSON.stringify(v).length, kills: -5, share: v, place: v, of: v } }]]) {
+      const r = await b.raw('/api/game/' + name, body); assert(r.status < 500, name + ' ' + JSON.stringify(body)); if (name !== 'bots') assert(r.status >= 400, name + ' ' + JSON.stringify(body) + ' ' + r.status);
+    }
+  }
+  const after = await player(b); assert.deepEqual([after.gems, after.trophies], [before.gems, before.trophies]); assert(after.coins >= before.coins); await balanced();
+});

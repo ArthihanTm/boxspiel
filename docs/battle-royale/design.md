@@ -142,6 +142,8 @@ Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle 
 
 - `forPlayer` packt den Stand für jeden Spieler, `unpack` stellt ihn im Browser wieder her. Übliche Werte reisen nicht mit. Taschen und Abklingzeiten anderer Spieler auch nicht.
 - Ausführlich kommen die nächsten 12 Kämpfer bis 75 m. Alle anderen sind kurze Einträge mit Lage, Tempo, Haltung, Waffe und Leben in Vierteln.
+- Beim Fallen und im Sturzflug zählt der Boden von der Höhe des letzten Schritts aus. Sonst fällt man in einem Schritt durch ein schräges Dach und steckt darunter fest.
+- Eine Nachricht bleibt unter 14 KB, auch im größten Gedränge. Was der Browser selbst weiß (Nummer, volles Leben, Punkte gleich Kills), reist nicht mit. Abgetrennte Glieder für Spare Parts kommen zuletzt und nur, solange Platz ist.
 - Ab 50 m zeichnet `js/brawl/distant.js` eine einfache Figur. Klein gezeichnet ist sie besser zu erkennen, weil die Konturen der ausführlichen dort zu einem schwarzen Fleck zusammenlaufen.
 - Schüsse und Treffer gehen an alle im Umkreis von 170 m, an Schütze und Ziel auf jede Entfernung und an alle, an denen ein Strahl nah vorbeifliegt.
 - Faire Treffer: Der Server merkt sich 250 ms lang alle Positionen und prüft Strahlen gegen das Bild, das der Schütze gesehen hat, auch für dessen eigene Stelle. Die Verzögerung ist die Laufzeit eigener Pings plus das Alter der letzten Eingabe. Zeitangaben vom Client zählen nicht.

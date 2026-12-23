@@ -149,8 +149,9 @@ You need PostgreSQL 14 or newer installed. `npm run dev` creates its own small d
 
 ## Running and testing
 
-- `npm test` checks rules, collection and server. The account tests start their own temporary PostgreSQL and are skipped if none is installed. `npm run test:browser` uses Chromium to check the interface and two separate online players. `PART=main`, `weapons`, `accounts` or `royale` runs only that part, so you can run them side by side. Set `CHROME_PATH` to your Chrome file if needed.
+- `npm test` checks rules, collection and server. The account tests start their own temporary PostgreSQL and are skipped if none is installed. `npm run test:browser` uses Chromium to check the interface and two separate online players. `PART=main`, `weapons`, `accounts` or `royale` runs only that part, so you can run them side by side. `PART=full` and `PART=fulltouch` play one whole Battle Royale against bots in the browser, which takes a few minutes. Set `CHROME_PATH` to your Chrome file if needed.
 - `node tools/royale-shots.js <folder> [low|medium|high]` photographs six fixed spots on the island by day and night, and measures frame time, draw calls and triangles there.
+- `node tools/stress.js` plays full Battle Royale rounds with all 50 weapons, random perks and constant ultimates. It reports crashes, broken numbers, fighters stuck in walls, the largest message and the time per step.
 - `node tools/royale.js` plays full Battle Royale rounds with 25 bots and lists the win rate and average place of every weapon.
 - `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js` (matches) and `api/web.js` (accounts). Choose the inner `boxspiel` folder as the project root.
 - Perks live in `perks.js` (values), `perk-rules.js` (rules), `perk-view.js` (effects), `perk-menu.js` and `perk-icons.js` (menu). `node tools/arena.js --perks` measures their balance in bot fights.

@@ -295,6 +295,7 @@ function move(m, f, input, dt, ev, emit) {
   f.vy -= MOVE.gravity * (f.float ? .07 : ev === 'moon' ? .32 : 1) * dt;
   if (wings && f.vy < -GLIDE.fall) f.vy += (-GLIDE.fall - f.vy) * (1 - Math.exp(-9 * dt));
   f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
+  if (!here.arena && f.vy < 0) f.y = Math.max(f.y, groundAt(f.x, f.z, f.y - f.vy * dt)); // von der alten Höhe aus, sonst fällt man durch schräge Dächer
   collide(m, f);
   const ground = groundAt(f.x, f.z, f.y);
   if (!here.arena && !f.air && f.vy <= 0 && f.y > ground && f.y - ground < .45) f.y = ground; // bergab am Boden bleiben
