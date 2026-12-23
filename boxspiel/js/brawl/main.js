@@ -29,7 +29,8 @@ import { goods } from './goods.js';
 import { rewardMenu } from './reward-menu.js';
 import { shopMenu } from './shop-menu.js';
 import { skinMenu } from './skin-menu.js';
-import { SKINS, fighterOf, skinIndex } from './economy.js';
+import { LATE, SKINS, fighterOf, skinIndex, trophiesFor } from './economy.js';
+import { packed, pocket, pouch } from './pocket.js';
 import { canStart } from '../royale/arms.js';
 import { dummyBot, practicePlayers, swap, tryPerk } from './practice.js';
 import { armBots, PERKS } from './perks.js';
@@ -47,8 +48,9 @@ const playing = () => mode === 'play' && !document.querySelector('dialog[open]')
 const acct = account({ apply: adopt, changed: connected }), local = () => acct.mode === 'local';
 const stash = collection(acct.cache ? { ...acct.cache } : storage.get('arena-wallet')); const extras = s => ({ trophies: s?.trophies ?? 0, gems: s?.gems ?? 0, fighters: (s?.fighters ?? []).map(fighterOf), skins: s?.skins ?? [], coats: (s?.coats ?? []).map(skinIndex), road: s?.road ?? [], gift: s?.gift ?? { count: 0, ready: false } });
 const cleanStart = id => { const i = WEAPONS.findIndex(w => w.id === id); return canStart(i) && owns(stash, i) ? i : WEAPONS.findIndex(w => w.id === 'wood'); }; // Startwaffe in Battle Royale
-Object.assign(stash, extras(acct.cache)); stash.start = cleanStart(acct.cache ? acct.cache.start : storage.get('start'));
-const save = () => local() && storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
+Object.assign(stash, acct.cache ? extras(acct.cache) : pouch(storage.get('arena-wallet'))); stash.start = cleanStart(acct.cache ? acct.cache.start : storage.get('start'));
+const save = () => local() && storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid, ...packed(stash) });
+const purse = pocket(stash); // Shop und Belohnungen ohne Konto
 const quests = questLog(acct.cache ? acct.cache.quests : storage.get('quests'), () => local() ? new Date() : zoned()), questBox = questMenu(quests);
 const saveQuests = () => local() && storage.set('quests', quests.save);
 const kit = loadout(stash, acct.cache?.loadout ?? storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
@@ -84,6 +86,12 @@ function connected(me) {
   if (!match && !local()) { quests.set(acct.saving ? storage.get('account')?.quests : quests.save); questBox.show(); }
 }
 const gear = () => { if (acct.saving) acct.call('gear', { loadout: kit.map(i => WEAPONS[i].id), worn: stash.worn, coats: stash.coats.map(n => SKINS[n].id), start: WEAPONS[stash.start].id }).catch(() => {}); };
+// Shop und Belohnungen: mit Konto beim Server, sonst hier im Browser. Erst wenn klar ist, was von beidem gilt.
+async function trade(name, body) {
+  if (!acct.ready) await acct.open();
+  if (!local()) return acct.call(name, body);
+  const out = purse.call(name, body); save(); show(); slots.refresh(); return out;
+}
 function preview(i) { seen = i; coast = 0; view.swing(i); show(); }
 // Eine neue Waffe ersetzt die am markierten Platz, dann rückt die Marke weiter. Drei Klicks, drei Waffen.
 function take(i) {
@@ -94,11 +102,11 @@ function take(i) {
 const perks = perkMenu({ view, state: stash, sound: uiSound, slots: () => openSlots('perk'), changed: () => { save(); if (!local()) gear(); show(); } });
 const tries = perkTrials(view, p => { if (match?.practice) { tryPerk(match, p); uiSound('select'); if (p >= 0) hud.say(PERKS[p].name, 'mid', 1.1); } });
 const wares = goods({ view, state: stash, inspect, tryOut(i) { closeAll(); preview(i); practice(); } });
-const rewards = rewardMenu({ state: stash, goods: wares, sound: uiSound, call: (name, body) => acct.call(name, body), online: () => local() ? null : acct.saving }); // null: ohne Konten gibt es keine Straße
-const shop = shopMenu({ state: stash, goods: wares, account: acct, sound: uiSound });
-const skins = skinMenu({ view, state: stash, sound: uiSound, shop: () => shop.open('weekly'), changed() { if (local()) storage.set('start', WEAPONS[stash.start].id); else gear(); show(); } });
+const rewards = rewardMenu({ state: stash, goods: wares, sound: uiSound, call: trade, online: () => acct.mode !== 'down' });
+const shop = shopMenu({ state: stash, goods: wares, account: acct, call: trade, sound: uiSound });
+const skins = skinMenu({ view, state: stash, sound: uiSound, shop: () => shop.open('weekly'), changed() { if (local()) { storage.set('start', WEAPONS[stash.start].id); save(); } else gear(); show(); } });
 const menu = lobby({
-  view, pick, look, stash, kit, perks, practice, skins: { show: w => skins.show(w, local()) }, slots: () => openSlots('weapon'),
+  view, pick, look, stash, kit, perks, practice, skins, slots: () => openSlots('weapon'),
   select(i) {
     uiSound('select');
     if (owns(stash, i)) take(i);
@@ -110,7 +118,7 @@ const menu = lobby({
     look.skin = i; if (unlocked(i, stash.fighters)) { pick.skin = i; storage.set('skin', i); } uiSound('select'); menu.fighter();
   },
 });
-function show() { menu.show(seen, place); rewards.show(); shop.show(); }
+function show() { if (local()) stash.gift = purse.gift(); menu.show(seen, place); rewards.show(); shop.show(); }
 const stance = () => restingAngle(WEAPONS[seen].id);
 let turn = stance(), drag = null, coast = 0;
 const stage = $('stage');
@@ -303,7 +311,7 @@ function showTrials() {
 }
 function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showTrials(); showDialog('pause'); }
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); phone.begin(); }
-function leave() { const early = online; report(true); R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); unlink(); screen('menu'); if (early && acct.saving) setTimeout(() => { if (!match) acct.open(); }, 900); } // der Server hat inzwischen abgerechnet
+function leave() { const early = online; report(true); if (match && !paid && match.phase !== 'end' && earnCups(placement(match, me), true) !== null) { storage.set('joined', null); save(); } R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); unlink(); screen('menu'); if (early && acct.saving) setTimeout(() => { if (!match) acct.open(); }, 900); } // der Server hat inzwischen abgerechnet
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
 $('pause').addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -335,7 +343,12 @@ function pay() {
   paid = true; const f = match.fighters[me], spot = placement(match, me), won = !!match.result?.winners.includes(me);
   if (!local()) { report(false, { won, ...spot, kills: f.kills - (f.before ?? 0) }); return; }
   prize = reward(stash, online ? 'online' : setup.level, { won, ...spot, kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match));
-  if (prize) achieved(quests.finish({ won, place: spot.place }, !!match.royale)); saveQuests(); save(); show();
+  if (prize) { achieved(quests.finish({ won, place: spot.place }, !!match.royale)); cups = earnCups({ won, ...spot }); } saveQuests(); save(); show();
+}
+// Trophäen ohne Konto: dieselben Regeln wie auf dem Server, gezählt wird hier. null: in diesem Kampf gibt es keine.
+function earnCups(spot, left = false) {
+  if (!local() || !online || !room || room.code) return null;
+  return purse.cups(trophiesFor({ open: true, royale: !!match.royale, late: round.late, ranked: !round.late || round.from < LATE, left, spot }));
 }
 // Kampf gegen Bots melden, jeden genau einmal. Den Lohn legt der Server fest, online zählt er sogar selbst.
 function report(left, result = {}) {
@@ -348,7 +361,8 @@ function report(left, result = {}) {
     .then(r => { if (round === mine && match) received(r); }).catch(() => { if (round === mine && match) { failed = true; showPrize(); } });
 }
 let capped = false, failed = false, cups = null; // cups: Trophäen aus diesem Kampf
-function received(r) { failed = false; prize = r.prize ?? null; cups = r.trophies ?? null; capped = !!r.capped; quests.set(r.state?.quests ?? quests.save); showPrize(); if (match?.royale && match.fighters[me].out && prize?.total) hud.say(`+${prize.total} coins${cups ? `, ${cups > 0 ? '+' : '−'}${Math.abs(cups)} trophies` : ''}`, cups < 0 ? 'bad' : 'good', 2.2); }
+const cupText = () => cups ? `, ${cups > 0 ? '+' : '−'}${Math.abs(cups)} trophies` : '';
+function received(r) { failed = false; prize = r.prize ?? null; cups = r.trophies ?? null; capped = !!r.capped; quests.set(r.state?.quests ?? quests.save); showPrize(); if (match?.royale && match.fighters[me].out && prize?.total) hud.say(`+${prize.total} coins${cupText()}`, cups < 0 ? 'bad' : 'good', 2.2); }
 function showPrize() {
   if (!$('end').open) return;
   rewards.end(cups); const lost = !local() && !prize && !match.late; $('prize').hidden = !prize && !lost; $('prize').classList.toggle('lost', lost); questBox.end();
@@ -360,7 +374,7 @@ function showPrize() {
 // Battle Royale: wer ausscheidet, bekommt seinen Lohn sofort und darf gehen
 function out() {
   pay(); const { place } = placement(match, me);
-  hud.say(`You placed #${place}!${prize?.total ? ` +${prize.total} coins` : ''}`, place <= 10 ? 'good' : 'bad', 3.2);
+  hud.say(`You placed #${place}!${prize?.total ? ` +${prize.total} coins` : ''}${cupText()}`, place <= 10 ? 'good' : 'bad', 3.2);
 }
 function settle(dt) {
   pay();
@@ -404,10 +418,11 @@ function lockOn() {
 
 // --- Online ---
 // Ein Battle-Royale-Kampf vom Server braucht erst die eigene Welt
-function startNet(state) {
-  if (state.royale && !R) { loadRoyale().then(() => startNet(state)); return; }
+function startNet(state, late) {
+  if (state.royale && !R) { loadRoyale().then(() => startNet(state, late)); return; }
+  if (!late) storage.set('joined', state.key); else if (storage.get('joined') === state.key) late = false; // nach dem Neuladen ist man kein Nachzügler
   if (state.royale) state = R.unpack(state);
-  state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false;
+  state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); Object.assign(round, { late, from: state.t }); if (state.late) settled = false;
 }
 const net = network({
   seat(s) { me = s; $('netError').hidden = true; },
@@ -437,7 +452,7 @@ const net = network({
       $(r.code ? 'copy' : 'leaveRoom').focus({ preventScroll: true });
     }
   },
-  start(state) { startNet(state); },
+  start(state, late) { startNet(state, late); },
   state(state, events) {
     if (!online) return; if (state.royale) state = R.unpack(state); state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
     if ($('connection').open) { $('connection').close(); input.capture(); }
@@ -452,7 +467,7 @@ const net = network({
   lost() { if (online) { input.release(); showDialog('connection'); } },
   fail(text) { const playing = online; room = null; if (playing) leave(); showLobby(); $('netError').textContent = text; $('netError').hidden = false; showDialog('online'); },
 });
-const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon, perks: fitsOf(stash), start: stash.start }, code); };
+const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon, perks: fitsOf(stash), coats: stash.coats, start: stash.start }, code); };
 $('quick').onclick = () => enter('search');
 $('royale').onclick = () => { $('royaleError').hidden = true; skins.start(); showDialog('royaleBox'); loadRoyale().catch(() => {}); };
 const noIsland = () => { $('royaleError').textContent = 'Battle Royale could not load.'; $('royaleError').hidden = false; };

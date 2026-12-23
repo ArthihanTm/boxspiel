@@ -2,10 +2,11 @@
 // Jede Änderung läuft in einer Transaktion, die zuerst die Zeile des Spielers sperrt.
 import { randomInt } from 'node:crypto';
 import { WEAPONS, STARTERS, indexOf } from '../js/brawl/weapons.js';
-import { PERKS, PERK_COST, LEVELS, REFUND, drawPerk, perkIndex } from '../js/brawl/perks.js';
-import { collection, draw, fitsOf, loadout, owns, reward, roll, rollPerk, COST } from '../js/brawl/collection.js';
+import { PERKS, PERK_COST } from '../js/brawl/perks.js';
+import { collection, fitsOf, loadout, owns, reward, roll, rollPerk, COST } from '../js/brawl/collection.js';
 import { pickFor, dayOf, zoned, ZONE } from '../js/brawl/quests.js';
-import { DAILY, DOUBLE_WEAPON, EXCLUSIVE, LOCKED, ROAD, SKINS, fighterOf, offerId, pickDaily, pickFighters, pickWeekly, skinIndex } from '../js/brawl/economy.js';
+import { DAILY, EXCLUSIVE, LOCKED, ROAD, SKINS, fighterOf, skinIndex } from '../js/brawl/economy.js';
+import { offersFor, outcome } from '../js/brawl/market.js';
 import { canStart } from '../js/royale/arms.js';
 
 export const BOT_CAP = 600; // Münzen pro Tag aus Kämpfen, die nur im Browser liefen
@@ -55,38 +56,21 @@ export function createProgress(db, { now = () => new Date(), rng = luck } = {}) 
       quests: { day, have: await questsOf(c, row.id, day) }, imported: !!(await c.query('select imported_at from player where id = $1', [row.id])).rows[0].imported_at };
   }
   const nextDay = async (c, days = 1) => (await c.query(`select ((date_trunc('day', $1::timestamptz at time zone '${ZONE}') + make_interval(days => $2)) at time zone '${ZONE}') as at`, [now(), days])).rows[0].at.toISOString();
-  // Gibt genau eine Sache und sagt, was daraus wurde. true steht für etwas Zufälliges wie im Automaten.
+  // Gibt genau eine Sache und sagt, was daraus wurde. Die Regeln stehen in market.js.
   async function grant(c, id, s, what, reason, reference) {
-    for (const currency of ['coins', 'gems']) if (what[currency]) { await book(c, id, currency, what[currency], reason, reference); return { [currency]: what[currency] }; }
-    const pay = async (out, n) => { await book(c, id, 'coins', n, reason, reference); return { ...out, coins: n, double: true }; };
-    if (what.perk) {
-      const p = what.perk === true ? drawPerk(rng) : perkIndex(what.perk), perk = PERKS[p].id, level = s.perks[perk] ?? 0;
-      if (level >= LEVELS) return pay({ perk, level }, REFUND);
-      await c.query('insert into player_perk (player, perk, level) values ($1,$2,1) on conflict (player, perk) do update set level = player_perk.level + 1', [id, perk]);
-      return { perk, level: level + 1 };
-    }
-    if (what.weapon) {
-      const i = what.weapon === true ? draw(rng) : indexOf(what.weapon), weapon = WEAPONS[i].id;
-      if (owns(s, i)) return pay({ weapon }, DOUBLE_WEAPON);
-      await give(c, id, [weapon]); return { weapon };
-    }
-    const [table, field, has] = what.fighter ? ['player_fighter', 'fighter', s.fighters] : ['player_skin', 'skin', s.skins];
-    if (has.includes(what[field])) return pay({ [field]: what[field] }, DOUBLE_WEAPON);
-    await c.query(`insert into ${table} (player, ${field}) values ($1,$2)`, [id, what[field]]);
-    return { [field]: what[field] };
+    const r = outcome(s, what, rng);
+    for (const currency of ['coins', 'gems']) if (r[currency]) await book(c, id, currency, r[currency], reason, reference);
+    if (r.double) return r;
+    if (r.perk) await c.query('insert into player_perk (player, perk, level) values ($1,$2,1) on conflict (player, perk) do update set level = player_perk.level + 1', [id, r.perk]);
+    if (r.weapon) await give(c, id, [r.weapon]);
+    for (const kind of ['fighter', 'skin']) if (r[kind]) await c.query(`insert into player_${kind} (player, ${kind}) values ($1,$2)`, [id, r[kind]]);
+    return r;
   }
-  // Angebote von heute. Was man daraus schon gekauft hat, bleibt als gekauft stehen und rückt nicht nach.
   async function offers(c, row, s) {
     const day = today(), { week, ends } = (await c.query(`select to_char(date_trunc('week', $1::date), 'YYYY-MM-DD') as week, ((date_trunc('week', $1::date) + interval '7 days') at time zone '${ZONE}') as ends`, [day])).rows[0];
     const bought = new Set((await c.query("select reference from ledger where player = $1 and reason = 'shop' and at >= $2::timestamptz - interval '9 days'", [row.id, now()])).rows.map(r => r.reference));
-    const before = period => { // Besitz ohne die Käufe aus diesem Zeitraum
-      const got = [...bought].filter(id => id.startsWith(period + ':')).map(id => id.slice(period.length + 1)), kinds = { weapon: s.owned, skin: s.skins }, out = { ...s, perks: { ...s.perks } };
-      for (const [kind, list] of Object.entries(kinds)) out[kind === 'weapon' ? 'owned' : 'skins'] = list.filter(id => !got.includes(kind + '.' + id));
-      for (const id of got) if (id.startsWith('perk.') && out.perks[id.slice(5)]) out.perks[id.slice(5)]--;
-      return out;
-    };
-    const mark = (period, list) => list.map(o => { const id = offerId(period, o); return { ...o, id, bought: bought.has(id) }; });
-    return { daily: { ends: await nextDay(c), list: mark(day, pickDaily(day, before(day))) }, weekly: { ends: ends.toISOString(), list: mark('w' + week, pickWeekly(week, before('w' + week))) }, fighters: { list: mark('fighters', pickFighters(s)) } };
+    const { daily, weekly, fighters } = offersFor(s, bought, day, week);
+    return { daily: { ends: await nextDay(c), list: daily }, weekly: { ends: ends.toISOString(), list: weekly }, fighters: { list: fighters } };
   }
   const work = (user, fn) => db.tx(async c => { const row = await lock(c, user), out = await fn(c, row); return { ...out, state: await view(c, row) }; });
 
@@ -116,16 +100,18 @@ export function createProgress(db, { now = () => new Date(), rng = luck } = {}) 
     start: (user, old) => work(user, async (c, row) => {
       if (!old || typeof old !== 'object' || row.imported_at) return {};
       const was = collection(old.wallet), coins = Math.min(IMPORT_CAP, was.money), had = Object.entries(was.perks);
-      await give(c, row.id, was.owned.filter(id => !EXCLUSIVE.includes(id))); // die gab es im Browser nie zu holen
+      await give(c, row.id, was.owned.filter(id => !EXCLUSIVE.includes(id))); // Trophäen und Edelsteine aus dem Browser zählen hier nicht, also auch nicht die Waffen von der Straße
+      const known = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), skins = known(old.wallet?.skins, SKINS.map(s => s.id));
+      for (const [kind, ids] of [['fighter', known(old.wallet?.fighters, LOCKED)], ['skin', skins]]) await c.query(`insert into player_${kind} (player, ${kind}) select $1, unnest($2::text[]) on conflict do nothing`, [row.id, ids]);
       for (const [perk, level] of had) await c.query('insert into player_perk (player, perk, level) values ($1,$2,$3) on conflict (player, perk) do update set level = greatest(player_perk.level, excluded.level)', [row.id, perk, level]);
       const s = await read(c, row), kit = loadout(s, Array.isArray(old.loadout) ? old.loadout : []);
-      await c.query('update player set worn = $2, loadout = $3, imported_at = $4 where id = $1', [row.id, JSON.stringify(collection({ ...s, worn: was.worn }).worn), kit.map(i => WEAPONS[i].id), now()]);
+      await c.query('update player set worn = $2, loadout = $3, imported_at = $4, coats = $5 where id = $1', [row.id, JSON.stringify(collection({ ...s, worn: was.worn }).worn), kit.map(i => WEAPONS[i].id), now(), cleanCoats(old.wallet?.coats, s)]);
       await book(c, row.id, 'coins', coins, 'import', 'browser');
       if (old.quests?.day === today()) for (const q of pickFor(today())) { // heute schon bezahlte Aufgaben zahlen kein zweites Mal
         const n = Math.min(q.goal, Number(old.quests.have?.[q.id])); if (!(n > 0)) continue;
         await c.query('insert into player_quest (player, day, quest, have) values ($1,$2,$3,$4) on conflict (player, day, quest) do update set have = greatest(player_quest.have, excluded.have)', [row.id, today(), q.id, n]);
       }
-      return { imported: { coins, lost: was.money - coins } };
+      return { imported: { coins, lost: was.money - coins, fresh: ['trophies', 'gems'].some(k => old.wallet?.[k] > 0) || was.owned.some(id => EXCLUSIVE.includes(id)) } };
     }),
     // Ein Dreh. id kommt vom Browser: dieselbe Anfrage noch einmal kostet nichts und dreht nicht noch einmal.
     spin: (user, kind, id) => {

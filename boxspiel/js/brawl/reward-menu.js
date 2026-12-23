@@ -1,4 +1,4 @@
-// Fenster „Rewards“: Trophäenstraße und Tagesgeschenk, dazu die Trophäen am Rundenende. Abgerechnet wird auf dem Server.
+// Fenster „Rewards“: Trophäenstraße und Tagesgeschenk, dazu die Trophäen am Rundenende. Abgerechnet wird mit Konto auf dem Server, sonst in pocket.js.
 import { $, showDialog } from '../menu.js';
 import { DAILY, ROAD } from './economy.js';
 import { icon, number, until } from './goods.js';
@@ -33,7 +33,7 @@ export function rewardMenu({ state, goods, call, sound, online }) {
   const say = (text, bad = false) => { $('rewardNote').textContent = text; $('rewardNote').classList.toggle('bad', bad); };
   function show() {
     const list = ready(), gift = online() && state.gift.ready, n = next();
-    $('openRewards').hidden = online() === null; $('trophyCount').textContent = number(state.trophies);
+    $('trophyCount').textContent = number(state.trophies);
     $('openRewards').classList.toggle('ready', !!list.length || gift);
     $('openRewards').setAttribute('aria-label', `Rewards, ${state.trophies} trophies${list.length || gift ? ', something to claim' : ''}`);
     if (!$('rewards').open) return;

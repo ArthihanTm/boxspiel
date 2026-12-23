@@ -106,13 +106,13 @@ The newest weapons play by their own rules:
 
 ## Trophies, rewards and shop
 
-These need accounts, see below. All values and prices are starting values and sit in `js/brawl/economy.js`.
+All of this works with and without an account. Without one, it is saved in your browser only, so clearing the browser's data deletes it. All values and prices are starting values and sit in `js/brawl/economy.js`.
 
 - **Trophies** come only from online quick matches, not from private rooms or bot matches. Battle Royale: 30 for the win, 20 for places 2 and 3, 10 up to place 10, 0 up to place 15, then -5. Arena: 12 for the winner or the winning team, 5 for second place, 0 for third, -4 for last place or the losing team. You never fall below 0. Leaving early counts as last place. After a lost connection you have 45 seconds to come back. If you join late, you can't lose any.
 - The **trophy road** has 20 rewards up to 2,000 trophies: coins, gems, perks, four fighters and four weapons. What you claimed stays yours.
 - There is a **daily gift** for seven days in a row, then it starts again. A missed day doesn't reset anything.
-- The **shop** has six daily offers, three weapon skins a week and the locked fighters. The server picks the same offers for everyone and swaps out what you already own. Skins only change how a weapon looks. Gems never buy slot spins or coins, and everything that affects a fight can also be earned for free.
-- **Gem packs** are off by default (`PAYMENTS_MODE=off`). `test` uses Stripe's test mode. Gems arrive only after a signed message from Stripe. Real payments are not switched on: read [docs/go-live.md](../docs/go-live.md) first.
+- The **shop** has six daily offers, three weapon skins a week and the locked fighters. The offers are the same for everyone on a given day, minus what you already own. Skins only change how a weapon looks. Gems never buy slot spins or coins, and everything that affects a fight can also be earned for free.
+- **Gem packs** are off by default (`PAYMENTS_MODE=off`). `test` uses Stripe's test mode. Gems arrive only after a signed message from Stripe. Real payments are not switched on: read [docs/go-live.md](../docs/go-live.md) first. Buying gems always needs an account.
 
 ## On a phone
 
@@ -126,10 +126,10 @@ These need accounts, see below. All values and prices are starting values and si
 
 ## Accounts and saved progress
 
-With a database, the server keeps coins, gems, trophies, weapons, perks, fighters, skins, loadout and quests, and the browser only shows them. Without `DATABASE_URL` there are no accounts and everything stays in the browser.
+With a database, the server keeps coins, gems, trophies, weapons, perks, fighters, skins, loadout and quests, and the browser only shows them. Without `DATABASE_URL` there are no accounts. Everything except buying gems still works and is saved in the browser. A player can edit that save, which is fine as long as it only affects their own game.
 
 - Everyone starts as a guest straight away. **Settings > Account** links an email address (six-digit code) or a Google account. Guest progress moves along the first time. If that sign-in already has progress, that progress opens and the guest one is deleted.
-- An old browser save moves over once: weapons, perks, loadout and up to 2,000 coins.
+- A browser save moves over once: weapons, perks, characters, skins, loadout and up to 2,000 coins. Trophies, gems and the four trophy road weapons start fresh, because the server can't check them.
 - Slot spins are drawn on the server with the same odds. Online matches are counted and paid by the server, each exactly once. Whoever joins more than 20 seconds late gets their own kills and quests, but no coins for their place. Whoever leaves early keeps their kill coins but counts as last for trophies.
 - Bot matches run in the browser and could be faked, so they pay at most 600 coins a day, quests included. They never give gems or trophies.
 - With accounts, a new day starts at midnight in Zurich for everyone.
@@ -149,13 +149,13 @@ You need PostgreSQL 14 or newer installed. `npm run dev` creates its own small d
 
 ## Running and testing
 
-- `npm test` checks rules, collection and server. The account tests start their own temporary PostgreSQL and are skipped if none is installed. `npm run test:browser` uses Chromium to check the interface and two separate online players. `PART=main`, `weapons`, `accounts` or `royale` runs only that part, so you can run them side by side. `PART=full` and `PART=fulltouch` play one whole Battle Royale against bots in the browser, which takes a few minutes. Set `CHROME_PATH` to your Chrome file if needed.
+- `npm test` checks rules, collection and server. The account tests start their own temporary PostgreSQL and are skipped if none is installed. `npm run test:browser` uses Chromium to check the interface and two separate online players. `PART=main`, `weapons`, `accounts`, `pocket` or `royale` runs only that part, so you can run them side by side. `PART=full` and `PART=fulltouch` play one whole Battle Royale against bots in the browser, which takes a few minutes. Set `CHROME_PATH` to your Chrome file if needed.
 - `node tools/royale-shots.js <folder> [low|medium|high]` photographs six fixed spots on the island by day and night, and measures frame time, draw calls and triangles there.
 - `node tools/stress.js` plays full Battle Royale rounds with all 50 weapons, random perks and constant ultimates. It reports crashes, broken numbers, fighters stuck in walls, the largest message and the time per step.
 - `node tools/royale.js` plays full Battle Royale rounds with 25 bots and lists the win rate and average place of every weapon.
 - `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js` (matches) and `api/web.js` (accounts). Choose the inner `boxspiel` folder as the project root.
 - Perks live in `perks.js` (values), `perk-rules.js` (rules), `perk-view.js` (effects), `perk-menu.js` and `perk-icons.js` (menu). `node tools/arena.js --perks` measures their balance in bot fights.
-- The shop and rewards live in `economy.js` (values), `goods.js`, `reward-menu.js`, `shop-menu.js`, `skin-menu.js` and `coats.js` (skin patterns), on the server in `progress.js` and `payments.js`.
+- The shop and rewards live in `economy.js` (values), `market.js` (rules), `pocket.js` (saving without an account), `goods.js`, `reward-menu.js`, `shop-menu.js`, `skin-menu.js` and `coats.js` (skin patterns), on the server in `progress.js` and `payments.js`.
 - `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.
 - The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. Later batches of weapons have their own files: `arsenal-*.js`, `larder-*.js` and `circus-*.js`, each with `skills` (rules), `models` and `view` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `stage.js` runs the show on the title screen and `backdrop.js` draws its crowd, confetti and camera flashes in shaders. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
 - `npm run vendor` copies Three.js and the fonts with their licenses from the installed packages.

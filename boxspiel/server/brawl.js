@@ -6,7 +6,7 @@ import { WEAPONS, MODES, ENDS, RULES, DEFAULTS, cleanGoal, isTime, weaponId, wor
 import { createBot, botNames, LEVELS } from '../js/brawl/bots.js';
 import { skinId } from '../js/roster.js';
 import { armBots, cleanFits, tidyFits } from '../js/brawl/perks.js';
-import { trophyChange } from '../js/brawl/economy.js';
+import { LATE, tidyCoats, trophiesFor } from '../js/brawl/economy.js';
 import { canStart } from '../js/royale/arms.js';
 import { BOXERS } from '../js/roster.js';
 import { use } from '../js/brawl/place.js';
@@ -25,7 +25,6 @@ const makeCode = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphab
 const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 * 1024) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) : '') || 'Gladiator';
 
-const LATE = 20; // Sekunden: wer später dazukommt, bekommt nur eigene Kills und Aufgaben, keinen Lohn für den Platz
 const STRANGER = { id: null, owned: STARTERS.map(indexOf), kit: STARTERS.map(indexOf), fits: [], fighters: [], coats: [] };
 
 export function createArena(wss, { accounts = null, grace = 45000, wait = 12000, after = 20000, royaleWait = 30000 } = {}) {
@@ -60,7 +59,7 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
   const gun = (p, id) => { const i = weaponId(id); return !checked || p.owner.owned.includes(i) ? i : p.owner.kit[0]; };
   const look = (p, id) => { const i = skinId(id); return !checked || unlocked(i, p.owner.fighters) ? i : 0; };
   const starter = (p, id) => { const i = weaponId(id); return canStart(i) && (!checked || p.owner.owned.includes(i)) ? i : ROYALE.start; };
-  const wardrobe = p => checked ? p.owner.coats : []; // ohne Konto gibt es keine Skins
+  const wardrobe = (p, list) => checked ? p.owner.coats : tidyCoats(list); // Skins ändern nur das Aussehen, ohne Konten darf jeder sie selbst nennen
   // Ab jetzt zählt, was dieser Spieler selbst tut. late: er übernimmt einen Bot mitten im Kampf
   function track(room, p, late = false) {
     if (!checked || !room.match) return;
@@ -73,13 +72,7 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
       if (e.type === 'kill' && e.by === p.seat && e.who !== p.seat) p.tally.kills++;
     }
   }
-  // Trophäen gibt es nur in schnellen Kämpfen. Wer geht, wird Letzter. Wer spät einen Bot übernimmt, kann nichts verlieren,
-  // und in der Arena auch nichts gewinnen: dort reicht sonst ein guter Platz des Bots in den letzten Sekunden.
-  function trophies(room, t, spot, left) {
-    if (!room.open || !t.ranked && !room.royale) return 0;
-    const n = trophyChange(!!room.royale, left ? { won: false, place: spot.of, of: spot.of } : spot);
-    return t.late ? Math.max(0, n) : n;
-  }
+  const trophies = (room, t, spot, left) => trophiesFor({ open: room.open, royale: !!room.royale, late: t.late, ranked: t.ranked, left, spot });
   function settle(room, p, present = true, left = false) {
     const t = p.tally, m = room.match; if (!t || !m) return;
     p.tally = null;
@@ -166,7 +159,7 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
     }
     const seat = room.seats.findIndex(p => !p);
     const p = { token: randomBytes(24).toString('hex'), seat, room, ws, owner, name: cleanName(msg.name), perks: tidyFits(checked ? owner.fits : msg.perks), input: { b: 0 } };
-    p.skin = look(p, msg.skin); p.weapon = gun(p, msg.weapon); p.start = starter(p, msg.start); p.coats = wardrobe(p);
+    p.skin = look(p, msg.skin); p.weapon = gun(p, msg.weapon); p.start = starter(p, msg.start); p.coats = wardrobe(p, msg.coats);
     room.seats[seat] = p; ws.player = p; tokens.set(p.token, p);
     send(ws, { type: 'seat', seat, token: p.token });
     const f = room.match?.fighters[seat];

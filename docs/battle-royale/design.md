@@ -170,9 +170,11 @@ Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle 
 
 ## Trophäen, Geschenke und Shop
 
-- Alle Werte stehen in `js/brawl/economy.js`, das Browser und Server laden. Entscheiden darf nur der Server (`progress.js`), der Browser schickt höchstens die Nummer einer Stufe oder eines Angebots.
+- Alle Werte stehen in `js/brawl/economy.js`, das Browser und Server laden. Mit Konto entscheidet nur der Server (`progress.js`), der Browser schickt höchstens die Nummer einer Stufe oder eines Angebots.
+- Ohne Konto rechnet `pocket.js` im Browser und speichert alles unter `box-arena-wallet`. Was aus einer Belohnung wird und welche Angebote es gibt, steht für beide in `market.js`, die Trophäen eines Kampfs in `trophiesFor` (`economy.js`). Edelsteine für Geld gibt es dort nicht.
+- Kommt später eine Datenbank dazu, ziehen Waffen, Perks, Figuren, Skins und höchstens 2.000 Münzen einmal um. Trophäen, Edelsteine und die vier Waffen der Straße nicht, denn der Server kann sie nicht prüfen.
 - Trophäen gibt es nur in offenen Räumen (`room.open`). Der Platz zählt am Ende der Runde. Wer geht, ist Letzter. Wer nur die Verbindung verliert und nicht zurückkommt, behält den Platz, den er wirklich hatte.
 - Tageswechsel ist Mitternacht in Zürich, auch an den Tagen der Zeitumstellung.
 - Angebote entstehen aus dem Datum und sind für alle gleich. Was jemand schon besitzt, wird durch das nächste aus derselben Reihe ersetzt. Der Preis steht nie in der Anfrage.
-- Skins malt `coats.js` im Shader über das fertige Modell, die Form bleibt gleich. Der Server prüft beim Beitreten, ob der Skin dem Spieler gehört.
+- Skins malt `coats.js` im Shader über das fertige Modell, die Form bleibt gleich. Mit Konten prüft der Server beim Beitreten, ob der Skin dem Spieler gehört, ohne Konten nur, ob es ihn gibt.
 - Käufe: `payments.js` rechnet nach jeder Nachricht aus, wie viele Edelsteine ein Kauf gerade wert ist, und bucht nur den Unterschied. Deshalb sind doppelte und vertauschte Nachrichten egal. Sind Edelsteine aus einer Rückzahlung schon ausgegeben, sperrt `pay_block` weitere Käufe, das Guthaben wird nie negativ.
