@@ -63,7 +63,7 @@ Everyone starts from 200 base health, multiplied by their fighter's own value. T
 | Legendary | 2.5% | Quantum Duck, Lightning Fork, Unicorn Lance, Portal Trident, Ice Cream Truck, Zombie Arm, TV Remote, Cuckoo Clock |
 | Mythic | 0.5% | Voodoo Doll, Grim Reaper’s Scythe, The Moon, Mirror of Doom |
 
-Rarity reflects how unusual a weapon is, not how strong it is. In Free for all bot fights with four players every weapon wins between about 16% and 36% of the time, and rarer weapons win slightly more often on average (`node tools/arena.js 5000`). Team Carnage, Last Meat Standing and Blood Crown reward other things than kills, so there each weapon's damage gets a small correction (`MODE_POWER` in `js/brawl/weapons.js`).
+Rarity reflects how unusual a weapon is, not how strong it is. In Free for all bot fights with four players every weapon wins between about 19% and 31% of the time, and rarer weapons win slightly more often on average (`node tools/arena.js 5000`). Team Carnage, Last Meat Standing and Blood Crown reward other things than kills, so there each weapon's damage gets a small correction (`MODE_POWER` in `js/brawl/weapons.js`).
 
 Six weapons have a passive instead of an ability. It works on its own, so there is no button and no cooldown: Poison Dart Blower (poison that stacks), Snowball Cannon (snowballs grow in flight), Butcher’s Magnet (torn-off parts circle you), Ice Cream Truck (the fourth scoop freezes), Zombie Arm (kills fight for you) and Mirror of Doom (a reflection copies your hits).
 

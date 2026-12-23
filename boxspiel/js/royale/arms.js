@@ -11,7 +11,7 @@ const CHANGES = {
   stapler: { near: 10, atk: { range: 28 } },
   laser:   { near: 20, atk: { range: 72, wind: .22, time: .95, dmg: 52 } },
   tesla:   { near: 12, atk: { range: 30 } },
-  flame:   { near: 4.5, atk: { range: 8 } },
+  flame:   { near: 5, atk: { range: 9 } },
   bone:    { near: 6, atk: { range: 14 } },
   pizza:   { near: 11, atk: { range: 24 } },
   duck:    { near: 12, atk: { range: 24 } },
@@ -25,10 +25,22 @@ const CHANGES = {
   giraffe: { near: 26, atk: { range: 150, time: 3, dmg: 120, spread: .2, close: 70 / 120, peak: 60, zoom: 5 } },
   cement:  { near: 13, atk: { range: 27 } },
   washer:  { near: 13, atk: { range: 30 } },
-  bungee:  { near: 4.1 },
-  cuckoo:  { near: 2.4, atk: { range: 3.6 } },
+  bungee:  { near: 4.3, atk: { range: 5.4 } },
+  cuckoo:  { near: 2.7, atk: { range: 4.6, time: .48 } },
   plane:   { near: 24, atk: { range: 70 } },
   remote:  { near: 14, atk: { range: 36 } },
+  // Schwere Nahkampfwaffen: auf offenem Feld zählt, ob man überhaupt trifft. Mehr Reichweite, schneller ausgeholt,
+  // und weniger Rückstoß, damit der Gegner nicht aus der eigenen Reichweite fliegt
+  moon:    { near: 3.1, atk: { range: 5.2, wind: .14, time: .5, knock: 2 } },
+  scythe:  { near: 2.8, atk: { range: 4.5, wind: .18 } },
+  trident: { near: 3.2, atk: { range: 4.9 } },
+  lance:   { near: 3.2, atk: { range: 5.2, wind: .12, time: .44, knock: 2 } },
+  shark:   { near: 2.7, atk: { range: 4.2 } },
+  jack:    { near: 3, atk: { range: 5.1, wind: .1, time: .42, knock: 3 } },
+  axe:     { near: 2.4, atk: { range: 4, wind: .14, knock: 3 } },
+  paint:   { near: 2.2, atk: { range: 3.8 } },
+  mower:   { near: 1.7, atk: { range: 3 } },
+  saw:     { near: 1.8, atk: { range: 3 } },
   // Im Ring schlägt man damit zu, auf der Insel fliegt etwas
   pan:     { near: 9, toss: { shot: 'egg', speed: 22, up: 2.4, grav: 11, life: 1.7, boom: 2.2, r: .35, burn: 1.2 }, atk: { kind: 'shot', shot: 'egg', wind: .16, time: .75, dmg: 25, range: 20, gore: .3 } },
   plunger: { near: 9, toss: { shot: 'plunger', speed: 32, life: .8, r: .34 }, atk: { kind: 'shot', shot: 'plunger', wind: .12, time: .55, dmg: 28, range: 24, gore: .4 } },
@@ -40,13 +52,13 @@ const CHANGES = {
 // Was fehlt, hat die Stärke aus weapons.js.
 const POWER = {
   wood: 1, // die Startaxt soll schwächer sein als alles aus einer Truhe
-  saw: 1.23, axe: 1.39, machete: 1.31, hammer: 1.18, hook: 1.34, flame: 2.22, laser: 0.9, pizza: 1.82,
-  duck: 1.75, bone: 1.8, pistol: 0.5, shield: 1.05, pan: 1.6, nailer: 0.64, bees: 1.27, guitar: 1.38,
-  tesla: 1.25, gnome: 1.48, lance: 1.99, plunger: 1.39, stapler: 0.85, mower: 1.4, bowling: 1.05, shark: 1.17,
-  trident: 1.22, scythe: 2, moon: 2.37, cactus: 1.58, blowgun: 1.51, jack: 1.72, snow: 1.77, magnet: 1.34,
-  icecream: 1.6,
-  giraffe: .7,
-  cement: 1.85, washer: 2.45, bungee: 2.4, paint: 2.62, plane: .98, remote: 1.46, cuckoo: 2.42,
+  saw: 1.5, axe: 1.7, machete: 1.6, hammer: 1.18, hook: 1.55, flame: 2.35, laser: 0.8, pizza: 1.82,
+  duck: 2.1, bone: 2.1, pistol: 0.42, shield: 0.63, pan: 1, nailer: 0.64, bees: 1.18, guitar: 1.3,
+  tesla: 1.2, gnome: 1.32, lance: 2.2, plunger: 1.39, stapler: 0.69, mower: 1.8, bowling: 1, shark: 1.7,
+  trident: 1.65, scythe: 2.1, moon: 2.3, cactus: 1.58, blowgun: 1.25, jack: 2.28, snow: 1.5, magnet: 1.34,
+  icecream: 1.85,
+  giraffe: .5,
+  pogo: 1.9, cement: 1.12, washer: 1.75, bungee: 2.5, paint: 2.62, plane: .79, remote: 1.38, cuckoo: 2.42, // im Takt trifft sie doppelt: mehr als 2.49 wäre ein Tod mit einem Schlag
 };
 const melee = w => ({ near: w.near + .3, atk: { range: w.atk.range + .5 } });
 

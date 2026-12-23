@@ -345,3 +345,15 @@ test('Eigene Werte auf der Insel, die Arena behält ihre. Nichts tötet mit eine
   assert.ok(ARMS[ROYALE.start].power < WEAPONS[ROYALE.start].power, 'die Startaxt ist auf der Insel schwächer');
   for (const k of chestWeapons()) assert.ok(ARMS[k].atk.dmg * ARMS[k].power < 190, `${WEAPONS[k].name}: ${ARMS[k].atk.dmg * ARMS[k].power}`);
 });
+
+test('Auch im Takt und mit der Fähigkeit tötet auf der Insel kein einzelner Treffer aus vollem Leben', () => {
+  for (const k of chestWeapons()) for (const what of ['attack', 'ability']) for (const d of [1.2, 2.5, 4.5]) {
+    const m = createRoyale({ players: crowd(2), seed: 3 }), [a, b] = m.fighters; m.phase = 'fight'; stand(m);
+    for (const f of m.fighters) { Object.assign(f, { chute: false, safe: 0, bot: false, skin: 0, weapon: k }); f.bag[0] = k; }
+    Object.assign(b, { x: a.x, z: a.z + d, y: groundAt(a.x, a.z + d, 60), weapon: ROYALE.start }); b.bag[0] = ROYALE.start;
+    for (let t = 0, i = 0; t < 4; t += DT, i++) {
+      b.hp = full(b); b.armor = 0; const hits = step(m, [{ move: [0, 0], yaw: 0, [what]: what === 'attack' || i % 30 < 3 }, { move: [0, 0], yaw: Math.PI }], DT).filter(e => e.type === 'hit' && e.who === b.id);
+      for (const e of hits) assert.ok(e.dmg < 200, `${WEAPONS[k].name}, ${what}: ${e.dmg}`);
+    }
+  }
+});

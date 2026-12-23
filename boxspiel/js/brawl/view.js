@@ -178,7 +178,7 @@ export function createView(canvas, first = []) {
         break;
       case 'start': world.cheer(1); bump(.2); break;
       case 'attack': {
-        const w = WEAPONS[f.weapon]; if (!w.atk.loop && w.atk.kind === 'melee' && w.id !== 'jack' && w.id !== 'roo') gore.later(w.atk.wind * .75, () => slash(f, w.color, OVERHEAD.has(w.id), f.act?.n));
+        const w = WEAPONS[f.weapon]; if (!w.atk.loop && w.atk.kind === 'melee' && w.id !== 'jack' && w.id !== 'roo') gore.later(attackOf(f).wind * .75, () => slash(f, w.color, OVERHEAD.has(w.id), f.act?.n));
         if (e.who === me && w.atk.kind !== 'melee' && !w.atk.loop) hands.jolt();
         if (w.id === 'giraffe') { const p = actors[e.who].muzzle; gore.later(w.atk.wind, () => gore.puff(p, 8, { ramp: FIRE.slice(0, 4), speed: 2.4, size: e.who === me ? .1 : .26, life: .15 })); if (e.who === me) kick = here.arena ? .8 : 1.3; }
         else if (w.id === 'pistol' || w.id === 'nailer') { gore.puff(actors[e.who].muzzle, 2, { ramp: FIRE.slice(0, 3), speed: 1, size: e.who === me ? .06 : .16, life: .07 }); if (e.who === me) kick = Math.max(kick, w.id === 'pistol' ? .35 : .08); }
