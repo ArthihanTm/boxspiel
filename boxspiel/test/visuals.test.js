@@ -9,6 +9,7 @@ import { iconModel } from '../js/brawl/models.js';
 import { PERKS } from '../js/brawl/perks.js';
 import { perkModel } from '../js/brawl/perk-icons.js';
 import { indexOf, WEAPONS } from '../js/brawl/weapons.js';
+import { SHOT } from '../js/brawl/stage.js';
 
 const fighter = id => ({ skin: 0, weapon: indexOf(id), hp: 100, alive: true, yaw: 0, pitch: 0, lost: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 });
 function visible(root, name) {
@@ -213,4 +214,8 @@ test('A weapon in the mouth is held by the own snout, without loose teeth', () =
     assert.ok(new T.Box3().setFromObject(snout).containsPoint(grip), 'snout holds the grip');
     hands.update({ ...f, lost: 1 }, 1 / 60, 1, 1.5); assert.throws(() => visible(hands.scene, 'snout'));
   }
+});
+
+test('Every weapon that shoots has a projectile for the menu show', () => {
+  for (const w of WEAPONS.filter(w => w.atk.kind === 'shot')) assert.ok(SHOT[w.atk.shot]?.(new T.Scene())?.isObject3D, w.id);
 });
