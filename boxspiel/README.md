@@ -51,8 +51,8 @@ Everyone starts from 200 base health, multiplied by their fighter's own value. T
 - Filter the collection or press `/` to search. Use the arrow keys to browse and Enter to select. You can preview locked weapons without changing your loadout. Select a weapon again to see its attack, drag the fighter to rotate, or tap to taunt.
 - You start with Wood Axe, Pistol and Shield. The other 47 weapons only come from the weapon slots in the menu and can't be bought directly. A spin costs 50 coins, and duplicates are possible.
 - The second machine, the perk slots, costs 75 coins per spin and holds 26 perks with the same odds per rarity. Each weapon holds one perk, and perks can be moved between weapons for free. A duplicate raises the perk's level up to 3, after that it pays back 25 coins. Bots only get perks if a player brings one. Gun Game is played without perks, and the host of a private room can turn them off.
-- At the end of a match you get one coin per kill. A win adds 60, 100 or 150 against easy, medium or hard bots and 150 online. Second place adds 20 and third place 10. Last place only gets its kill coins. Coins and collection are stored in the browser. The server doesn't check ownership.
-- Three daily quests pay extra coins the moment they are done: one counts everywhere (40 coins), one only in the arena (50) and one only in Battle Royale (60). Everyone gets the same three, and new ones arrive at midnight local time. Training does not count. Progress is stored in the browser, like the coins.
+- At the end of a match you get one coin per kill. A win adds 60, 100 or 150 against easy, medium or hard bots and 150 online. Second place adds 20 and third place 10. Last place only gets its kill coins. Where coins and weapons are saved is explained under [Accounts and saved progress](#accounts-and-saved-progress).
+- Three daily quests pay extra coins the moment they are done: one counts everywhere (40 coins), one only in the arena (50) and one only in Battle Royale (60). Everyone gets the same three, and new ones arrive at midnight. With an account they pay at the end of the match. Training does not count.
 
 | Rarity | Chance | Weapons |
 | --- | --- | --- |
@@ -114,12 +114,35 @@ The newest weapons play by their own rules:
 - Rampaws can be installed from the browser menu. Safari on the iPhone has no full screen for websites, so there the way is Share, then Add to Home Screen.
 - The picture gets less sharp when the phone can't keep up, and sharper again once it can.
 
+## Accounts and saved progress
+
+With a database, the server keeps coins, weapons, perks, loadout and quests, and the browser only shows them. Without `DATABASE_URL` there are no accounts and everything stays in the browser.
+
+- Everyone starts as a guest straight away. **Settings > Account** links an email address (six-digit code) or a Google account. Guest progress moves along the first time. If that sign-in already has progress, that progress opens and the guest one is deleted.
+- An old browser save moves over once: weapons, perks, loadout and up to 2,000 coins.
+- Slot spins are drawn on the server with the same odds. Online matches are counted and paid by the server, each exactly once. Whoever joins more than 20 seconds late gets their own kills and quests, but no coins for their place. Whoever leaves early keeps their kill coins.
+- Bot matches run in the browser and could be faked, so they pay at most 600 coins a day, quests included. They never give gems or trophies.
+- With accounts, a new day starts at midnight in Zurich for everyone.
+- If the database is down, bot matches still work and the menu says that progress isn't being saved. Online you then play with the starter weapons.
+- The server checks weapons, perk levels and fighters when you join, pick or come back. Joining the same room in a second tab takes over your own spot.
+- Players can download or delete everything in the same window. Stored personal data: email address and, with Google, the Google ID. No name, picture, IP address or device.
+
+### Run it with accounts on your computer
+
+You need PostgreSQL 14 or newer installed. `npm run dev` creates its own small database in `.data`, applies the migrations and starts the game. It does not touch other databases. Sign-in codes appear in the console. To use another database, set `DATABASE_URL`. If PostgreSQL is not found, set `PG_BIN` to its `bin` folder.
+
+### Put it online
+
+1. Create a Postgres database, for example on Neon in Frankfurt, close to the game server.
+2. Set the variables from `.env.example` in the Vercel project. `BETTER_AUTH_SECRET` is required, and Google and email are optional. Use a separate database for previews.
+3. Run `npm run migrate` with `DATABASE_URL_UNPOOLED` set to the direct address. Repeat this after every update that adds a file to `migrations`. Never change a migration that is already applied.
+
 ## Running and testing
 
-- `npm test` checks rules, collection and server. `npm run test:browser` uses Chromium to check the interface and two separate online players. Set `CHROME_PATH` to your Chrome file if needed.
+- `npm test` checks rules, collection and server. The account tests start their own temporary PostgreSQL and are skipped if none is installed. `npm run test:browser` uses Chromium to check the interface and two separate online players. Set `CHROME_PATH` to your Chrome file if needed.
 - `node tools/royale-shots.js <folder> [low|medium|high]` photographs six fixed spots on the island by day and night, and measures frame time, draw calls and triangles there.
 - `node tools/royale.js` plays full Battle Royale rounds with 25 bots and lists the win rate and average place of every weapon.
-- `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js`. Choose the inner `boxspiel` folder as the project root.
+- `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js` (matches) and `api/web.js` (accounts). Choose the inner `boxspiel` folder as the project root.
 - Perks live in `perks.js` (values), `perk-rules.js` (rules), `perk-view.js` (effects), `perk-menu.js` and `perk-icons.js` (menu). `node tools/arena.js --perks` measures their balance in bot fights.
 - `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.
 - The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. Later batches of weapons have their own files: `arsenal-*.js`, `larder-*.js` and `circus-*.js`, each with `skills` (rules), `models` and `view` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `stage.js` runs the show on the title screen and `backdrop.js` draws its crowd, confetti and camera flashes in shaders. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.

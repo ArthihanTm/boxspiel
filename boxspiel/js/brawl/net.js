@@ -5,6 +5,7 @@ const errors = {
   missing: 'This room no longer exists. Is the code right?',
   taken: 'This room is full.',
   full: 'All arenas are taken. Try again in a moment.',
+  elsewhere: 'You joined this room in another tab.',
   expired: 'Your spot is no longer available.',
   offline: 'The game server can’t be reached. You can still play against bots.',
 };
@@ -34,6 +35,7 @@ export function network(on) {
       if (msg.type === 'error') { fail(msg.reason); return; }
       if (msg.type === 'seat') { active = true; retries = 0; remember(msg.token); on.seat(msg.seat); }
       else if (msg.type === 'room') on.room(msg);
+      else if (msg.type === 'paid') on.paid(msg);
       else if (msg.type === 'start') on.start(msg.state, !!msg.late);
       else if (msg.type === 'state') on.state(msg.state, msg.events);
     };

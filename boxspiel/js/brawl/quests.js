@@ -34,6 +34,9 @@ export const PAY = { any: 40, arena: 50, royale: 60 };
 
 const two = n => String(n).padStart(2, '0');
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+// Mit Konto gilt für alle derselbe Tag. Das Ergebnis zeigt als Ortszeit die Uhrzeit in dieser Zone.
+export const ZONE = 'Europe/Zurich';
+export const zoned = (d = new Date()) => new Date(d.toLocaleString('en-US', { timeZone: ZONE }));
 // Minuten bis Mitternacht, auch am Tag der Zeitumstellung richtig
 export const minutesLeft = (d = new Date()) => Math.max(1, Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 60000));
 
@@ -55,6 +58,8 @@ export function questLog(saved, now = () => new Date()) {
     get day() { return day; },
     get list() { return list.map(q => ({ id: q.id, place: q.place, pay: q.pay, goal: q.goal, have: Math.floor(q.have), done: q.have >= q.goal, text: q.text(q.goal) })); },
     get save() { return { day, have: Object.fromEntries(list.map(q => [q.id, q.have])) }; },
+    set(old) { load(old); }, // Stand vom Server
+    left: () => minutesLeft(now()),
     // Nur zwischen zwei Runden aufrufen, damit Mitternacht keine laufende Runde entwertet
     refresh() { if (dayOf(now()) === day) return false; load(null); return true; },
     // Beide geben die eben geschafften Aufgaben zurück

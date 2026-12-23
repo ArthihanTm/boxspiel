@@ -180,7 +180,7 @@ export function lobby({ view, pick, look, kit, stash, perks, select, choose, slo
     b.title = name; b.setAttribute('aria-label', name);
     b.style.setProperty('--accent', color);
     const img = node(b, 'img'); img.src = view.face(i); img.alt = '';
-    if (!unlocked(i)) { b.classList.add('locked'); b.setAttribute('aria-label', `${name}, locked, ${road(i)}`); b.insertAdjacentHTML('beforeend', '<svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg>'); }
+    if (!unlocked(i, stash.trophies)) { b.classList.add('locked'); b.setAttribute('aria-label', `${name}, locked, ${road(i)}`); b.insertAdjacentHTML('beforeend', '<svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg>'); }
     b.onclick = () => choose(i);
     return b;
   });
@@ -194,7 +194,7 @@ export function lobby({ view, pick, look, kit, stash, perks, select, choose, slo
   function fighter() {
     if (skin === look.skin) return;
     skin = look.skin; // auch gesperrte Figuren lassen sich ansehen
-    const open = unlocked(skin); $('fighterLock').hidden = open; if (!open) $('fighterLock').lastElementChild.textContent = road(skin);
+    const open = unlocked(skin, stash.trophies); $('fighterLock').hidden = open; if (!open) $('fighterLock').lastElementChild.textContent = road(skin);
     const spec = BOXERS[skin], me = FIGHTERS[skin], stats = [];
     $('fighterName').textContent = spec.name;
     $('fighterBio').setAttribute('aria-label', `${spec.name}, fighter stats`);
@@ -209,7 +209,7 @@ export function lobby({ view, pick, look, kit, stash, perks, select, choose, slo
       d.setAttribute('aria-label', name + ' ' + label);
       stats.push([name, label]);
     });
-    $('fighterBio').onclick = () => inspect(spec.name, view.face(skin), me.kind, spec.color, me.trait, unlocked(skin) ? stats : [...stats, ['How to get', `${FIGHTERS[skin].road.toLocaleString('en')} trophies on the trophy road`]], false);
+    $('fighterBio').onclick = () => inspect(spec.name, view.face(skin), me.kind, spec.color, me.trait, unlocked(skin, stash.trophies) ? stats : [...stats, ['How to get', `${FIGHTERS[skin].road.toLocaleString('en')} trophies on the trophy road`]], false);
   }
   $('prev').onclick = () => choose((look.skin + BOXERS.length - 1) % BOXERS.length);
   $('next').onclick = () => choose((look.skin + 1) % BOXERS.length);

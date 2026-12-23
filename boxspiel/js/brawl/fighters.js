@@ -18,7 +18,7 @@ export const REGROW = { every: 8 }; // Sekunden je Körperteil
 export const GLIDE = { fall: 2.4, speed: 7.4, grip: 4.5, cost: 20, open: 8 }; // sinken, vorwärts, lenken, Ausdauer pro Sekunde, Mindestausdauer zum Öffnen
 export const RICO = { steal: 12, every: .5, sense: 25 }; // every: Pause zwischen zwei Diebstählen, sonst leert eine Kettensäge jeden sofort
 export const PUFF = { time: 3, back: .12 };
-// Gesperrte Figuren sind im Menü zu sehen und im Waffentest spielbar. Trophäen gibt es erst mit der Trophy Road, bis dahin sind es 0.
+// Gesperrte Figuren sind im Menü zu sehen und im Waffentest spielbar. Trophäen führt der Server, ohne Konto sind es 0.
 export const unlocked = (skin, trophies = 0) => !FIGHTERS[skin].road || trophies >= FIGHTERS[skin].road;
 export const stats = f => f.dummy ? PLAIN : FIGHTERS[f.skin] ?? PLAIN;
 

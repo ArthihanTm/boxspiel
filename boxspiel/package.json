@@ -4,12 +4,16 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
+    "dev": "node tools/dev.js",
+    "migrate": "node tools/migrate.js",
     "build": "node tools/build.js",
     "test": "node --test",
     "test:browser": "node tools/arena-browser.js",
     "vendor": "node tools/vendor.js"
   },
   "dependencies": {
+    "better-auth": "1.7.31",
+    "pg": "8.23.1",
     "ws": "8.23.3"
   },
   "devDependencies": {

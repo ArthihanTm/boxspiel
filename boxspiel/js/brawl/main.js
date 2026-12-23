@@ -5,7 +5,9 @@ import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.
 import { createBrawl, step, cleanInput, enemies, placement } from './sim.js';
 import { WEAPONS, RARITY, MODES, TIMES, MINUTES, RULES, worth, SORTED } from './weapons.js';
 import { collection, owns, loadout, roll, rollPerk, fitsOf, reward, COST, KIT } from './collection.js';
-import { questLog } from './quests.js';
+import { questLog, zoned } from './quests.js';
+import { account, newId } from './account.js';
+import { accountMenu } from './account-menu.js';
 import { questMenu } from './quest-menu.js';
 import { slotMachine } from './slots.js';
 import { active } from './events.js';
@@ -35,11 +37,13 @@ const tape = recorder(); let replay = null, filmed = false;
 let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false, slotOut = null;
 const playing = () => mode === 'play' && !document.querySelector('dialog[open]');
 
-const stash = collection(storage.get('arena-wallet'));
-const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
-const quests = questLog(storage.get('quests')), questBox = questMenu(quests);
-const saveQuests = () => storage.set('quests', quests.save);
-const kit = loadout(stash, storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
+// Mit Konto führt der Server den Stand. Hier liegt nur eine Kopie für die Anzeige.
+const acct = account({ apply: adopt, changed: connected }), local = () => acct.mode === 'local';
+const stash = collection(acct.cache ? { ...acct.cache } : storage.get('arena-wallet')); stash.trophies = acct.cache?.trophies ?? 0;
+const save = () => local() && storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
+const quests = questLog(acct.cache ? acct.cache.quests : storage.get('quests'), () => local() ? new Date() : zoned()), questBox = questMenu(quests);
+const saveQuests = () => local() && storage.set('quests', quests.save);
+const kit = loadout(stash, acct.cache?.loadout ?? storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
 const mine = () => match?.practice ? SORTED : kit; // beim Üben gehören einem alle
 const view = createView($('c'), kit);
 
@@ -52,7 +56,7 @@ const input = controls({ royale: () => !!match?.royale && match.phase === 'fight
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
-const pick = { skin: skinId(storage.get('skin', 0)), weapon: kit[0] }; if (!unlocked(pick.skin)) pick.skin = 0;
+const pick = { skin: skinId(storage.get('skin', 0)), weapon: kit[0] }; if (!unlocked(pick.skin, stash.trophies)) pick.skin = 0;
 const look = { skin: pick.skin }; // die Bühne zeigt auch gesperrte Figuren, gespielt wird mit pick.skin
 let seen = pick.weapon; // die Karte zeigt auch Waffen, die noch fehlen
 const setup = { mode: 'ffa', end: 'time', goal: 15, time: 300, level: 'mittel', players: 4, events: true, ...storage.get('arena-setup', {}) };
@@ -60,14 +64,25 @@ if (!Object.hasOwn(MODES, setup.mode)) setup.mode = 'ffa';
 $('name').value = storage.get('name', ''); const myName = () => $('name').value.trim().slice(0, 14) || 'You';
 $('name').onchange = () => storage.set('name', $('name').value.trim());
 
+// Stand vom Server übernehmen. Die Listen bleiben dieselben Objekte, weil das Menü sie kennt.
+function adopt(s) {
+  Object.assign(stash, { money: s.money, owned: s.owned, perks: s.perks, worn: s.worn, trophies: s.trophies });
+  kit.splice(0, KIT, ...loadout(stash, s.loadout)); if (mode === 'menu') pick.weapon = kit[0];
+  if (!match) { quests.set(s.quests); questBox.show(); if (!owns(stash, seen)) seen = kit[0]; show(); slots.refresh(); }
+}
+function connected(me) {
+  accounts.show(); if (me.moved) { accounts.moved(me.moved); me.moved = null; }
+  if (!match && !local()) { quests.set(acct.saving ? storage.get('account')?.quests : quests.save); questBox.show(); }
+}
+const gear = () => { if (acct.saving) acct.call('gear', { loadout: kit.map(i => WEAPONS[i].id), worn: stash.worn }).catch(() => {}); };
 function preview(i) { seen = i; coast = 0; view.swing(i); show(); }
 // Eine neue Waffe ersetzt die am markierten Platz, dann rückt die Marke weiter. Drei Klicks, drei Waffen.
 function take(i) {
   const old = kit.indexOf(i);
-  if (old >= 0) place = old; else { kit[place] = i; place = (place + 1) % KIT; storage.set('loadout', kit.map(i => WEAPONS[i].id)); }
+  if (old >= 0) place = old; else { kit[place] = i; place = (place + 1) % KIT; if (local()) storage.set('loadout', kit.map(i => WEAPONS[i].id)); else gear(); }
   pick.weapon = kit[0]; preview(i); if (room) net.send({ type: 'pick', weapon: kit[0] });
 }
-const perks = perkMenu({ view, state: stash, sound: uiSound, slots: () => openSlots('perk'), changed: () => { save(); show(); } });
+const perks = perkMenu({ view, state: stash, sound: uiSound, slots: () => openSlots('perk'), changed: () => { save(); if (!local()) gear(); show(); } });
 const tries = perkTrials(view, p => { if (match?.practice) { tryPerk(match, p); uiSound('select'); if (p >= 0) hud.say(PERKS[p].name, 'mid', 1.1); } });
 const menu = lobby({
   view, pick, look, stash, kit, perks, practice, slots: () => openSlots('weapon'),
@@ -79,7 +94,7 @@ const menu = lobby({
   slot(n) { uiSound('select'); place = n; preview(kit[n]); },
   choose(i) {
     if (i === look.skin) return;
-    look.skin = i; if (unlocked(i)) { pick.skin = i; storage.set('skin', i); } uiSound('select'); menu.fighter();
+    look.skin = i; if (unlocked(i, stash.trophies)) { pick.skin = i; storage.set('skin', i); } uiSound('select'); menu.fighter();
   },
 });
 function show() { menu.show(seen, place); }
@@ -211,12 +226,14 @@ $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () =
 
 // --- Ablauf ---
 function screen(next) {
-  if (next === 'menu') { quests.refresh(); questBox.show(); saveQuests(); seen = pick.weapon = kit[0]; look.skin = pick.skin; show(); }
+  if (next === 'menu') { if (acct.mode === 'down' || acct.saving && quests.refresh()) acct.open(); quests.refresh(); questBox.show(); saveQuests(); seen = pick.weapon = kit[0]; look.skin = pick.skin; show(); }
   stopReplay(); closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
   if (next === 'play') { document.activeElement?.blur(); input.capture(); phone.begin(); } else { input.release(); phone.awake(); }
 }
+let round = null; // was von diesem Kampf ans Konto gemeldet wird
 let lesson = 3; // die ersten drei Kämpfe auf dem Handy erklären kurz die Daumen
 function begin(m, seat, net = false) {
+  round = { id: newId(), day: quests.day, had: quests.save.have, sent: net || !!m.practice }; capped = failed = false;
   tape.reset(); filmed = false; quests.refresh(); questBox.begin();
   match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
   if (m.royale) R.enter(); else R?.leave(); keyLabels(); // eigene Welt für Battle Royale
@@ -273,7 +290,7 @@ function showTrials() {
 }
 function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showTrials(); showDialog('pause'); }
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); phone.begin(); }
-function leave() { R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); unlink(); screen('menu'); }
+function leave() { report(true); R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); unlink(); screen('menu'); }
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
 $('pause').addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -303,8 +320,29 @@ addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (re
 function pay() {
   if (paid) return;
   paid = true; const f = match.fighters[me], spot = placement(match, me), won = !!match.result?.winners.includes(me);
+  if (!local()) { report(false, { won, ...spot, kills: f.kills - (f.before ?? 0) }); return; }
   prize = reward(stash, online ? 'online' : setup.level, { won, ...spot, kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match));
   if (prize) achieved(quests.finish({ won, place: spot.place }, !!match.royale)); saveQuests(); save(); show();
+}
+// Kampf gegen Bots melden, jeden genau einmal. Den Lohn legt der Server fest, online zählt er sogar selbst.
+function report(left, result = {}) {
+  if (!match || !round || round.sent || local()) return;
+  if (!left && !match.practice) achieved(quests.finish(result, !!match.royale));
+  const have = quests.save.have, mine = round, news = Object.fromEntries(Object.entries(have).map(([id, n]) => [id, n - (mine.had[id] ?? 0)]).filter(([, n]) => n > 0));
+  mine.sent = true;
+  if (!acct.saving || left && !Object.keys(news).length) return;
+  acct.call('bots', { match: { ...result, id: mine.id, left, level: setup.level, royale: !!match.royale, share: match.royale ? 2 : worth(match), day: mine.day, quests: news } }, left)
+    .then(r => { if (round === mine && match) received(r); }).catch(() => { if (round === mine && match) { failed = true; showPrize(); } });
+}
+let capped = false, failed = false;
+function received(r) { failed = false; prize = r.prize ?? null; capped = !!r.capped; quests.set(r.state?.quests ?? quests.save); showPrize(); if (match?.royale && match.fighters[me].out && prize?.total) hud.say(`+${prize.total} coins`, 'good', 2.2); }
+function showPrize() {
+  if (!$('end').open) return;
+  const lost = !local() && !prize && !match.late; $('prize').hidden = !prize && !lost; $('prize').classList.toggle('lost', lost); questBox.end();
+  if (lost) $('prizeNote').textContent = !acct.saving ? 'Progress isn’t being saved right now.' : failed ? 'Your coins from this match couldn’t be saved.' : 'Counting your coins …';
+  if (!prize) return;
+  const won = match.result.winners.includes(me);
+  $('prizeSum').textContent = prize.total; $('prizeNote').textContent = `${prize.kills} for kills, ${prize.place} for ${won ? 'the win' : `place ${placement(match, me).place}`}.${capped ? ' You reached today’s coin limit for bot matches.' : ''} You now have ${stash.money}${stash.money >= COST ? ', enough for the slot machine.' : '.'}`;
 }
 // Battle Royale: wer ausscheidet, bekommt seinen Lohn sofort und darf gehen
 function out() {
@@ -320,10 +358,8 @@ function settle(dt) {
   const win = match.result.winners, won = win.includes(me);
   $('endTitle').textContent = !win.length ? 'Draw' : won ? 'You win!' : match.mode === 'team' ? 'Defeat' : `${match.fighters[win[0]].name} wins`;
   $('endText').textContent = match.result.how === 'left' ? 'Everyone else left the arena.' : won ? 'The crowd wipes the blood off their faces and cheers.' : 'At least there’s a bit of you everywhere.';
-  $('prize').hidden = !prize; questBox.end();
-  if (prize) { $('prizeSum').textContent = prize.total; $('prizeNote').textContent = `${prize.kills} for kills, ${prize.place} for ${won ? 'the win' : `place ${placement(match, me).place}`}. You now have ${stash.money}${stash.money >= COST ? ', enough for the slot machine.' : '.'}`; }
   $('endCards').replaceChildren(resultTable(match, me, view)); const mineRow = $('endCards').querySelector('.sum'); $('again').hidden = online; $('endNote').hidden = !online; $('endNote').textContent = 'Back to the room in a moment.';
-  for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end'); $($('again').hidden ? 'toMenu' : 'again').focus();
+  for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end'); showPrize(); $($('again').hidden ? 'toMenu' : 'again').focus();
   $('endCards').scrollTop = mineRow ? mineRow.offsetTop - $('endCards').clientHeight / 2 : 0; // eigene Zeile in die Mitte
 }
 function pickWeapon(i) {
@@ -393,6 +429,13 @@ const net = network({
     if (!online) return; if (state.royale) state = R.unpack(state); state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
     if ($('connection').open) { $('connection').close(); input.capture(); }
   },
+  // Der Server hat einen Online-Kampf abgerechnet
+  paid(r) {
+    if (r.failed) { failed = true; if (match) showPrize(); return; }
+    const before = quests.save.have; adopt(r.state); if (!match) return;
+    for (const q of r.done) if ((before[q.id] ?? 0) < (quests.list.find(o => o.id === q.id)?.goal ?? Infinity)) hud.quest(q);
+    received(r);
+  },
   lost() { if (online) { input.release(); showDialog('connection'); } },
   fail(text) { const playing = online; room = null; if (playing) leave(); showLobby(); $('netError').textContent = text; $('netError').hidden = false; showDialog('online'); },
 });
@@ -414,7 +457,7 @@ $('copy').onclick = async () => { const link = `${location.origin}${location.pat
 // --- Automaten für Waffen und Perks ---
 const slots = slotMachine({
   view, state: () => stash,
-  spin(kind) { startAudio(false); const r = kind === 'perk' ? rollPerk(stash) : roll(stash); if (r) save(); return r && { ...r, index: r.perk ?? r.weapon }; },
+  async spin(kind) { startAudio(false); if (!acct.ready) await acct.open(); const r = local() ? kind === 'perk' ? rollPerk(stash) : roll(stash) : acct.saving ? (await acct.call('spin', { kind, id: newId() })).result : null; if (r) save(); return r && { ...r, index: r.perk ?? r.weapon }; },
   done(kind, i) { $('slots').close(); if (kind === 'perk') perks.open(kit[place], i); else take(i); },
 });
 const openSlots = kind => { slots.open(kind); showDialog('slots'); };
@@ -447,10 +490,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !on
 
 // --- Tagesaufgaben ---
 function achieved(list) {
-  for (const q of list) { stash.money += q.pay; hud.quest(q); uiSound('select'); }
+  if (acct.mode === 'down') return; // nichts versprechen, was nicht gespeichert wird
+  for (const q of list) { if (local()) stash.money += q.pay; hud.quest(q); uiSound('select'); }
   if (list.length) { save(); saveQuests(); questBox.show(); }
 }
-addEventListener('pagehide', saveQuests);
+addEventListener('pagehide', () => { saveQuests(); if (match) report(true); });
+const accounts = accountMenu(acct, uiSound); acct.open();
 
 // --- Bildschleife ---
 function emit(e) {

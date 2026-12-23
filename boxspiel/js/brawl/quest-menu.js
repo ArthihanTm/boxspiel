@@ -1,10 +1,10 @@
 // Knopf, Fenster und Rundenende der Tagesaufgaben. Die Regeln stehen in quests.js.
 import { $, showDialog } from '../menu.js';
-import { PLACES, minutesLeft } from './quests.js';
+import { PLACES } from './quests.js';
 
 const icon = id => `<svg><use href="assets/icons.svg#${id}"/></svg>`;
 const count = n => n.toLocaleString('en-US');
-const left = (m = minutesLeft()) => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+const left = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 
 export function questMenu(log) {
   let before = new Map();
@@ -24,7 +24,7 @@ export function questMenu(log) {
     $('openQuests').classList.toggle('ready', done === list.length);
     $('openQuests').setAttribute('aria-label', `Daily quests, ${done} of ${list.length} done`);
     $('questList').replaceChildren(...list.map(row));
-    $('questTime').textContent = `${done === list.length ? 'All done! ' : ''}New quests in ${left()}`;
+    $('questTime').textContent = `${done === list.length ? 'All done! ' : ''}New quests in ${left(log.left())}`;
   }
   $('openQuests').onclick = () => { log.refresh(); show(); showDialog('quests'); };
   show();

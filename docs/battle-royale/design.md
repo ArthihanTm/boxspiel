@@ -147,5 +147,14 @@ Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle 
 ## Tagesaufgaben
 
 - Jeden Tag drei Aufgaben, für alle dieselben: eine zählt überall, eine nur in der Arena, eine nur im Battle Royale (`js/brawl/quests.js`).
-- Gezählt wird im Browser mit den Ereignissen der Runde, online genauso wie gegen Bots. Der Server weiß nichts davon. Bezahlt wird sofort, Training zählt nicht.
+- Gezählt wird im Browser mit den Ereignissen der Runde, online genauso wie gegen Bots. Mit Konto zählt online der Server selbst, Bot-Kämpfe meldet der Browser. Ohne Konto wird sofort bezahlt, mit Konto am Ende der Runde. Training zählt nicht.
 - Die Auswahl folgt aus dem Datum. Um Mitternacht (Ortszeit) kommen neue, eine laufende Runde wird aber mit den alten zu Ende gezählt.
+
+## Konten und Spielstand
+
+- `server/accounts.js` verbindet Anmeldung (`auth.js`, Better Auth), Spielstand (`progress.js`) und Spielserver (`brawl.js`). Die Regeln für Automaten, Lohn und Aufgaben sind dieselben Dateien wie im Browser.
+- Guthaben ändert nur `book`, immer zusammen mit einer Zeile im `ledger`. Der eindeutige Schlüssel aus Spieler, Währung, Grund und Beleg verhindert doppelte Buchungen, `check (coins >= 0)` ein negatives Guthaben. Jede Anfrage sperrt zuerst die Zeile des Spielers.
+- Der Spielstand hängt an `player`, nicht direkt am Nutzer. Beim ersten Anmelden wechselt nur `user_id`. Zwei Stände werden nie zusammengelegt, sonst ließen sich mit vielen Gästen Münzen sammeln.
+- `settled` merkt sich abgerechnete Kämpfe. Online ist der Beleg die zufällige Kennung des Kampfs, bei Bots eine vom Browser. Gezählt werden nur Ereignisse, während der Spieler wirklich verbunden ist.
+- Im Browser kennt `account.js` drei Zustände: `local` (Server ohne Datenbank), `server` und `down`. In `down` wird nichts gutgeschrieben, auch nicht zum Schein.
+- Geht der Spielserver mitten im Kampf verloren, ist dieser Kampf nicht abgerechnet.

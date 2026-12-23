@@ -8,6 +8,12 @@ import { WEAPONS, gunList } from '../js/brawl/weapons.js';
 import { PERKS, perkText } from '../js/brawl/perks.js';
 import { dayOf, pickFor } from '../js/brawl/quests.js';
 import { BOXERS } from '../js/roster.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { findPostgres, startPostgres } from './pg.js';
+import { openDb, migrate } from '../server/db.js';
+import { createAccounts, settings } from '../server/accounts.js';
 
 const server = arenaServer({ royaleWait: 4000 });
 server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -51,6 +57,43 @@ async function checkScope(touch) {
   }
   await p.evaluate(() => document.getElementById('pauseKey').click()); await p.waitForSelector('#pause[open]'); await p.waitForTimeout(300); // sonst baut das Spiel die Pause erst beim Schließen, und Chrome meldet deren Bilder als Fehler
   await screen.context().close(); console.log('Zielfernrohr bestanden' + (touch ? ' (Touch)' : ''));
+}
+
+// Konten im Browser: Gast, Umzug des alten Stands, Automat, Bot-Kampf, Anmelden, zweites Gerät, Löschen und Ausfall der Datenbank
+async function checkAccounts() {
+  if (!findPostgres()) { console.log('Konten übersprungen: kein PostgreSQL gefunden'); return; }
+  const folder = await mkdtemp(join(tmpdir(), 'rampaws-')), own = await startPostgres(folder), db = openDb(own.url); await migrate(db);
+  const codes = new Map(), accounts = createAccounts({ ...settings({}), url: own.url, mail: async (to, code) => { codes.set(to, code); }, log() {} }), srv = arenaServer({ accounts }); srv.listen(0, '127.0.0.1'); await once(srv, 'listening');
+  const at = 'http://127.0.0.1:' + srv.address().port + '/', contexts = [];
+  const visit = async (o = {}, wallet = null) => {
+    const context = await browser.newContext({ viewport: { width: 1300, height: 800 }, ...o }), p = await context.newPage(); contexts.push(context); p.on('pageerror', e => errors.push(e.stack));
+    if (wallet) await context.addInitScript(w => { if (!localStorage.getItem('box-arena-wallet')) localStorage.setItem('box-arena-wallet', JSON.stringify(w)); }, wallet);
+    await p.goto(at); const f = o.isMobile ? await (await p.waitForSelector('iframe')).contentFrame() : p;
+    await f.waitForFunction(() => window.arena && document.getElementById('loading').hidden); await f.waitForFunction(() => localStorage.getItem('box-account'), null, { timeout: 6000 }); return { p: f, page: p, context };
+  };
+  const money = p => p.locator('#money').textContent(), openIt = async p => { await p.evaluate(() => document.getElementById('settings').click()); await p.locator('#openAccount').click(); await p.waitForSelector('#accountBox[open]'); };
+  const signIn = async (p, mail) => { await p.locator('#accountEmail').fill(mail); await p.locator('#accountMail button').click(); await p.waitForSelector('#accountCode:not([hidden])'); await p.locator('#accountOtp').fill(codes.get(mail)); await p.locator('#accountCode .yellow').click(); await p.waitForFunction(m => document.getElementById('accountState').textContent.includes(m), mail); };
+  try {
+    const { p, page } = await visit({}, { money: 5000, owned: ['saw'], perks: { sharp: 2 }, worn: { saw: 'sharp' } });
+    await until(p, () => document.getElementById('money').textContent === '2000'); assert.match(await p.locator('#movedNote').textContent(), /2,000 coins moved.*the most/); await shot(page, 'account-moved'); await p.locator('#movedNote button').click();
+    await p.locator('#openSlots').click(); await p.locator('#spin').click(); await p.locator('#skipSpin').click(); await p.waitForSelector('#useWeapon:not([hidden])'); assert.equal(await money(p), '1950'); await p.keyboard.press('Escape');
+    await p.reload(); await p.waitForFunction(() => window.arena && document.getElementById('loading').hidden); await p.waitForTimeout(500); assert.equal(await money(p), '1950', 'Neuladen ändert nichts'); assert(await p.locator('#movedNote').isHidden());
+    // Bot-Kampf gewinnen: der Lohn kommt vom Server
+    await p.locator('#solo').click(); await p.locator('#start').click(); await until(p, () => arena.match && document.body.dataset.mode === 'play');
+    await p.evaluate(() => { const m = arena.match; m.phase = 'fight'; m.fighters[0].kills = m.goal ?? 15; m.fighters[0].score = m.goal ?? 15; m.clock = .05; arena.setBots(m.fighters.map(() => () => ({ move: [0, 0] }))); arena.tick(.2); });
+    for (let i = 0; i < 40 && !await p.evaluate(() => document.getElementById('end').open); i++) { await p.evaluate(() => { document.getElementById('replaySkip')?.click(); arena.tick(.5); }); await p.waitForTimeout(100); }
+    await p.waitForFunction(() => document.getElementById('end').open && /You now have/.test(document.getElementById('prizeNote').textContent), null, { timeout: 8000 }); await shot(page, 'account-prize');
+    const earned = Number(await p.locator('#prizeSum').textContent()); assert(earned > 0); await p.locator('#toMenu').click(); assert(Number(await money(p)) >= 1950 + earned);
+    const { rows } = await db.query("select reason, offline from ledger where reason = 'bots'"); assert.deepEqual(rows, [{ reason: 'bots', offline: true }]);
+    // Anmelden, zweites Gerät am Handy, dann löschen
+    const total = await money(p); await openIt(p); await shot(page, 'account-guest'); await signIn(p, 'spieler@example.com'); await shot(page, 'account-linked');
+    const phone = await visit({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); await openIt(phone.p); await shot(phone.page, 'account-touch'); await signIn(phone.p, 'spieler@example.com'); assert.equal(await money(phone.p), total, 'derselbe Stand auf dem zweiten Gerät');
+    await phone.p.locator('#accountDelete').tap(); await shot(phone.page, 'account-delete'); await phone.p.locator('#accountGone').tap(); await phone.p.waitForFunction(() => /deleted/.test(document.getElementById('accountNote').textContent)); assert.equal(await money(phone.p), '0');
+    // Datenbank weg: das Spiel sagt es und läuft weiter
+    await own.stop(); const off = await visit().catch(() => null); assert.equal(off, null, 'ohne Datenbank gibt es kein Konto zum Merken'); const q = contexts.at(-1).pages()[0]; await q.waitForSelector('#saveNote:not([hidden])'); await shot(q, 'account-down');
+    await q.locator('#solo').click(); await q.locator('#start').click(); await until(q, () => arena.match && document.body.dataset.mode === 'play');
+    console.log('Konten bestanden');
+  } finally { for (const c of contexts) await c.close(); srv.closeAllConnections(); srv.close(); await db.end(); await accounts.stop(); await own.stop(); await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
 // Die vier Figuren der Trophy Road: gesperrt im Menü, im Waffentest spielbar, Segeln, Nachwachsen, Stacheln und Ricos Gespür
@@ -409,7 +452,7 @@ try {
   await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await s.locator('#roomOptions fieldset', { has: s.locator('legend', { hasText: 'Perks' }) }).locator('label', { hasText: 'Off' }).click(); await s.waitForTimeout(200);
   await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), undefined); await s.context().close();
   console.log('Perks bestanden');
-  await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true); await checkFighters(false); await checkFighters(true);
+  await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true); await checkAccounts(); await checkFighters(false); await checkFighters(true);
   // Pfeiltasten drehen die Kamera
   const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
   const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();

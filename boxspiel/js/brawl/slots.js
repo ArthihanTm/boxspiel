@@ -28,7 +28,7 @@ export function slotMachine({ view, state, spin, done }) {
       row.append(light);
     }
   });
-  let active = null, won = null, pending = null;
+  let active = null, won = null, pending = null, asking = false; // asking: der Server zieht gerade
   const tabs = [...dialog.querySelectorAll('[data-kind]')], good = r => r.fresh || r.level > 1 && !r.refund;
   const cell = i => {
     const c = document.createElement('div'), img = new Image();
@@ -40,11 +40,11 @@ export function slotMachine({ view, state, spin, done }) {
   function paint() {
     const s = state(), missing = s.money < kind.cost;
     $('slotMoney').textContent = s.money;
-    $('spin').disabled = !!active || missing;
+    $('spin').disabled = !!active || asking || missing;
     $('skipSpin').hidden = !active || active.calm;
     const short = kind.cost - s.money;
     $('slotNote').textContent = active ? '' : won !== null && kind === KINDS.perk ? perkText(won, perkLevel(s, won) || 1) : missing ? `Earn ${short} more ${short === 1 ? 'coin' : 'coins'} in battle to spin.` : '';
-    for (const b of tabs) { b.disabled = !!active; b.setAttribute('aria-pressed', KINDS[b.dataset.kind] === kind); }
+    for (const b of tabs) { b.disabled = !!active || asking; b.setAttribute('aria-pressed', KINDS[b.dataset.kind] === kind); }
     if (active) return;
     $('odds').replaceChildren(...Object.entries(RARITY).map(([id, r]) => {
       const all = kind.list.filter(i => kind.item(i).rarity === id), li = document.createElement('li');
@@ -92,9 +92,11 @@ export function slotMachine({ view, state, spin, done }) {
     if (!$('slotOdds').open) $('useWeapon').focus({ preventScroll: true });
   }
 
-  function startTurn() {
-    if (active) return;
-    const r = spin(kind === KINDS.perk ? 'perk' : 'weapon'); if (!r) return;
+  async function startTurn() {
+    if (active || asking) return;
+    asking = true; paint();
+    const r = await spin(kind === KINDS.perk ? 'perk' : 'weapon').catch(() => null); asking = false;
+    if (!r || !dialog.open) { result(null); if (r) pending = r; else if (dialog.open) $('slotNote').textContent ||= 'The slot machine can’t reach the server. You paid nothing.'; return; }
     const calm = document.body.classList.contains('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const turn = active = { result: r, calm, animations: [], skip: false };
     fx.clear(); dialog.classList.toggle('quiet', calm); result(null);
@@ -133,7 +135,7 @@ export function slotMachine({ view, state, spin, done }) {
   }
   // Anderer Automat: Walzen, Preis und Texte wechseln
   function turnTo(name) {
-    if (active) return;
+    if (active || asking) return;
     kind = KINDS[name]; pending = null; dialog.dataset.kind = name;
     $('slotsWord').textContent = kind.name; $('price').textContent = kind.cost; $('spin').setAttribute('aria-label', `Spin for ${kind.cost} coins`); $('oddsText').textContent = kind.rules;
     for (const r of reels) { r.last = kind.draw(); r.frame.classList.remove('landed'); r.strip.replaceChildren(cell(r.last)); }
@@ -150,8 +152,9 @@ export function slotMachine({ view, state, spin, done }) {
     if ($('slotOdds').open) $('slotOdds').close();
   });
   return {
+    refresh() { if (!active) paint(); },
     open(name) {
-      if (active) return;
+      if (active || asking) return;
       if (!dialog.dataset.kind || name && name !== dialog.dataset.kind) turnTo(name ?? 'weapon');
       for (const r of reels) { r.frame.classList.remove('landed'); r.strip.replaceChildren(cell(r.last)); }
       dialog.classList.toggle('quiet', !!pending || document.body.classList.contains('calm'));

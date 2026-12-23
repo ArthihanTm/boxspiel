@@ -572,7 +572,7 @@ dialog p.modeHint { margin: 10px 0 0; color: #554067; font-size: .94rem; }
 .options input:disabled { cursor: default; }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-weight: 650; padding: 6px 4px; }
 .field input { min-width: 0; width: 58%; }
-.field input[type=text] { padding: 9px 13px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; user-select: text; }
+.field :is(input[type=text],#accountEmail,#accountOtp) { padding: 9px 13px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; user-select: text; }
 .field select { padding: 7px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font: inherit; }
 .field input[type=range] { accent-color: #19bfa9; height: 30px; }
 #online[open]:has(#room:not([hidden])) {
@@ -1269,3 +1269,15 @@ body.royale #touchLock { display: none; } /* kein Anvisieren im Battle Royale */
   #choices .locked svg { border-width: 1px; right: -2px; bottom: -2px; }
 }
 @media (max-aspect-ratio: 1/1) { #menu { --portraits: min(8.4vw,4.9dvh,52px); } #fighterLock { bottom: calc(100% + 5dvh); } #choices { gap: clamp(3px,1vw,10px); } .picker { gap: 6px; } #choices .locked svg { border-width: 1px; right: -2px; bottom: -2px; } }
+
+/* Konto: Hinweise im Menü und das Fenster aus den Einstellungen */
+#saveNote, #movedNote { position: fixed; z-index: 6; left: 50%; bottom: calc(12px + var(--inset-bottom, 0px)); translate: -50% 0; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); margin: 0; padding: 9px 16px; background: #ffd45e; color: #1b1f3b; border: 3px solid var(--ink); border-radius: 14px; font-weight: 650; font-size: .95rem; line-height: 1.3; }
+#movedNote { background: #a8ec9a; display: flex; align-items: center; gap: 12px; } #movedNote[hidden] { display: none; } #movedNote .btn { flex-shrink: 0; }
+#saveNote:not([hidden]) ~ #movedNote { bottom: calc(68px + var(--inset-bottom, 0px)); }
+#accountBox { max-width: 460px; } #accountBox p { margin: 0 0 12px; line-height: 1.4; overflow-wrap: anywhere; }
+#accountLink:not([hidden]), #accountTools:not([hidden]), #accountMail:not([hidden]), #accountCode:not([hidden]), #accountSure:not([hidden]) { display: grid; gap: 10px; }
+#accountBox .fine { font-size: .84rem; color: #58546c; } #accountTools { border-top: 2px solid #1b1f3b22; padding-top: 14px; }
+#accountNote:empty { display: none; } #accountNote { font-weight: 650; } #accountNote.bad { color: #b3152c; }
+#accountBox.busy button:not([data-close]) { opacity: .6; pointer-events: none; }
+#accountBox .danger { --fill: #ff8577; --shade: #c9463f; }
+#prize.lost > :is(svg, b) { display: none; }
