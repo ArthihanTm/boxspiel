@@ -53,6 +53,36 @@ async function checkScope(touch) {
   await screen.context().close(); console.log('Zielfernrohr bestanden' + (touch ? ' (Touch)' : ''));
 }
 
+// Die vier Figuren der Trophy Road: gesperrt im Menü, im Waffentest spielbar, Segeln, Nachwachsen, Stacheln und Ricos Gespür
+async function checkFighters(touch) {
+  const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page({ viewport: { width: 1300, height: 800 } }), screen = held ? held.page : p, name = touch ? 'fighter-touch-' : 'fighter-', face = i => p.locator('#choices button').nth(i), tick = s => p.evaluate(s => arena.tick(s), s);
+  assert.equal(await p.locator('#choices button').count(), 8); assert.equal(await p.locator('#choices .locked').count(), 4);
+  if (touch) { await p.evaluate(() => { document.getElementById('blood').click(); document.getElementById('shake').click(); }); } // Konfetti und ruhige Kamera
+  for (const [i, text] of [[4, '150'], [5, '500'], [6, '1,000'], [7, '1,800']]) {
+    if (touch) await face(i).tap(); else if (i === 4) { await face(3).click(); await screen.locator('#next').click(); } else await face(i).click();
+    assert.equal(await p.locator('#fighterLock span').textContent(), `Trophy road: ${text} trophies`); assert.equal(await p.locator('#fighterName').textContent(), BOXERS[i].name);
+  }
+  assert.equal(await p.evaluate(() => localStorage.getItem('box-skin')), touch ? null : '3', 'gesperrte Figuren werden nicht gespeichert');
+  const enter = async i => { if (touch) await face(i).tap(); else await face(i).click(); await click(p, 'practice'); await p.waitForTimeout(300); assert.equal(await me(p, 'skin'), i); await tick(.2); };
+  const out = async () => { await p.evaluate(() => document.getElementById('pauseKey').click()); await p.waitForSelector('#pause[open]'); await p.locator('#quit').click(); await p.waitForFunction(() => document.body.dataset.mode === 'menu'); assert(await p.locator('#fighterLock').isHidden(), 'zurück im Menü steht die eigene Figur'); };
+  await enter(5); // Nutmeg
+  await p.evaluate(() => { const f = arena.match.fighters[0]; Object.assign(f, { x: 0, z: 9, y: 9, vy: 0, air: true, st: 100 }); });
+  const jump = p.locator('#touch [data-do=jump]'); if (touch) { await jump.evaluate(b => { b.setPointerCapture = () => {}; }); await jump.dispatchEvent('pointerdown', { pointerId: 7, clientX: 700, clientY: 300, bubbles: true }); } else await screen.keyboard.down('Space');
+  await tick(.9); assert.equal(await me(p, 'glide'), 1); assert(await me(p, 'st') < 95); await p.waitForTimeout(120); await tick(.02); await shot(screen, name + 'glide');
+  if (touch) await jump.dispatchEvent('pointerup', { pointerId: 7, bubbles: true }); else await screen.keyboard.up('Space');
+  await tick(.1); assert.notEqual(await me(p, 'glide'), 1, 'losgelassen klappt sie zu'); await out();
+  await enter(4); await p.evaluate(() => { Object.assign(arena.match.fighters[0], { lost: 3, regrow: 7.8, hp: 60 }); }); await tick(.1); await shot(screen, name + 'armless'); await tick(.3); assert.equal(await me(p, 'lost'), 2); assert.match(await p.locator('#say').textContent(), /grew back/); await out();
+  await enter(7); await p.evaluate(async () => { const { hurt } = await import('/js/brawl/sim.js'); arena.match.fighters[0].safe = 0; hurt(arena.match, arena.match.fighters[0], 20, 1, { weapon: 0, gore: 0 }, () => {}); }); await tick(.4); assert(await me(p, 'puff') > 2); await shot(screen, name + 'puff'); await out();
+  if (!touch) { // Rico auf der Insel: gegen Bots, mit untergeschobener Figur
+    await click(p, 'royale'); await click(p, 'royaleBots'); await until(p, () => window.arena.match?.royale && document.body.dataset.mode === 'play');
+    await p.evaluate(async () => { const { MAP } = await import('/js/royale/map.js'), { missing } = await import('/js/royale/rules.js'), m = arena.match, f = m.fighters[0], gone = missing(m.roll); m.phase = 'fight'; arena.setBots(m.fighters.map(() => () => ({ move: [0, 0] })));
+      const near = c => MAP.chests.filter((o, i) => !gone.has(i) && Math.hypot(o.x - c.x, o.z - c.z) < 22).length, best = MAP.chests.map(c => [near(c), c]).sort((a, b) => b[0] - a[0])[0][1];
+      Object.assign(f, { skin: 6, chute: false, x: best.x + 5, z: best.z + 12, y: 60, vy: 0, yaw: Math.PI + .3 }); const { ROYALE_PLACE } = await import('/js/royale/place.js'); f.y = ROYALE_PLACE.base(f.x, f.z); f.air = false; arena.input.face(f.yaw); });
+    await tick(.4); assert(await p.evaluate(async () => { const { sensed } = await import('/js/brawl/traits.js'), { MAP } = await import('/js/royale/map.js'); return sensed(arena.match.fighters[0], MAP.chests, () => true).length; }) > 1); await shot(p, name + 'sense');
+  }
+  await screen.context().close(); console.log('Neue Figuren bestanden' + (touch ? ' (Touch)' : ''));
+}
+
 // Die Anzeigen der sieben Waffen aus gadget-skills.js und works-skills.js: Flug, Schweben, Takt, Schaum, Tarnung, Stummschaltung, Mauer
 async function checkGadgets(touch) {
   const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page(), screen = held ? held.page : p, name = touch ? 'gadget-touch-' : 'gadget-';
@@ -379,7 +409,7 @@ try {
   await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await s.locator('#roomOptions fieldset', { has: s.locator('legend', { hasText: 'Perks' }) }).locator('label', { hasText: 'Off' }).click(); await s.waitForTimeout(200);
   await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), undefined); await s.context().close();
   console.log('Perks bestanden');
-  await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true);
+  await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true); await checkFighters(false); await checkFighters(true);
   // Pfeiltasten drehen die Kamera
   const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
   const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();

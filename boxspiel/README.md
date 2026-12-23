@@ -34,8 +34,18 @@ When you get hit, a glowing arc around the crosshair shows where it came from an
 | Bruno | 224 | -14% | -15% | Normal | Knocked back 30% less |
 | Mako | 180 | +5% | Normal | +6% | 10% more damage to enemies below 35% health |
 | Gunny | 192 | +12% | +35% | Normal | Dodge rolls cost 30% less stamina |
+| Axel | 208 | Normal | Normal | Normal | Grows back one lost limb every 8 seconds |
+| Nutmeg | 196 | +5% | +20% | Normal | Glides while you hold jump in the air |
+| Rico | 194 | +6% | Normal | Normal | Melee hits steal 12 stamina. Senses closed chests within 25 m through walls |
+| Puff | 208 | -6% | Normal | Normal | Puffs up for 3 seconds when hit. Melee attackers then take 12% of their damage back |
 
-Everyone starts from 200 base health, multiplied by their fighter's own value. These values never turn a hit that 200 health survives into a one-hit kill. In bot fights all four win about equally often (`node tools/arena.js 400 --fighters`). The values are in `js/brawl/fighters.js`.
+Everyone starts from 200 base health, multiplied by their fighter's own value. These values never turn a hit that 200 health survives into a one-hit kill. In bot fights all eight win about equally often (`node tools/arena.js 400 --fighters`). The values are in `js/brawl/fighters.js`, the rules behind the last four traits in `js/brawl/traits.js`.
+
+- Axel, Nutmeg, Rico and Puff are locked: the menu shows them with the trophies they will need (150, 500, 1,000 and 1,800). Trophies arrive with the trophy road, a later update. Until then you can try the four with `Test weapons` and meet them as bots.
+- **Axel** gets legs back first, then arms, then eyes. In weapon testing, full health also brings every limb back.
+- **Nutmeg** pays 20 stamina per second for gliding, so a full bar lasts five seconds. You steer as usual. Stamina only comes back after landing, and an empty bar folds the skin away until then.
+- **Rico** steals at most twice per second, so fast weapons don’t drain an enemy at once.
+- **Puff** has to be puffed up already, so the first hit is free. Returned damage never triggers another return, and he is no easier to hit while he is puffed up.
 
 - Choose a loadout slot, then pick an owned weapon to fill it. Slot 1 is your starting weapon. The gold outline shows which slot your next pick will replace.
 - Filter the collection or press `/` to search. Use the arrow keys to browse and Enter to select. You can preview locked weapons without changing your loadout. Select a weapon again to see its attack, drag the fighter to rotate, or tap to taunt.

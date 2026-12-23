@@ -125,8 +125,8 @@ test('Eigene Regeln: Leben, Wiederkehr, Ultimates und Zufallswaffen', () => {
 });
 test('Figuren unterscheiden sich in Leben, Tempo, Sprung und Schaden', () => {
   const fight = (a, b, weapon = 0, o = {}) => { const m = createBrawl({ players: [a, b].map(skin => ({ name: '', skin, weapon })), events: false, ...o }); run(m, INTRO + .05); m.fighters.forEach((f, i) => Object.assign(f, still, { x: i ? 12 : -15 })); return m; };
-  const hp = health => [0, 1, 2, 3].map(s => fight(s, 0, 0, { health }).fighters[0].hp); assert.deepEqual(hp(1), FIGHTERS.map(f => Math.round(BASE * f.hp))); assert.deepEqual(hp(1.5), hp(1).map(h => Math.round(h * 1.5)));
-  for (const s of [0, 1, 2, 3]) { // Einmarsch gleich schnell, danach nach Figur
+  const hp = health => [...FIGHTERS.keys()].map(s => fight(s, 0, 0, { health }).fighters[0].hp); assert.deepEqual(hp(1), FIGHTERS.map(f => Math.round(BASE * f.hp))); assert.deepEqual(hp(1.5), hp(1).map(h => Math.round(h * 1.5)));
+  for (const s of [...FIGHTERS.keys()]) { // Einmarsch gleich schnell, danach nach Figur
     const m = fight(s, 0), f = m.fighters[0]; run(m, 1, () => [{ move: [0, 1], yaw: Math.PI / 2 }]); assert.ok(Math.abs((f.x + 15) / (fight0 ??= f.x + 15) - FIGHTERS[s].speed) < .02);
     let top = 0; run(m, 1, k => { top = Math.max(top, f.y); return [{ ...look, jump: k === 0 }]; }); assert.ok(Math.abs(top / (jump0 ??= top) - FIGHTERS[s].jump) < .05, 'Sprung ' + top / jump0);
   }
@@ -135,7 +135,7 @@ test('Figuren unterscheiden sich in Leben, Tempo, Sprung und Schaden', () => {
 });
 let fight0, jump0;
 test('Keine Figur stirbt an einem Treffer, den das Grundleben aushält', () => {
-  for (const health of [.5, 1, 1.5]) for (const by of [0, 1, 2, 3]) for (const to of [0, 1, 2, 3]) {
+  for (const health of [.5, 1, 1.5]) for (const by of [...FIGHTERS.keys()]) for (const to of [...FIGHTERS.keys()]) {
     const make = () => { const m = createBrawl({ players: [by, to].map(skin => ({ name: '', skin, weapon: 0 })), events: false, health }); run(m, INTRO + .05); m.fighters[1].safe = 0; return m; };
     let m = make(); hurt(m, m.fighters[1], (BASE - 1) * health, 0, { gore: 0 }, none); assert.ok(m.fighters[1].alive, `${by} gegen ${to}`);
     m = make(); hurt(m, m.fighters[1], 1.3 * BASE * health, 0, { gore: 0 }, none); assert.ok(!m.fighters[1].alive);

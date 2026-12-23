@@ -4,6 +4,7 @@ import { socksOf } from '../brawl/gadget-skills.js';
 import { use } from '../brawl/place.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { full } from '../brawl/sim.js';
+import { sensed } from '../brawl/traits.js';
 import { botNames } from '../brawl/bots.js';
 import { photos, fitIcon } from '../props.js';
 import { V } from '../art.js';
@@ -127,6 +128,7 @@ export function royaleClient({ view, hud, choose, grab }) {
       if (m.roll && told !== m.roll && m.t < 20) { told = m.roll; hud.say(`Hotspot: ${hotspot(m.roll).name}!`, 'big', 3); }
       const f = m.fighters[me], eye = m.fighters[this.eye(m, me)], left = m.fighters.filter(o => !o.out && !o.gone).length, s = m.storm, stg = STAGES[s.stage];
       if (rolled !== m.roll) { rolled = m.roll; gone = missing(m.roll); }
+      const shut = new Set(m.opened); stage?.sense(eye ? sensed(eye, MAP.chests, i => !shut.has(i) && !gone.has(i)) : []);
       set(closing.name, !stg ? 'Final zone' : s.moving ? 'Zone closing' : 'Zone closes in'); set(closing.time, stg ? clockText(s.left) : '');
       const back = ROYALE.reload - m.t; set(lives.name, f.out ? 'Your place' : back > 0 ? 'Respawns end in' : 'No respawns'); set(lives.time, f.out ? `#${left + 1 - (m.phase === 'end' ? 1 : 0)}` : back > 0 ? clockText(back) : '');
       set(hits.name, 'Kills'); set(hits.time, String(f.kills));

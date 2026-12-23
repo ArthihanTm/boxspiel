@@ -48,6 +48,11 @@ export function brawlSound(e, near = 1, own = false) {
     case 'ability': if (id === 'goose') for (const t of [0, .24]) { o(300, 560, .12, .4, 'sawtooth', t); o(540, 280, .16, .35, 'sawtooth', .1 + t); } o(240, 720, .2, .2, 'triangle'); b(1300, .25, .2, 'bandpass'); if (id === 'bone') { b(1500, .25, .7); o(150, 35, .3, .6); } break;
     case 'ult': [196, 262, 392, 523].forEach((f, i) => o(f, f * 1.02, .4, .2, 'sawtooth', i * .07)); b(600, .6, .35); cheer(.3); break;
     case 'whizz': b(3600, .09, .3, 'bandpass', 5); o(2400, 900, .1, .07, 'sine'); break;
+    case 'regrow': o(260, 920, .28, .2, 'sine'); for (let i = 0; i < 3; i++) o(520 + i * 180, 760 + i * 200, .08, .12, 'triangle', .1 + i * .07); break;
+    case 'glide': b(900, .32, own ? .3 : .2, 'bandpass', .7); if (own) o(320, 520, .16, .06, 'sine'); break;
+    case 'puff': o(130, 420, .22, .3, 'triangle'); b(480, .22, .25, 'bandpass', 1.4); break;
+    case 'sting': for (let i = 0; i < 3; i++) o(1500 + i * 260, 700, .05, .1, 'square', i * .025); break;
+    case 'steal': if (own) { o(700, 1250, .08, .14, 'triangle'); o(980, 1600, .07, .1, 'triangle', .06); } break;
     case 'dodge': b(800, .2, .12, 'bandpass', 1); break;
     case 'jump': if (own) o(210, 380, .11, .08, 'triangle'); break;
     case 'land': b(300, .1, .16); break;
@@ -120,7 +125,7 @@ export function brawlSound(e, near = 1, own = false) {
     case 'healed': o(440, 880, .25, .18, 'triangle'); o(660, 1320, .25, .1, 'triangle', .08); break;
     case 'squeak': o(680, 1050, .06, .1, 'square'); break;
     case 'spawn': o(160, 640, .24, .15, 'triangle'); break;
-    case 'taunt': for (let i = 0; i < 3; i++) o([522, 175, 255, 327][e.skin] * (1 + i * .33), 180, .15, .15, 'triangle', i * .13); cheer(.15); break;
+    case 'taunt': for (let i = 0; i < 3; i++) o([522, 175, 255, 327, 610, 740, 430, 215][e.skin] * (1 + i * .33), 180, .15, .15, 'triangle', i * .13); cheer(.15); break;
     case 'warning': for (let i = 0; i < 4; i++) tone(i % 2 ? 480 : 620, i % 2 ? 470 : 610, .26, .14, 'square', i * .3); break;
     case 'event': tone(70, 180, .8, .4, 'sawtooth'); burst(500, .9, .4); cheer(.25); break;
     case 'swap': if (own) tone(300, 900, .14, .16, 'triangle'); break;

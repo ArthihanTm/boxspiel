@@ -6,7 +6,7 @@ import { BLOCKS } from './sim.js';
 
 const KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'lookU', ArrowDown: 'lookD', ArrowLeft: 'lookL', ArrowRight: 'lookR', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyJ: 'attack' };
 const TAPS = { Space: 'jump', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyF: 'ult', KeyR: 'ult', KeyL: 'ult', KeyC: 'ability', KeyK: 'ability', KeyG: 'taunt' };
-const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128, use: 256, scope: 512 };
+const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128, use: 256, scope: 512, glide: 1024 };
 const EYE = 1.62, HAND = 1.25, FAR = 14;
 
 // Ohne Maus führt der Weg immer gerade auf den Gegner zu: über Niedriges springen, um Säulen herum laufen
@@ -72,10 +72,10 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     if (royale() && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); slot = Number(e.code[5]) - 1; return; }
     if (browsing() && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if (!e.repeat) page(e.code === 'KeyQ' ? -1 : 1); return; }
     if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); return; }
-    if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) { if (TAPS[e.code] === 'ability') ability(); else tap(TAPS[e.code]); } return; }
+    if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) { if (TAPS[e.code] === 'ability') ability(); else tap(TAPS[e.code]); if (TAPS[e.code] === 'jump') held.add('glide'); } return; }
     if (/^Digit\d$/.test(e.code) && !e.repeat) pick((Number(e.code[5]) + 9) % 10);
   });
-  addEventListener('keyup', e => { if (e.code === leafKey) leafKey = ''; if (KEYS[e.code]) held.delete(KEYS[e.code]); if (TAPS[e.code] === 'ability') held.delete('scope'); });
+  addEventListener('keyup', e => { if (e.code === leafKey) leafKey = ''; if (KEYS[e.code]) held.delete(KEYS[e.code]); if (TAPS[e.code] === 'ability') held.delete('scope'); if (TAPS[e.code] === 'jump') held.delete('glide'); });
   addEventListener('blur', reset);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('mousedown', e => {
@@ -132,6 +132,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
       e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); b.classList.add('pressed'); touched();
       if (a === 'ability' && scoping()) { if (held.has('scope')) held.delete('scope'); else { held.add('scope'); aimed = false; } } // auf Touch ein Schalter
       else if (a === 'attack') held.add(a); else if (a === 'jump' && gliding()) held.add('dive'); else if (a === 'lock') { if (!royale()) lockOn(); }
+      else if (a === 'jump') { tap(a); held.add('glide'); } // gehalten segelt Nutmeg
       else tap(a === 'roll' ? royale() || stick[0] < -.15 ? 'dodgeL' : 'dodgeR' : a);
     });
     // Der Daumen bleibt auf dem Knopf und zielt beim Ziehen weiter.
@@ -141,7 +142,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, e => {
       if (!pointers.delete(e.pointerId) || pointers.size) return;
-      b.classList.remove('pressed'); held.delete(a === 'jump' ? 'dive' : a);
+      b.classList.remove('pressed'); held.delete(a === 'jump' ? 'dive' : a); if (a === 'jump') held.delete('glide');
     });
   }
 

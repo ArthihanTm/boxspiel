@@ -2,6 +2,7 @@
 import { T, V, C, add, oval, rbox, tube, band, line, group, bake, starShape, profile } from '../art.js';
 import { BOXERS } from '../roster.js';
 import { makeHead, shoe, shorts } from '../boxers.js';
+import { CREATURES } from '../creatures.js';
 import { prop, fitIcon } from '../props.js';
 import { WEAPONS } from './weapons.js';
 import { GUNS } from './grip.js';
@@ -404,8 +405,9 @@ const BODY = {
     for (let i = 0; i < 3; i++) for (const k of sides) line(g, [[k * .05, -.2, .02], [k * (.1 + i * .05), -.29, .04 - i * .05], [k * (.07 + i * .06), -.36, .02 - i * .06]], .03, i % 2 ? MEAT : 0xf59aa4, 1.8);
     add(g, band(.035, .2), BONE, [0, -.3, -.08], undefined, 1.8);
   },
-  lower(g, spec) {
+  lower(g, spec, id) {
     const s = group(g, [0, -.72, 0]); shorts(s, spec);
+    CREATURES[id]?.tail(group(s, [0, .86, -.17]), spec.fur);
     const cut = group(g, [0, .19, 0]); cut.scale.z = .8; gore(cut, [0, 0, 0], .255, [-Math.PI / 2, 0, 0]);
     add(g, band(.035, .16), BONE, [0, .28, -.06], undefined, 1.8);
   },
@@ -413,7 +415,7 @@ const BODY = {
     const h = makeHead(g, id, spec);
     h.pivot.position.set(0, 0, 0); h.smile.parent.remove(h.smile);
     for (const e of h.eyes) e.eyeball.parent.remove(e.eyeball);
-    gore(g, [0, id === 3 ? -.22 : -.29, 0], .13, [Math.PI / 2, 0, 0]);
+    gore(g, [0, CREATURES[id]?.neck ?? (id === 3 ? -.22 : -.29), 0], .13, [Math.PI / 2, 0, 0]);
   },
 };
 export function part(kind, skin = -1) {

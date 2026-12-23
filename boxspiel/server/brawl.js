@@ -14,7 +14,7 @@ import { createRoyaleBot } from '../js/royale/bots.js';
 import { forPlayer, focus, concerns, slim, RATE } from '../js/royale/wire.js';
 import { createPast, delayOf } from '../js/royale/lag.js';
 
-const DT = 1 / 60, HELD = 1 | 2 | 512; // Bits für Angriff, Sprint und Zielfernrohr gelten, solange sie gehalten werden
+const DT = 1 / 60, HELD = 1 | 2 | 512 | 1024; // Bits für Angriff, Sprint, Zielfernrohr und Segeln gelten, solange sie gehalten werden
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('');
 const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 * 1024) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
@@ -71,8 +71,9 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
       [...here, ...humans(room).filter(p => !p.ws), null, null, null, null].slice(0, SEATS).forEach((p, i) => { room.seats[i] = p; if (p) p.seat = i; });
       for (const p of here) send(p.ws, { type: 'seat', seat: p.seat, token: p.token });
     }
+    const taken = humans(room).map(p => p.skin), looks = [...BOXERS.keys()].filter(i => !taken.includes(i)).map(i => [randomInt(1e6), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i); // Bots nehmen Figuren, die noch keiner hat
     const players = armBots((room.strict ? online(room) : room.seats.slice(0, count)).map((p, i) => p ? { name: p.name, skin: p.skin, weapon: p.weapon, perks: p.perks, bot: !p.ws }
-      : { name: names[i], skin: i, weapon: randomInt(WEAPONS.length), bot: true }));
+      : { name: names[i], skin: looks.pop(), weapon: randomInt(WEAPONS.length), bot: true }));
     room.match = createBrawl({ ...options, players, seed });
     room.match.key = randomBytes(6).toString('hex'); // damit ein Sieg nur einmal ausgezahlt wird
     room.bots = players.map((_, i) => createBot(options.level, seed + i + 1));
@@ -140,7 +141,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
     const p = ws.player, error = reason => send(ws, { type: 'error', reason });
     if (p) {
       const { room } = p, host = online(room)[0] === p;
-      if (msg.type === 'input') { p.heard = performance.now(); p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & (room.royale ? 1023 : 767) : 0), s: room.royale ? msg.s ?? p.input.s : undefined }; return; }
+      if (msg.type === 'input') { p.heard = performance.now(); p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & (room.royale ? 2047 : 1791) : 0), s: room.royale ? msg.s ?? p.input.s : undefined }; return; }
       if (msg.type === 'watch' && room.royale && Number.isInteger(msg.id)) { p.watch = msg.id; return; }
       if (msg.type === 'leave') { away(p, true); ws.close(1000); return; }
       if (msg.type === 'pick') {

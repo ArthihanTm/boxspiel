@@ -98,6 +98,15 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
 }
 #fighterBio strong { font-weight: inherit; }
 #fighterBio svg { position: absolute; left: calc(100% + 7px); top: 21%; height: .67em; width: .67em; color: var(--ink); background: var(--paper); border-radius: 50%; }
+#fighterLock {
+  position: absolute; bottom: calc(100% + clamp(34px,min(6.6dvh,5.1vw),70px)); display: flex; align-items: center; gap: .4em; margin: 0; white-space: nowrap;
+  padding: .25em .8em .3em; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); color: #8a3055; font: 700 clamp(12px,min(1.9dvh,1.2vw),17px)/1.2 Fredoka,sans-serif;
+}
+#fighterLock[hidden] { display: none; }
+#fighterLock svg { width: 1em; height: 1em; }
+#choices .locked { background: #40366b; }
+#choices .locked img { opacity: .78; }
+#choices .locked svg { position: absolute; right: -4px; bottom: -4px; width: 42%; height: 42%; padding: 9%; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); color: #8a3055; }
 #choices { display: flex; gap: clamp(6px,.68vw,10px); }
 #choices button {
   position: relative; flex: none; width: var(--portraits); height: var(--portraits);
@@ -1248,3 +1257,15 @@ body:not(.touch) .touchOnly, .touch .keysOnly { display: none; }
   #royaleBox .btn.wide { width: 100%; min-height: 44px; margin: 0 !important; font-size: 1rem; padding-inline: 8px; }
 }
 body.royale #touchLock { display: none; } /* kein Anvisieren im Battle Royale */
+/* Acht Figuren passen im Querformat nur nebeneinander, wenn sie sich nach der Breite richten. In schmalen Fenstern entfallen die Pfeile. */
+@media (min-aspect-ratio: 1/1) {
+  #menu { --portraits: clamp(26px,min(6dvh,2.65vw),62px); }
+  .picker { gap: .7vw; }
+  #choices { gap: .42vw; }
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 1100px) {
+  #menu { --portraits: clamp(22px,min(9dvh,3.55vw),42px); }
+  .picker .round { display: none; }
+  #choices .locked svg { border-width: 1px; right: -2px; bottom: -2px; }
+}
+@media (max-aspect-ratio: 1/1) { #menu { --portraits: min(8.4vw,4.9dvh,52px); } #fighterLock { bottom: calc(100% + 5dvh); } #choices { gap: clamp(3px,1vw,10px); } .picker { gap: 6px; } #choices .locked svg { border-width: 1px; right: -2px; bottom: -2px; } }

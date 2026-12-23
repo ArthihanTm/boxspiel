@@ -9,7 +9,8 @@ import { astray, landed, skew, slain, stepLarderZone, stored, tickLarder, torn }
 import { aimDown, borrow, hop, lift, note, paid, pitched, spring, stepCircusZone, stomp, tickCircus } from './circus-skills.js';
 import { dropSock, expose, gadgetZone, spent, stepGadgetZone, tickGadget, veiled } from './gadget-skills.js';
 import { batter, behind, carried, count, hack, pilot, shake, stepPlane, stepWalls, tickWorks, wallHit } from './works-skills.js';
-import { stats, LOW, BASE } from './fighters.js';
+import { stats, LOW, BASE, GLIDE } from './fighters.js';
+import { gliding, struckTrait, tickTrait } from './traits.js';
 import { reviveAt, setupPractice, stepPractice } from './practice.js';
 import { cleanFits } from './perks.js';
 import * as perk from './perk-rules.js';
@@ -21,7 +22,7 @@ export const SPIN = Math.PI * 2, SEATS = 4;
 export const INTRO = 3.4, WALK = 2.6, RESPAWN = 2.6;
 export const MOVE = { walk: 4.7, sprint: 7.8, jump: 7.2, gravity: 19, radius: .42 };
 export const DODGE = { time: .42, cost: 24, speed: 11, from: .02, to: .34 };
-// Abgetrennte Teile als Bits. Bis zum Tod wächst nichts nach.
+// Abgetrennte Teile als Bits. Bis zum Tod wächst nichts nach, außer bei Axel.
 export const PART = { armL: 1, armR: 2, legL: 4, legR: 8, eyeL: 16, eyeR: 32 };
 export const ARMS = 3, LEGS = 12, EYES = 48;
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -37,7 +38,7 @@ export function cleanInput(d) {
   return { move: Array.isArray(d.m) ? [num(d.m[0], -1, 1), num(d.m[1], -1, 1)] : [0, 0],
     yaw: num(d.y, -1e4, 1e4), pitch: num(d.p, -1.2, 1.2), attack: !!(b & 1), sprint: !!(b & 2), jump: !!(b & 4),
     ability: !!(b & 8), ult: !!(b & 16), taunt: !!(b & 32), dodge: b & 64 ? -1 : b & 128 ? 1 : 0,
-    ...(b & 512 && { scope: true }), ...(b & 256 && { use: true }), ...(Number.isInteger(d.s) && d.s >= 0 && d.s < 5 && { slot: d.s }) }; // nur Battle Royale
+    ...(b & 512 && { scope: true }), ...(b & 1024 && { glide: true }), ...(b & 256 && { use: true }), ...(Number.isInteger(d.s) && d.s >= 0 && d.s < 5 && { slot: d.s }) }; // nur Battle Royale
 }
 
 export function createBrawl({ players = [], mode = 'ffa', goal, end = 'goal', time = 180, events = true, seed = 1, practice = false, random = false, health = 1, respawn = RESPAWN, ults = 1, perks = true, seats = SEATS, place = ARENA } = {}) {
@@ -81,6 +82,7 @@ const fresh = () => ({
   scope: undefined, latch: undefined, neck: undefined, spring: undefined, top: undefined, bouncy: undefined, pig: undefined, pigT: undefined, cash: undefined, tab: undefined,
   small: undefined, mute: undefined, stuck: undefined, snap: undefined, tow: undefined, seen: undefined, camo: undefined, mask: undefined, socks: undefined, sockT: undefined, alarm: undefined, fly: undefined, carry: undefined,
   rush: undefined, tiny: undefined, slick: undefined, fuse: undefined, itch: undefined, spice: undefined, fled: undefined, potato: undefined, headless: undefined, last: undefined, graft: undefined, // von Perks
+  regrow: undefined, glide: undefined, puff: undefined, sting: undefined, stole: undefined, // Eigenarten der Figuren
 });
 function toGate(f, i, r) {
   const a = gateAngle(i);
@@ -197,7 +199,7 @@ function stepFighter(m, f, input, dt, emit) {
   for (const k of ['safe', 'cd', 'stun', 'slide', 'giant', 'rage', 'slow', 'hitT', 'multiT', 'tauntCd', 'jumped']) f[k] = Math.max(0, f[k] - dt);
   stepCurses(f, dt);
   if (fight && perk.tick(m, f, dt, emit, (...how) => die(m, f, how[0], how[1], emit, how[2]))) return;
-  if (fight && (tickLarder(m, f, dt, emit) || tickCircus(m, f, dt, emit) || tickGadget(m, f, dt, emit) || tickWorks(m, f, dt, emit))) return;
+  if (fight && (tickLarder(m, f, dt, emit) || tickCircus(m, f, dt, emit) || tickGadget(m, f, dt, emit) || tickWorks(m, f, dt, emit) || tickTrait(m, f, dt, emit))) return;
   if (!f.multiT) f.multi = 0;
   if (fight) charge(f, dt * (ev === 'frenzy' ? 7 : 1.1));
   if (f.bleed > 0) { f.bleed -= dt; wound(m, f, 4 * dt, f.hitT ? f.hitBy : -1, 'bleed', emit); }
@@ -264,14 +266,14 @@ function move(m, f, input, dt, ev, emit) {
     const t = m.event.t + f.id * 2.7;
     side += .42 * Math.sin(t * 1.3) + .2 * Math.sin(t * 3.1); ahead += .34 * Math.sin(t * .9 + 1.4);
   }
-  const n = Math.max(1, Math.hypot(side, ahead)), legs = ((f.lost & 4) ? 1 : 0) + ((f.lost & 8) ? 1 : 0);
-  const sprint = !!input.sprint && ahead > .2 && f.st > 1 && !legs && f.ch?.kind !== 'beam' && !f.scope;
-  f.st = sprint ? Math.max(0, f.st - 16 * dt) : Math.min(100, f.st + (f.act ? 14 : 26) * dt);
+  const n = Math.max(1, Math.hypot(side, ahead)), legs = ((f.lost & 4) ? 1 : 0) + ((f.lost & 8) ? 1 : 0), wings = gliding(f, input, dt, emit);
+  const sprint = !!input.sprint && ahead > .2 && f.st > 1 && !legs && f.ch?.kind !== 'beam' && !f.scope && !wings;
+  f.st = sprint ? Math.max(0, f.st - 16 * dt) : f.glide ? f.st : Math.min(100, f.st + (f.act ? 14 : 26) * dt);
   f.sprint = sprint;
   const busy = f.act?.kind === 'atk' ? (attackOf(f).loop ? .95 : .8) : f.act?.kind === 'taunt' ? 0 : 1;
-  const speed = (sprint ? MOVE.sprint : MOVE.walk) * (m.phase === 'intro' ? 1 : stats(f).speed * perk.pace(f)) * [1, .66, .34][legs] * busy * (PACE[f.ch?.kind] ?? 1) * (f.slow ? .42 : 1) * (f.scope ? .42 : 1) * (f.rage ? 1.2 : 1) * (ev === 'frenzy' ? 1.15 : 1) * (attackOf(f).kind === 'melee' ? here.stride ?? 1.14 : 1) / n;
+  const speed = (wings ? GLIDE.speed : sprint ? MOVE.sprint : MOVE.walk) * (m.phase === 'intro' ? 1 : stats(f).speed * perk.pace(f)) * (wings ? 1 : [1, .66, .34][legs]) * busy * (PACE[f.ch?.kind] ?? 1) * (f.slow ? .42 : 1) * (f.scope ? .42 : 1) * (f.rage ? 1.2 : 1) * (ev === 'frenzy' ? 1.15 : 1) * (attackOf(f).kind === 'melee' ? here.stride ?? 1.14 : 1) / n;
   const s = Math.sin(f.yaw), c = Math.cos(f.yaw);
-  let tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, grip = f.air ? 3.5 : f.slide ? 3 : f.slick ? 1.2 : ev === 'frost' ? 1.6 : 13;
+  let tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, grip = wings ? GLIDE.grip : f.air ? 3.5 : f.slide ? 3 : f.slick ? 1.2 : ev === 'frost' ? 1.6 : 13;
   if (f.act?.kind === 'dodge') {
     const k = f.act.dir, to = f.act.to, v = DODGE.speed * (1 - .5 * f.act.t / f.act.time);
     if (to === undefined) { tx = -c * k * v; tz = s * k * v; } else { tx = Math.sin(to) * v; tz = Math.cos(to) * v; }
@@ -291,6 +293,7 @@ function move(m, f, input, dt, ev, emit) {
     f.vy = spring(f, MOVE.jump * Math.sqrt(stats(f).jump) * (legs ? .8 : 1)); f.air = true; f.jumped = .2; emit('jump', { who: f.id });
   }
   f.vy -= MOVE.gravity * (f.float ? .07 : ev === 'moon' ? .32 : 1) * dt;
+  if (wings && f.vy < -GLIDE.fall) f.vy += (-GLIDE.fall - f.vy) * (1 - Math.exp(-9 * dt));
   f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
   collide(m, f);
   const ground = groundAt(f.x, f.z, f.y);
@@ -362,6 +365,7 @@ export function hurt(m, f, dmg, by, o, emit) {
   if (a && a !== f && armed && !o.echo) perk.struck(m, a, f, dmg + Math.min(0, f.hp), emit);
   if (f.hp > 0 && m.rng() < (o.gore ?? .6) * dmg / 100 * (armed ? perk.tear(a) : 1)) sever(m, f, emit, by);
   if (a && a !== f && armed && !o.echo) landed(m, a, f, o, dmg, emit);
+  if (a && a !== f) struckTrait(a, f, o, taken, emit);
   if (o.curse && f.hp > 0 && by !== f.id) curse(f, o.curse, by, emit);
   if (f.hp <= 0 && !perk.cheat(m, f, by, o.weapon, emit)) die(m, f, by, o.weapon, emit, o.how);
   return true;
@@ -386,7 +390,7 @@ export function sever(m, f, emit, by = -1) {
   perk.lost(m, f, part, by, emit); torn(m, f);
 }
 
-const WILD = { bolt: ['melt', 'boom'], meteor: ['boom'], saws: ['half'], bleed: ['drop'], duck: ['boom'], flame: ['melt'], corpse: ['boom'], laugh: ['boom'], potato: ['boom'], crowd: ['boom'], sender: ['head'], rope: ['drop'] };
+const WILD = { bolt: ['melt', 'boom'], meteor: ['boom'], saws: ['half'], bleed: ['drop'], duck: ['boom'], spikes: ['drop'], flame: ['melt'], corpse: ['boom'], laugh: ['boom'], potato: ['boom'], crowd: ['boom'], sender: ['head'], rope: ['drop'] };
 function die(m, f, by, weapon, emit, how) {
   const credit = m.fighters[by] && by !== f.id ? by : f.hitT > 0 ? f.hitBy : -1, a = m.fighters[credit];
   const ways = typeof weapon === 'number' ? WEAPONS[weapon].deaths : WILD[weapon] ?? ['boom'];
@@ -456,7 +460,7 @@ export function melee(m, f, o, emit, hitOnce) {
     if (hitOnce) hitOnce[e.id] = 1;
     if (astray(m, f)) { emit('evade', { who: e.id, by: f.id }); continue; }
     const k = (o.knock ?? 0) / (d || 1);
-    hurt(m, e, o.dmg, f.id, { weapon: f.weapon, gore: o.gore, burn: o.burn, kx: dx * k, kz: dz * k }, emit);
+    hurt(m, e, o.dmg, f.id, { weapon: f.weapon, gore: o.gore, burn: o.burn, kx: dx * k, kz: dz * k, touch: attackOf(f).kind === 'melee' }, emit);
   }
 }
 export function blast(m, at, r, dmg, knock, by, o, emit) {

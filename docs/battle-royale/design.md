@@ -69,6 +69,16 @@ Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgel�
 - Ultimates, die in der Arena alle treffen, wirken hier nur im Umkreis von 24 m.
 - Nicht in Truhen: Startaxt, Voodoo-Puppe, Baguette, Gans, Känguru, Spiegel und Zombie. Sie brauchen den engen Ring.
 
+## Figuren mit eigener Regel
+
+Axel, Nutmeg, Rico und Puff haben neben Zahlenwerten eine Eigenart (`gift` in `js/brawl/fighters.js`, Regeln in `js/brawl/traits.js`). Sie gelten in der Arena und auf der Insel.
+
+- Nutmegs Segeln ist kein zweiter Fallschirm: 20 Ausdauer pro Sekunde, höchstens fünf Sekunden, und bis zur Landung kommt nichts zurück. Unter dem Schirm, in einem Kanal, betäubt oder in der Rolle geht es nicht. Eigenes Eingabe-Bit 1024, damit gehaltenes Springen bei allen anderen nichts ändert.
+- Ricos Gespür ist reine Anzeige: `sensed` sucht geschlossene Truhen bis 25 m, `scene.js` zeichnet sie ohne Tiefentest. Welche Truhen offen sind, weiß jeder Client ohnehin, es reist also nichts Zusätzliches mit.
+- Puffs Stacheln wirken einen Takt später (`f.sting`). So fällt niemand mitten im eigenen Schlag um, und zurückgegebener Schaden kann nichts weiter auslösen. Aufgebläht ist nur die Zeichnung, `size` und damit die Trefferfläche bleiben gleich.
+- `glide` und `puff` sehen auch andere. Axels Zähler und Ricos Pause gehen nur an einen selbst.
+- Die Köpfe, Schwänze und Stacheln stehen in `js/creatures.js`. Neue Figuren kommen dort als Eintrag dazu, statt überall Sonderfälle nach Nummer zu bekommen.
+
 ## Heilung und Schild tragen
 
 - Heilung und Schild wandern beim Drüberlaufen in die Tasche und werden nie von selbst verbraucht. Es passen 4 Snacks, 2 Feasts, 4 Schildtränke und 2 Schildplatten hinein.

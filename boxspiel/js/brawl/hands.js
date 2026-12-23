@@ -2,6 +2,7 @@
 // Koordinaten wie beim Kämpfer: Auge im Ursprung, +z nach vorne, k = 1 ist die eigene linke Seite (+x).
 import { T, V, C, group, add, oval, band, bake, clamp, lerp } from '../art.js';
 import { BOXERS } from '../roster.js';
+import { CREATURES, flap } from '../creatures.js';
 import { weapon, paw, stump } from './models.js';
 import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, riding, stuffed, swinging } from './grip.js';
 import { WEAPONS } from './weapons.js';
@@ -23,7 +24,8 @@ const SIZE = { axe: .57, wood: .59, hammer: .52, pan: .49, machete: .47, hook: .
 // Ohne Arme steckt der Griff im eigenen Maul. Von oben sieht man davon nur die Schnauze.
 function snout(parent, skin, spec) {
   const g = group(parent); g.name = 'snout'; g.visible = false;
-  if (skin === 0) { // Schnabel
+  if (CREATURES[skin]) CREATURES[skin].nose(g, spec.fur);
+  else if (skin === 0) { // Schnabel
     oval(g, 0xffb32a, [0, .012, -.03], [.092, .04, .115], 2.5, 28); oval(g, 0xff8e25, [0, -.035, -.04], [.075, .035, .09], 2, 24);
     for (const k of [-1, 1]) oval(g, 0xba521d, [k * .044, .042, -.03], [.01, .007, .018], 0, 10);
     oval(g, 0xffed90, [-.05, .03, -.075], [.011, .007, .024], 0, 10);
@@ -41,7 +43,7 @@ export function makeHands() {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1.5, .03, 12), rig = group(scene);
   rig.rotation.y = Math.PI;
   const skins = new Map(), arms = new Map(), muzzle = V(), hand = V(), dir = V();
-  let held, last = -1, raise = 0, phase = 0, sway = 0, nod = 0, yaw = 0, pitch = 0, jolt = 0, fall = 0, dip = 0, drop = 0, since = 9, panel = null, low = 0;
+  let held, last = -1, raise = 0, phase = 0, sway = 0, nod = 0, yaw = 0, pitch = 0, jolt = 0, fall = 0, dip = 0, drop = 0, since = 9, panel = null, low = 0, sail = 0, bloat = 0;
   // Stützpunkte einer Waffe, um zu sehen, ob sie hinter einer Karte am Bildrand steckt
   const samples = new Map(), spot = V();
   function points(id) {
@@ -58,7 +60,10 @@ export function makeHands() {
         gone.position.set(k * .5, -.5, .42); gone.rotation.set(-.5, k * -.5, 0);
         return { k, arm, tube, end, gone };
       });
-      skins.set(skin, { root, list, nose: snout(rig, skin, spec) });
+      // Nutmegs Flughaut spannt sich beim Segeln an beiden Bildrändern, Puffs Unterarme bekommen Stacheln
+      const wings = skin === 5 ? [-1, 1].map(k => { const w = group(root); flap(w, -k); bake(w); w.visible = false; return { k, w }; }) : [];
+      if (skin === 7) for (const q of list) { q.quills = group(q.arm); for (let i = 0; i < 9; i++) { const a = i * 2.4, o = add(q.quills, new T.ConeGeometry(.02, .1, 6), 0xfff2c4, [Math.cos(a) * .1, .12 + i * .035, Math.sin(a) * .1], undefined, 1); o.quaternion.setFromUnitVectors(Y, V(Math.cos(a), 0, Math.sin(a))); } bake(q.quills); q.quills.visible = false; }
+      skins.set(skin, { root, list, wings, nose: snout(rig, skin, spec) });
     }
     for (const [id, s] of skins) { s.root.visible = id === skin; s.nose.visible = false; }
     return skins.get(skin);
@@ -215,7 +220,9 @@ export function makeHands() {
     // Der freie Arm fährt herein und heraus, statt zu erscheinen und zu verschwinden
     free += (Number(!!f.ch || a?.kind === 'cast' || !!f.sprint) - free) * (1 - Math.exp(-15 * dt));
     // Angenähte Arme kommen aus dem Satz der anderen Figur
-    const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose } = limbs(f.skin);
+    const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose, wings } = limbs(f.skin);
+    sail += ((f.glide === 1 ? 1 : 0) - sail) * (1 - Math.exp(-12 * dt)); bloat += ((f.puff ? 1 : 0) - bloat) * (1 - Math.exp(-16 * dt));
+    for (const { k: j, w } of wings) { w.visible = sail > .03; w.position.set(j * (thin + .4 * (1 - sail)), -.95 + Math.sin(time * 21 + j) * .012 * sail, .95); w.scale.setScalar(.7); w.rotation.set(-.2, j * -.25, 0); }
     for (const s of sets) if (s) { s.root.visible = true; for (const q of s.list) q.arm.visible = q.gone.visible = false; }
     nose.visible = teeth; nose.position.copy(hand);
     for (const own of list) {
@@ -235,6 +242,7 @@ export function makeHands() {
       const size = .83 - narrow * .26;
       tube.position.copy(from).addScaledVector(d, len / 2 - .06); tube.scale.set(size, len, size); tube.quaternion.setFromUnitVectors(Y, d);
       end.scale.setScalar(size);
+      if (own.quills && !swap) { own.quills.visible = bloat > .05; own.quills.position.copy(from).addScaledVector(d, len - .52); own.quills.quaternion.setFromUnitVectors(Y, d); own.quills.scale.set(.4 + .6 * bloat, 1, .4 + .6 * bloat); }
       end.position.copy(at); end.quaternion.setFromUnitVectors(Z, d);
     }
     held.updateWorldMatrix(true, false);

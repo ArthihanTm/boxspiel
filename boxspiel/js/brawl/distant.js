@@ -2,6 +2,7 @@
 // Haltung, Rolle, Schlag und Verletzung bleiben erkennbar, Finger, Gesicht und Nähte nicht.
 import { V, C, add, bake, ball, clamp, group, tube } from '../art.js';
 import { BOXERS } from '../roster.js';
+import { CREATURES } from '../creatures.js';
 import { GUNS, THRUST } from './grip.js';
 import { rollWay, size } from './sim.js';
 import { WEAPONS } from './weapons.js';
@@ -13,9 +14,10 @@ const cached = (map, key, make) => { if (!map.has(key)) { const root = group(gro
 const body = skin => cached(bodies, skin, g => {
   const s = BOXERS[skin], blob = (color, pos, scale) => add(g, ball(1, 10), color, pos, scale, LINE);
   blob(s.suit, [0, .86, 0], [.33, .4, .27]); blob(s.fur, [0, 1.62, .01], [.4, .37, .36]);
-  for (const k of [-1, 1]) { if (skin % 2) blob(s.fur, [k * .27, 1.94, 0], [.14, .16, .09]); blob(s.glove, [k * .38, 1.08, .36], [.15, .15, .16]); } // Bär und Frosch haben runde Ohren und Augen
+  for (const k of [-1, 1]) { if (skin === 1 || skin === 3) blob(s.fur, [k * .27, 1.94, 0], [.14, .16, .09]); blob(s.glove, [k * .38, 1.08, .36], [.15, .15, .16]); } // Bär und Frosch haben runde Ohren und Augen
   if (skin === 0) blob(s.glove, [0, 2, .02], [.08, .17, .24]); // Hahnenkamm
   if (skin === 2) blob(s.fur, [0, 2.02, -.04], [.09, .28, .2]); // Haiflosse
+  CREATURES[skin]?.far(blob, s);
 });
 const leg = skin => cached(legs, skin, g => { const s = BOXERS[skin]; add(g, tube(.09, .42, .09, 7), s.fur, [0, -.22, 0], null, LINE); add(g, ball(1, 8), s.glove, [0, -.46, .06], [.15, .11, .21], LINE); });
 // Schusswaffen zeigen nach vorn, alles andere steht als Stiel mit schwerem Ende in der Hand
@@ -44,6 +46,7 @@ export function distant(scene) {
       holder.visible = true; holder.position.set(f.x, f.y - (low ? .45 : 0) + Math.abs(Math.sin(phase)) * .05 * clamp(v / 4), f.z); holder.rotation.y = yaw; holder.scale.setScalar(big);
       const weak = f.alive && f.hp < .35 * (f.max ?? 200) ? .16 : 0; // angeschlagen: gebückt
       root.rotation.set(clamp((f.vx * s + f.vz * c) / 8, -1, 1) * .2 + weak + (gun ? 0 : swing * .35), 0, f.stun ? .25 : hurt * .2); root.position.set(0, 0, 0);
+      torso.scale.set(f.puff ? 1.35 : 1, f.puff ? 1.12 : 1, f.puff ? 1.4 : 1); if (f.glide === 1) { root.rotation.x += .9; root.position.set(0, .5, -.7); }
       if (act?.kind === 'dodge') {
         const way = rollWay(act, yaw), roll = ease(clamp(act.t / act.time)) * Math.PI * 2, back = -.85 * Math.sin(roll);
         root.quaternion.setFromAxisAngle(axis.set(way.z, 0, -way.x).normalize(), roll); root.position.set(way.x * back, .85 - .85 * Math.cos(roll), way.z * back);

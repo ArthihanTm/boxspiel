@@ -59,7 +59,7 @@ export function fireGadget(m, f, a, emit) {
       for (const e of enemies(m, f)) {
         const d = gap(e, f); if (d > range || Math.abs(e.y - f.y) > 1.9 * Math.max(1, size(f)) || d > .7 && Math.abs(turn(Math.atan2(e.x - f.x, e.z - f.z) - f.yaw)) > a.arc || here.hidden(f, e)) continue;
         if (astray(m, f)) { emit('evade', { who: e.id, by: f.id }); continue; }
-        const k = whip(d, range); hurt(m, e, a.dmg * k, f.id, { weapon: f.weapon, gore: a.gore, kx: (e.x - f.x) / (d || 1) * a.knock * k, kz: (e.z - f.z) / (d || 1) * a.knock * k }, emit);
+        const k = whip(d, range); hurt(m, e, a.dmg * k, f.id, { weapon: f.weapon, gore: a.gore, touch: true, kx: (e.x - f.x) / (d || 1) * a.knock * k, kz: (e.z - f.z) / (d || 1) * a.knock * k }, emit);
         if (k === 1) emit('crack', { who: e.id, by: f.id });
       }
       return true;

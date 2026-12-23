@@ -2,7 +2,7 @@
 // weder den Besitz noch die drei Plätze für die nächste Runde.
 import { $, showDialog, tileKeys } from '../menu.js';
 import { BOXERS } from '../roster.js';
-import { FIGHTERS, bars } from './fighters.js';
+import { FIGHTERS, bars, unlocked } from './fighters.js';
 import { WEAPONS, RARITY, SORTED } from './weapons.js';
 import { owns, ownedList, COST } from './collection.js';
 
@@ -166,7 +166,8 @@ function collectionGrid(view, stash, select) {
   };
 }
 
-export function lobby({ view, pick, kit, stash, perks, select, choose, slot, practice, slots }) {
+const road = i => `Trophy road: ${FIGHTERS[i].road.toLocaleString('en')} trophies`;
+export function lobby({ view, pick, look, kit, stash, perks, select, choose, slot, practice, slots }) {
   const places = kit.map((_, n) => {
     const b = node($('kit'), 'button');
     b.innerHTML = `<img alt=""><kbd>${n + 1}</kbd>`;
@@ -179,6 +180,7 @@ export function lobby({ view, pick, kit, stash, perks, select, choose, slot, pra
     b.title = name; b.setAttribute('aria-label', name);
     b.style.setProperty('--accent', color);
     const img = node(b, 'img'); img.src = view.face(i); img.alt = '';
+    if (!unlocked(i)) { b.classList.add('locked'); b.setAttribute('aria-label', `${name}, locked, ${road(i)}`); b.insertAdjacentHTML('beforeend', '<svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg>'); }
     b.onclick = () => choose(i);
     return b;
   });
@@ -190,8 +192,9 @@ export function lobby({ view, pick, kit, stash, perks, select, choose, slot, pra
   });
   let skin = -1, selected = -1;
   function fighter() {
-    if (skin === pick.skin) return;
-    skin = pick.skin;
+    if (skin === look.skin) return;
+    skin = look.skin; // auch gesperrte Figuren lassen sich ansehen
+    const open = unlocked(skin); $('fighterLock').hidden = open; if (!open) $('fighterLock').lastElementChild.textContent = road(skin);
     const spec = BOXERS[skin], me = FIGHTERS[skin], stats = [];
     $('fighterName').textContent = spec.name;
     $('fighterBio').setAttribute('aria-label', `${spec.name}, fighter stats`);
@@ -206,10 +209,10 @@ export function lobby({ view, pick, kit, stash, perks, select, choose, slot, pra
       d.setAttribute('aria-label', name + ' ' + label);
       stats.push([name, label]);
     });
-    $('fighterBio').onclick = () => inspect(spec.name, view.face(skin), me.kind, spec.color, me.trait, stats, false);
+    $('fighterBio').onclick = () => inspect(spec.name, view.face(skin), me.kind, spec.color, me.trait, unlocked(skin) ? stats : [...stats, ['How to get', `${FIGHTERS[skin].road.toLocaleString('en')} trophies on the trophy road`]], false);
   }
-  $('prev').onclick = () => choose((pick.skin + BOXERS.length - 1) % BOXERS.length);
-  $('next').onclick = () => choose((pick.skin + 1) % BOXERS.length);
+  $('prev').onclick = () => choose((look.skin + BOXERS.length - 1) % BOXERS.length);
+  $('next').onclick = () => choose((look.skin + 1) % BOXERS.length);
   $('detailsTry').onclick = practice;
   $('findWeapon').onclick = slots;
 

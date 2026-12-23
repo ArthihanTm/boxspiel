@@ -59,7 +59,7 @@ export function fireNew(m, f, a, emit) {
       const z = m.zones.find(z => z.kind === 'door' && z.by === f.id);
       if (z) for (const [near, far] of [[{ x: z.x, z: z.z }, { x: z.x2, z: z.z2 }], [{ x: z.x2, z: z.z2 }, { x: z.x, z: z.z }]]) {
         if (gap(f, near) > 3.2) continue;
-        for (const e of enemies(m, f)) if (!hit[e.id] && gap(e, far) < 2.8) { hit[e.id] = 1; hurt(m, e, a.dmg, f.id, { weapon: f.weapon, gore: a.gore }, emit); }
+        for (const e of enemies(m, f)) if (!hit[e.id] && gap(e, far) < 2.8) { hit[e.id] = 1; hurt(m, e, a.dmg, f.id, { weapon: f.weapon, gore: a.gore, touch: true }, emit); }
       }
       return true;
     }

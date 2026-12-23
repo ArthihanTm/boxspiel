@@ -4,6 +4,7 @@ import { T, V, C, clamp, lerp, mood, sun, outdoor, goOutside, NOISE } from '../a
 import { casts, makeLight, MOVING } from './light.js';
 import { weather, LOOK } from '../brawl/world.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
+import { RICO } from '../brawl/fighters.js';
 import { weapon } from '../brawl/models.js';
 import { Batch, Pen } from './pen.js';
 import { MAP } from './map.js';
@@ -124,10 +125,20 @@ export function makeRoyaleStage(scene) {
   let roll = 0, gone = new Set(), base = [1, 1, 1];
   function fresh(m) { born.clear(); for (const s of supplies.values()) root.remove(s.g); supplies.clear(); roll = m.roll; gone = missing(roll); const [a, b, c, t] = SKIES[skyOf(roll)], u = dome.material.uniforms; u.uTop.value.copy(shade(a)); u.uMid.value.copy(shade(b)); u.uNight.value = skyOf(roll) === 'night' ? 1 : 0; light.refresh(); sky.copy(shade(c)); mood.air.value.copy(sky); base = t; mood.tint.value.fromArray(t); }
 
+  // Ricos Gespür: Truhen in der Nähe leuchten als Zeichen durch Wände
+  const nose = [], chestTex = fade((g, s) => { const box = (x, y, w, h, r, c) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = c; g.fill(); g.lineWidth = 4; g.strokeStyle = '#2a1c33'; g.stroke(); }; box(9, 13, 46, 19, 9, '#ffcf4d'); box(9, 29, 46, 23, 4, '#e88a2e'); box(27, 25, 10, 13, 3, '#fff6e3'); return '#0000'; });
+  function sense(list) {
+    list.forEach(([i, d], n) => {
+      const s = nose[n] ??= (() => { const o = new T.Sprite(new T.SpriteMaterial({ map: chestTex, transparent: true, depthTest: false, depthWrite: false })); o.renderOrder = 30; root.add(o); return o; })(), c = MAP.chests[i];
+      s.visible = true; s.position.set(c.x, c.y + 1.15, c.z); s.scale.setScalar(.34 + d * .034); s.material.opacity = clamp((d - 1.5) / 2) * clamp((RICO.sense - d) / 3 + .25) * .95;
+    });
+    for (let i = list.length; i < nose.length; i++) nose[i].visible = false;
+  }
+
   let level = LEVELS.medium, match = null, flash = 0, hype = 0;
   const tint = V(1, 1, 1), sky = V(1, 1, 1), BRUISE = V(.92, .72, 1.06), FOG = shade(0x7a35c9); let murk = 0;
   return {
-    root,
+    root, sense, // [Nummer, Abstand] der gespürten Truhen
     cheer(x) { hype = Math.max(hype, x); },
     flash(x) { flash = Math.max(flash, x); },
     openGate() {},

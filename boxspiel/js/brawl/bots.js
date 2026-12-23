@@ -8,6 +8,7 @@ import { circusMind } from './circus-bots.js';
 import { gadgetMind } from './gadget-bots.js';
 import { noticed } from './gadget-skills.js';
 import { around } from './walls.js';
+import { traitMind } from './traits.js';
 
 export const LEVELS = {
   leicht: { label: 'Easy', turn: 3.2, miss: .34, react: .55, lazy: .5,  skill: .25, dodge: .1 },
@@ -105,6 +106,7 @@ export function createBot(level, seed) {
     const own = WEAPONS[f.weapon].id;
     if (own === 'baguette') input.ability = f.hp < full(f) - 50 && rng() < dt * 2; else if (own === 'roo') input.ability = f.hp < .45 * full(f) && !!foe && dist(foe) < 5 && rng() < dt * 3 * L.skill;
     if (rest <= 0) { mind(m, f, foe, input, dt); gadget.mind(m, f, foe, input, dt); }
+    traitMind(m, f, input, foe, rng, L.skill, dt);
     if (f.blind) input.attack = input.ability = input.ult = false;
     if (f.streak >= 3 && d > 9 && rng() < dt * .3) input.taunt = true;
     return input;

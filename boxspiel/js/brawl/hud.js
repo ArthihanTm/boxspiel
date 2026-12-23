@@ -13,7 +13,7 @@ import { cut } from './walls.js';
 import { PERKS, PERK_KILL, perkIndex, perkText } from './perks.js';
 
 const HOW = { half: 'got cut in half', head: 'lost their head', boom: 'popped', melt: 'is well done', squash: 'is flat now', drop: 'bled out' };
-const HAZARD = { self: 'your own weapon', bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck', zone: 'The zone', supply: 'Supply crate', ...PERK_KILL };
+const HAZARD = { self: 'your own weapon', bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck', zone: 'The zone', supply: 'Supply crate', spikes: 'Puff’s spikes', ...PERK_KILL };
 const MULTI = { 2: 'Double kill!', 3: 'Triple butchery!', 4: 'Four-pack!' }, STREAK = { 3: 'Butcher!', 5: 'Slaughterfest!', 8: 'Meat God!' };
 const CURSE = { blind: 'You can’t see a thing!', root: 'Stapled to the floor!', fear: 'Run from the goose!', dizzy: 'Left is right!', float: 'No gravity for you!', drop: 'Wrong exit!', frozen: 'Brain freeze!', miss: 'You can’t hit a thing!', launch: 'Up you go!',
   small: 'You shrank in the wash!', mute: 'Muted! No ability, no ultimate!', stuck: 'Stuck in concrete!', snap: 'You’re on a bungee! Stay close!', tow: 'Tied up! You can’t get away!', carry: 'Now boarding! Shake yourself loose!' };
@@ -107,6 +107,10 @@ export function makeHud(view, onPick, owned) {
       case 'dot': // Gift und Stacheln: kleine Zahl in eigener Farbe, ohne Trefferanzeige
         if (e.by === me && e.who !== me) { const d = numbers[next++ % 22], p = view.chest(e.who); if (p.ok) { d.t = .6; d.x = p.x + (Math.random() - .5) * 46; d.y = p.y - 30; d.n.textContent = Math.max(1, Math.round(e.dmg)); d.n.className = 'dmg ' + e.kind; } }
         break;
+      case 'regrow': if (e.who === me) say({ 1: 'Left arm grew back!', 2: 'Right arm grew back!', 4: 'Leg grew back!', 8: 'Leg grew back!', 16: 'Eye grew back!', 32: 'Eye grew back!' }[e.part], 'good', 1.3); break;
+      case 'puff': if (e.who === me) say('Puffed up! Melee hits sting back', 'good', 1.1); break;
+      case 'steal': if (e.from === me) say('Stamina stolen!', 'bad', .8); break;
+      case 'sting': if (e.who === me) say('Ouch, spikes!', 'bad', .8); break;
       case 'sever': if (e.who === me) say({ 1: 'Left arm gone!', 2: 'Right arm gone!', 4: 'Leg gone!', 8: 'Leg gone!', 16: 'Eye out!', 32: 'Eye out!' }[e.part], 'bad', 1.3); break;
       case 'kill': {
         if (m.practice) { if (e.who === me) { killer = { by: -1, weapon: 'self' }; splat = 1; } else say('Dummy destroyed!', 'good', 1.4); break; }

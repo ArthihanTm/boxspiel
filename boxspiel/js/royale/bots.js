@@ -4,6 +4,7 @@ import { createBot } from '../brawl/bots.js';
 import { sniper } from '../brawl/circus-bots.js';
 import { veiled } from '../brawl/gadget-skills.js';
 import { around } from '../brawl/walls.js';
+import { traitMind } from '../brawl/traits.js';
 import { full, nearOf } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { MAP, base } from './map.js';
@@ -155,6 +156,7 @@ export function createRoyaleBot(level, seed) {
       stuck = 0; px = f.x; pz = f.z;
     }
     if (hop) { input.jump = true; hop = false; }
+    traitMind(m, f, input, null, rng, 1, dt);
     return input;
   }
 }

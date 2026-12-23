@@ -218,6 +218,11 @@ export function createView(canvas, first = []) {
       }
       case 'event': case 'crown': world.cheer(.7); break;
       case 'taunt': world.cheer(.45); break;
+      case 'regrow': { const y = e.part & 48 ? 1.6 : e.part & 12 ? .4 : 1.15; gore.puff(tmp2.set(f.x, f.y + y, f.z), 16, { ramp: [0xffffff, 0xffb3d1, 0x8ff0c8], speed: 1.8, size: .2, life: .6, rise: 1.2 }); break; }
+      case 'puff': gore.puff(tmp2.set(f.x, f.y + 1.2, f.z), 12, { ramp: [0xffffff, 0xfff2c4, 0xffd257], speed: 3.2, size: .22, life: .35 }); break;
+      case 'sting': gore.puff(tmp2.set(f.x, f.y + 1.15, f.z), 7, { ramp: [0xffffff, 0xfff2c4, 0xff9d3c], speed: 2.4, size: .13, life: .3 }); break;
+      case 'glide': gore.puff(tmp2.set(f.x, f.y + .9, f.z), 5, { ramp: DUST, speed: 1.2, size: .18, life: .35 }); break;
+      case 'steal': { const v = m.fighters[e.from]; if (v) gore.puff(tmp2.set((f.x + v.x) / 2, f.y + 1.1, (f.z + v.z) / 2), 7, { ramp: [0xffffff, 0x8ff0ff, 0x44dcff], speed: 1.6, size: .13, life: .4, rise: .8 }); break; }
       case 'end': world.cheer(1);
     }
   }

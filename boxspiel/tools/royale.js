@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { placement, step } from '../js/brawl/sim.js';
 import { RARITY, WEAPONS } from '../js/brawl/weapons.js';
 import { makeRng } from '../js/rng.js';
+import { BOXERS } from '../js/roster.js';
 import { ARMS, inChests } from '../js/royale/arms.js';
 import { createRoyaleBot } from '../js/royale/bots.js';
 import { createRoyale } from '../js/royale/rules.js';
@@ -20,7 +21,7 @@ function play({ from, n, loot, power }) {
   for (const [i, p] of Object.entries(power ?? {})) ARMS[i].power = p;
   const stat = WEAPONS.map(() => ({ n: 0, win: 0, place: 0, kills: 0 })); let time = 0;
   for (let s = from; s < from + n; s++) {
-    const rng = makeRng(s * 13 + 5), m = createRoyale({ players: Array.from({ length: SEATS }, (_, i) => ({ name: 'B' + i, skin: i % 4, bot: true })), seed: s }), bots = m.fighters.map((_, i) => createRoyaleBot(s % 2 ? 'schwer' : 'mittel', s * 31 + i));
+    const rng = makeRng(s * 13 + 5), m = createRoyale({ players: Array.from({ length: SEATS }, (_, i) => ({ name: 'B' + i, skin: (i + s) % BOXERS.length, bot: true })), seed: s }), bots = m.fighters.map((_, i) => createRoyaleBot(s % 2 ? 'schwer' : 'mittel', s * 31 + i));
     const order = ids.map(i => [rng(), i]).sort((a, b) => a[0] - b[0]).map(p => p[1]), given = m.fighters.map((_, i) => order[(i + s * SEATS) % order.length]), held = [...given];
     let t = 0; if (!loot) m.fighters.forEach((f, i) => { f.weapon = f.bag[0] = given[i]; });
     while (m.phase !== 'end' && t < LIMIT) {

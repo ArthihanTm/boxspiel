@@ -21,7 +21,7 @@ import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
-import { FIGHTERS, BASE } from './fighters.js';
+import { FIGHTERS, BASE, unlocked } from './fighters.js';
 import { lobby } from './lobby.js';
 import { dummyBot, practicePlayers, swap, tryPerk } from './practice.js';
 import { armBots, PERKS } from './perks.js';
@@ -52,7 +52,8 @@ const input = controls({ royale: () => !!match?.royale && match.phase === 'fight
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
-const pick = { skin: skinId(storage.get('skin', 0)), weapon: kit[0] };
+const pick = { skin: skinId(storage.get('skin', 0)), weapon: kit[0] }; if (!unlocked(pick.skin)) pick.skin = 0;
+const look = { skin: pick.skin }; // die Bühne zeigt auch gesperrte Figuren, gespielt wird mit pick.skin
 let seen = pick.weapon; // die Karte zeigt auch Waffen, die noch fehlen
 const setup = { mode: 'ffa', end: 'time', goal: 15, time: 300, level: 'mittel', players: 4, events: true, ...storage.get('arena-setup', {}) };
 if (!Object.hasOwn(MODES, setup.mode)) setup.mode = 'ffa';
@@ -69,7 +70,7 @@ function take(i) {
 const perks = perkMenu({ view, state: stash, sound: uiSound, slots: () => openSlots('perk'), changed: () => { save(); show(); } });
 const tries = perkTrials(view, p => { if (match?.practice) { tryPerk(match, p); uiSound('select'); if (p >= 0) hud.say(PERKS[p].name, 'mid', 1.1); } });
 const menu = lobby({
-  view, pick, stash, kit, perks, practice, slots: () => openSlots('weapon'),
+  view, pick, look, stash, kit, perks, practice, slots: () => openSlots('weapon'),
   select(i) {
     uiSound('select');
     if (owns(stash, i)) take(i);
@@ -77,15 +78,15 @@ const menu = lobby({
   },
   slot(n) { uiSound('select'); place = n; preview(kit[n]); },
   choose(i) {
-    if (i === pick.skin) return;
-    pick.skin = i; storage.set('skin', i); uiSound('select'); menu.fighter();
+    if (i === look.skin) return;
+    look.skin = i; if (unlocked(i)) { pick.skin = i; storage.set('skin', i); } uiSound('select'); menu.fighter();
   },
 });
 function show() { menu.show(seen, place); }
 const stance = () => restingAngle(WEAPONS[seen].id);
 let turn = stance(), drag = null, coast = 0;
 const stage = $('stage');
-function taunt() { view.taunt(pick.skin); startAudio(); brawlSound({ type: 'taunt', skin: pick.skin }); }
+function taunt() { view.taunt(look.skin); startAudio(); brawlSound({ type: 'taunt', skin: look.skin }); }
 stage.onpointerdown = e => {
   if (!e.isPrimary || e.button !== 0) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, turn, moved: 0 };
@@ -210,7 +211,7 @@ $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () =
 
 // --- Ablauf ---
 function screen(next) {
-  if (next === 'menu') { quests.refresh(); questBox.show(); saveQuests(); seen = pick.weapon = kit[0]; show(); }
+  if (next === 'menu') { quests.refresh(); questBox.show(); saveQuests(); seen = pick.weapon = kit[0]; look.skin = pick.skin; show(); }
   stopReplay(); closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
   if (next === 'play') { document.activeElement?.blur(); input.capture(); phone.begin(); } else { input.release(); phone.awake(); }
 }
@@ -225,8 +226,8 @@ function begin(m, seat, net = false) {
 function solo() {
   pick.weapon = kit[0];
   const seed = Math.floor(Math.random() * 2 ** 32), count = setup.mode === 'team' ? 4 : setup.players, names = botNames(count, seed);
-  const skins = [0, 1, 2, 3].filter(i => i !== pick.skin), guns = WEAPONS.map((_, i) => i).filter(i => i !== pick.weapon).sort(() => Math.random() - .5);
-  const players = armBots([{ name: myName(), ...pick, perks: fitsOf(stash) }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i % 3], weapon: guns[i], bot: true }))]);
+  const skins = [...BOXERS.keys()].filter(i => i !== pick.skin).sort(() => Math.random() - .5), guns = WEAPONS.map((_, i) => i).filter(i => i !== pick.weapon).sort(() => Math.random() - .5);
+  const players = armBots([{ name: myName(), ...pick, perks: fitsOf(stash) }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i], weapon: guns[i], bot: true }))]);
   bots = players.map((p, i) => p.bot ? createBot(setup.level, seed + i) : null);
   begin(createBrawl({ players, mode: setup.mode, end: setup.end, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
 }
@@ -235,7 +236,7 @@ async function soloRoyale() {
   bots = r.bots; begin(r.match, 0);
 }
 function practice() { // alle Waffen an der Puppe ausprobieren, auch die angesehene gesperrte
-  const players = practicePlayers(myName(), pick.skin, seen); players[0].perks = fitsOf(stash);
+  const players = practicePlayers(myName(), look.skin, seen); players[0].perks = fitsOf(stash);
   bots = [null, dummyBot]; begin(createBrawl({ players, practice: true, seed: Math.floor(Math.random() * 2 ** 32) }), 0);
 }
 const trials = new Map(), trialTab = tileKeys($('trials'));
@@ -491,7 +492,7 @@ function advance(real, now) {
       turn += Math.atan2(Math.sin(diff), Math.cos(diff)) * (calm ? 1 : 1 - Math.exp(-7 * real));
     }
     const r = $('stage').getBoundingClientRect();
-    view.menu(real, { ...pick, weapon: seen }, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, w: r.width / innerWidth, turn, tall: innerHeight >= 500, gaze: gazeAt(r) });
+    view.menu(real, { skin: look.skin, weapon: seen }, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, w: r.width / innerWidth, turn, tall: innerHeight >= 500, gaze: gazeAt(r) });
     return;
   }
   if (replay) { playReplay(real); view.watchSpeed(real); return; }
