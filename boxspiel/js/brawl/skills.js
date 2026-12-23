@@ -1,8 +1,11 @@
 // Angriffe, Fähigkeiten und Ultimates aller Waffen.
 import { WEAPONS } from './weapons.js';
 import { here } from './place.js';
-import { aimAt, attackOf, crowd, untouchable, blast, enemies, hurt, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
+import { aimAt, attackOf, crowd, untouchable, blast, enemies, hurt, level, melee, put, size, SPIN, R, BLOCKS, full } from './sim.js';
 import { fireNew, abilityNew, ultimateNew, channelNew } from './arsenal-skills.js';
+import { abilityCircus, fireCircus, lift, ultimateCircus } from './circus-skills.js';
+import { abilityGadget, fireGadget, ultimateGadget, veiled } from './gadget-skills.js';
+import { abilityWorks, batter, fireWorks, ultimateWorks, wallHit } from './works-skills.js';
 import { abilityLarder, channelLarder, fireLarder, skew, ultimateLarder } from './larder-skills.js';
 
 const weaponOf = f => WEAPONS[f.weapon].id;
@@ -16,11 +19,15 @@ const SHOTS = {
 const bee = { speed: 10, life: 2, r: .22, home: 11.5, gore: .4 };
 const bone = { speed: 30, dmg: 10, life: .32, r: .14, gore: 1 };
 
-// Aus Augenhöhe, wo jeder selbst zielt: sonst liegt der Treffer unter dem Fadenkreuz
-export const muzzle = f => (here.royale && !f.bot ? 1.55 : 1.25) * size(f);
+// Auf der Insel zielt jeder Mensch selbst. Dort beginnt der Schuss genau im Auge der Kamera (view.js),
+// so liegt er auf jede Entfernung unter dem Fadenkreuz. Den Strahl selbst malt view.js ab dem Lauf.
+export const EYE = 1.62, FRONT = .12; // Augenhöhe und wie weit das Auge vor der Körpermitte sitzt
+const free = f => here.royale && !f.bot;
+export const muzzle = f => (free(f) ? (f.lost & 12) === 12 ? .75 : EYE : 1.25) * size(f) + lift(f);
+export const origin = f => { const k = free(f) ? FRONT : 0; return { x: f.x + Math.sin(f.yaw) * k, y: f.y + muzzle(f), z: f.z + Math.cos(f.yaw) * k }; };
 export function shoot(m, f, kind, dir, set) {
-  const { speed, up = 0, ...o } = here.sling ? here.sling(kind, set) : set;
-  put(m, 'shots', { kind, by: f.id, weapon: f.weapon, x: f.x + dir.x * .7, y: f.y + muzzle(f), z: f.z + dir.z * .7,
+  const { speed, up: lift = 0, ...o } = here.sling ? here.sling(kind, set) : set, own = free(f), up = own ? 0 : lift, at = origin(f); // wer selbst zielt, wirft genau aufs Fadenkreuz
+  put(m, 'shots', { kind, by: f.id, weapon: f.weapon, x: at.x + dir.x * .7, y: at.y + (own ? dir.y * .7 : 0), z: at.z + dir.z * .7,
     vx: dir.x * speed, vy: dir.y * speed + up, vz: dir.z * speed, t: 0, r: .3, hit: {}, ...o, ...(f.miss && o.home ? { home: 0 } : {}) });
 }
 export const rotate = (d, a, up = 0) => ({ x: d.x * Math.cos(a) + d.z * Math.sin(a), y: d.y + up, z: d.z * Math.cos(a) - d.x * Math.sin(a) });
@@ -29,31 +36,37 @@ function bones(m, f, dir, n, o) {
 }
 
 // Strahl: trifft den Ersten oder alle bis zum nächsten Pfeiler. Gibt die Länge zurück.
-function ray(m, f, dir, range, dmg, width, pierce, emit, struck) {
-  const ox = f.x, oy = f.y + muzzle(f), oz = f.z;
-  let end = range;
-  for (let d = 1; d < range; d += .25) {
+// dmg ist eine Zahl oder eine Funktion der Entfernung, extra geht an hurt()
+function ray(m, f, dir, range, dmg, width, pierce, emit, struck, extra) {
+  const then = m.past?.look(m, f), { x: ox, y: oy, z: oz } = origin(then ? { ...f, ...then.self } : f); // online: was der Schütze gesehen hat (js/royale/lag.js)
+  let end = range, built = null;
+  for (let d = here.royale ? .25 : 1; d < range; d += .25) {
     const x = ox + dir.x * d, y = oy + dir.y * d, z = oz + dir.z * d;
-    if (y < 0 || here.solid(x, y, z)) { end = d; break; }
+    if (here.arena && y < 0 || here.solid(x, y, z)) { end = d; if (m.walls) built = wallHit(m, x, y, z); break; }
   }
   const hits = [];
   for (const e of enemies(m, f)) {
-    const dx = e.x - ox, dy = e.y + size(e) - oy, dz = e.z - oz, t = dx * dir.x + dy * dir.y + dz * dir.z;
+    const p = then?.of(e) ?? e, dx = p.x - ox, dy = p.y + size(e) - oy, dz = p.z - oz, t = dx * dir.x + dy * dir.y + dz * dir.z;
     if (t < 0 || t > end + .3) continue;
     if (Math.hypot(dx - dir.x * t, dz - dir.z * t) < width + .42 * size(e) && Math.abs(dy - dir.y * t) < size(e) + width) hits.push([t, e]);
   }
   hits.sort((a, b) => a[0] - b[0]);
+  if (built && (pierce || !hits.length)) batter(m, built, typeof dmg === 'function' ? dmg(end) : dmg, f.weapon, emit);
   for (const [t, e] of pierce ? hits : hits.slice(0, 1)) {
-    hurt(m, e, here.falloff ? dmg * here.falloff(t, range) : dmg, f.id, { weapon: f.weapon, gore: .9, far: true, kx: dir.x * 2, kz: dir.z * 2 }, emit);
+    if (then?.of(e)?.safe) { emit('evade', { who: e.id, by: f.id }); if (!pierce) end = t; continue; } // rollte im Bild des Schützen
+    hurt(m, e, typeof dmg === 'function' ? dmg(t) : here.falloff ? dmg * here.falloff(t, range) : dmg, f.id, { weapon: f.weapon, gore: .9, far: true, kx: dir.x * 2, kz: dir.z * 2, ...extra }, emit);
     struck?.push(e); if (!pierce) end = t;
   }
   return end;
 }
 
+// Wo ein Schuss begann, gerundet fürs Netz
+const start = (m, f) => { const then = m.past?.look(m, f), o = origin(then ? { ...f, ...then.self } : f); return [o.x, o.y, o.z].map(v => Math.round(v * 100) / 100); };
+
 // Einzelner Schuss. Mit chain springt er vom Getroffenen auf Umstehende über.
-export function shot(m, f, dir, range, dmg, emit, chain = 0) {
-  const struck = [], d = ray(m, f, dir, range, dmg, .1, false, emit, struck);
-  emit('ray', { who: f.id, x: dir.x, y: dir.y, z: dir.z, d });
+export function shot(m, f, dir, range, dmg, emit, chain = 0, extra) {
+  const struck = [], d = ray(m, f, dir, range, dmg, .1, false, emit, struck, extra);
+  emit('ray', { who: f.id, x: dir.x, y: dir.y, z: dir.z, d, ...(here.royale && { from: start(m, f) }) });
   for (let from = struck[0]; from && chain--;) {
     const gap = e => Math.hypot(e.x - from.x, e.z - from.z), next = enemies(m, f).filter(e => !struck.includes(e) && gap(e) < 7).sort((a, b) => gap(a) - gap(b))[0];
     if (!next) break;
@@ -69,15 +82,15 @@ export function fire(m, f, emit) {
   if (here.arms) {
     const t = here.arms[f.weapon].toss;
     if (t) { const { shot: kind, count = 1, fan = 0, ...o } = t, d = aimAt(m, f, a.range); for (let i = 0; i < count; i++) shoot(m, f, kind, rotate(d, (i - (count - 1) / 2) * fan), { ...o, dmg: a.dmg, gore: a.gore }); return; }
-    if (a.kind === 'melee' && !a.loop && !f.air && f.vx * Math.sin(f.yaw) + f.vz * Math.cos(f.yaw) > 1) { f.vx += Math.sin(f.yaw) * here.lunge; f.vz += Math.cos(f.yaw) * here.lunge; f.slide = Math.max(f.slide, .14); }
+    if (a.kind === 'melee' && !a.loop && !a.plant && !f.air && f.vx * Math.sin(f.yaw) + f.vz * Math.cos(f.yaw) > 1) { f.vx += Math.sin(f.yaw) * here.lunge; f.vz += Math.cos(f.yaw) * here.lunge; f.slide = Math.max(f.slide, .14); }
   }
-  if (fireNew(m, f, a, emit) || fireLarder(m, f, a, emit)) return;
+  if (fireNew(m, f, a, emit) || fireLarder(m, f, a, emit) || fireCircus(m, f, a, emit) || fireGadget(m, f, a, emit) || fireWorks(m, f, a, emit)) return;
   if (a.kind === 'melee' || a.kind === 'cone') { melee(m, f, a, emit); return; }
   const dir = aimAt(m, f, a.range);
   if (a.kind === 'ray') {
     shot(m, f, a.spread ? rotate(dir, (m.rng() - .5) * a.spread, (m.rng() - .5) * a.spread * .6) : dir, a.range, a.dmg, emit, a.chain);
   } else if (a.shot === 'pizza') shoot(m, f, 'pizza', dir, pizza);
-  else if (a.shot === 'bee') for (let i = 0; i < a.pellets; i++) shoot(m, f, 'bee', rotate(dir, (i - 1) * .35, .12), { ...bee, dmg: a.dmg });
+  else if (a.shot === 'bee') for (let i = 0; i < a.pellets; i++) shoot(m, f, 'bee', rotate(dir, (i - 1) * .35, free(f) ? 0 : .12), { ...bee, dmg: a.dmg });
   else if (SHOTS[a.shot]) shoot(m, f, a.shot, dir, { ...SHOTS[a.shot], dmg: a.dmg, gore: a.gore });
   else bones(m, f, dir, a.pellets);
 }
@@ -94,7 +107,7 @@ export function wave(m, f, r, dmg, knock, o, emit) {
 }
 
 export function useAbility(m, f, emit) {
-  if (abilityNew(m, f, emit) || abilityLarder(m, f, emit)) return;
+  if (abilityNew(m, f, emit) || abilityLarder(m, f, emit) || abilityCircus(m, f, emit) || abilityGadget(m, f, emit) || abilityWorks(m, f, emit)) return;
   switch (weaponOf(f)) {
     case 'saw': channel(f, 'rush', .65, { speed: 14, every: .1, dmg: 16 }); break;
     case 'machete': channel(f, 'rush', .26, { speed: 24, every: 0, dmg: 48 }); f.safe = .22; break;
@@ -123,7 +136,7 @@ export function useAbility(m, f, emit) {
 }
 
 export function useUltimate(m, f, emit) {
-  if (ultimateNew(m, f, emit) || ultimateLarder(m, f, emit)) return;
+  if (ultimateNew(m, f, emit) || ultimateLarder(m, f, emit) || ultimateCircus(m, f, emit) || ultimateGadget(m, f, emit) || ultimateWorks(m, f, emit)) return;
   switch (weaponOf(f)) {
     case 'saw': channel(f, 'spin', 4); break;
     case 'axe': channel(f, 'leap', 3); Object.assign(f, { vx: Math.sin(f.yaw) * 8, vz: Math.cos(f.yaw) * 8, vy: 10, air: true, slide: 1.2 }); break;
@@ -161,7 +174,7 @@ export function stepChannel(m, f, dt, emit) {
     case 'whirl':
       for (const e of enemies(m, f)) {
         const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz);
-        if (d < 8.5 && d > 1.3) { e.vx += dx / d * 85 * dt; e.vz += dz / d * 85 * dt; }
+        if (d < 8.5 && d > 1.3 && level(e, f)) { e.vx += dx / d * 85 * dt; e.vz += dz / d * 85 * dt; }
       }
       if (pulse(.15)) ring(3, 19);
       break;
@@ -193,7 +206,7 @@ export function stepChannel(m, f, dt, emit) {
     case 'fan': if (pulse(.08)) { shot(m, f, rotate(aimAt(m, f, 20), (m.rng() - .5) * .09, (m.rng() - .5) * .04), 14, 14, emit); emit('attack', { who: f.id, weapon: f.weapon }); } break;
     case 'deadeye': if (pulse(.3)) {
       if (here.royale && !f.bot) { shot(m, f, aimAt(m, f, 60), 60, 52, emit); emit('attack', { who: f.id, weapon: f.weapon }); break; } // selbst zielen, dafür mehr Schaden
-      const far = e => Math.hypot(e.x - f.x, e.z - f.z), e = enemies(m, f).filter(e => !untouchable(e)).sort((a, b) => far(a) - far(b))[0];
+      const far = e => Math.hypot(e.x - f.x, e.z - f.z), e = enemies(m, f).filter(e => !untouchable(e) && !veiled(m, f, e)).sort((a, b) => far(a) - far(b))[0];
       if (!e) break;
       const x = e.x - f.x, y = e.y + 1 - f.y - 1.25 * size(f), z = e.z - f.z, d = Math.hypot(x, y, z) || 1, dir = { x: x / d, y: y / d, z: z / d };
       shot(m, f, f.miss ? skew(m, dir) : dir, 24, 40, emit); emit('attack', { who: f.id, weapon: f.weapon });

@@ -5,10 +5,15 @@ import { startAudio, pauseAudio, quietCrowd, setSound, uiSound } from '../sound.
 import { createBrawl, step, cleanInput, enemies, placement } from './sim.js';
 import { WEAPONS, RARITY, MODES, TIMES, MINUTES, RULES, worth, SORTED } from './weapons.js';
 import { collection, owns, loadout, roll, rollPerk, fitsOf, reward, COST, KIT } from './collection.js';
-import { questLog } from './quests.js';
+import { questLog, zoned } from './quests.js';
+import { account, newId } from './account.js';
+import { accountMenu } from './account-menu.js';
 import { questMenu } from './quest-menu.js';
 import { slotMachine } from './slots.js';
 import { active } from './events.js';
+import { refresh } from './place.js';
+import { noticed, veiled } from './gadget-skills.js';
+import { CLOCK, planeOf, seatOf } from './works-skills.js';
 import { createBot, botNames, LEVELS } from './bots.js';
 import { createView } from './view.js';
 import { restingAngle } from './grip.js';
@@ -18,54 +23,82 @@ import { makeHud, resultTable } from './hud.js';
 import { recorder, player } from './replay.js';
 import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
-import { FIGHTERS, BASE } from './fighters.js';
-import { lobby } from './lobby.js';
+import { FIGHTERS, BASE, unlocked } from './fighters.js';
+import { inspect, lobby } from './lobby.js';
+import { goods } from './goods.js';
+import { rewardMenu } from './reward-menu.js';
+import { shopMenu } from './shop-menu.js';
+import { skinMenu } from './skin-menu.js';
+import { SKINS, fighterOf, skinIndex } from './economy.js';
+import { canStart } from '../royale/arms.js';
 import { dummyBot, practicePlayers, swap, tryPerk } from './practice.js';
 import { armBots, PERKS } from './perks.js';
 import { perkMenu, perkTrials } from './perk-menu.js';
 
 await Promise.all([document.fonts.load('32px Titan'), document.fonts.load('650 24px Fredoka')]).catch(() => {});
 const DT = 1 / 60;
+const HEAR = 55; // Battle Royale: so weit hört man andere kämpfen, alles dahinter bleibt still
 let mode = 'menu', match = null, me = 0, bots = [], online = false, room = null, acc = 0, last = 0, time = 0, freeze = 0, endT = 0, settled = false, paid = false, prize = null;
 const tape = recorder(); let replay = null, filmed = false;
 let killer = null, snap = null, snapAt = 0, shown = [], sentAt = 0, sentBits = 0, sentMove = '', snapView = false, slotOut = null;
 const playing = () => mode === 'play' && !document.querySelector('dialog[open]');
 
-const stash = collection(storage.get('arena-wallet'));
-const save = () => storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
-const quests = questLog(storage.get('quests')), questBox = questMenu(quests);
-const saveQuests = () => storage.set('quests', quests.save);
-const kit = loadout(stash, storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
+// Mit Konto führt der Server den Stand. Hier liegt nur eine Kopie für die Anzeige.
+const acct = account({ apply: adopt, changed: connected }), local = () => acct.mode === 'local';
+const stash = collection(acct.cache ? { ...acct.cache } : storage.get('arena-wallet')); const extras = s => ({ trophies: s?.trophies ?? 0, gems: s?.gems ?? 0, fighters: (s?.fighters ?? []).map(fighterOf), skins: s?.skins ?? [], coats: (s?.coats ?? []).map(skinIndex), road: s?.road ?? [], gift: s?.gift ?? { count: 0, ready: false } });
+const cleanStart = id => { const i = WEAPONS.findIndex(w => w.id === id); return canStart(i) && owns(stash, i) ? i : WEAPONS.findIndex(w => w.id === 'wood'); }; // Startwaffe in Battle Royale
+Object.assign(stash, extras(acct.cache)); stash.start = cleanStart(acct.cache ? acct.cache.start : storage.get('start'));
+const save = () => local() && storage.set('arena-wallet', { money: stash.money, owned: stash.owned, perks: stash.perks, worn: stash.worn, paid: stash.paid });
+const quests = questLog(acct.cache ? acct.cache.quests : storage.get('quests'), () => local() ? new Date() : zoned()), questBox = questMenu(quests);
+const saveQuests = () => local() && storage.set('quests', quests.save);
+const kit = loadout(stash, acct.cache?.loadout ?? storage.get('loadout'), storage.get('weapon', -1)); let place = 0; // place: hierhin kommt die nächste Waffe
 const mine = () => match?.practice ? SORTED : kit; // beim Üben gehören einem alle
 const view = createView($('c'), kit);
 
 const phone = device({ playing, busy: () => mode === 'play' || mode === 'pause' || !!room, pause });
 // Battle Royale wird erst geladen, wenn man es wählt
-let R = null;
-const loadRoyale = async () => R ??= (await import('../royale/client.js')).royaleClient({ view, hud, choose: i => input.choose(i), grab: () => input.grab() });
+let R = null, coming = null; // coming: wird gerade geladen. Sonst entsteht die Anzeige doppelt, wenn man schnell weiterklickt.
+const loadRoyale = () => coming ??= import('../royale/client.js').then(m => R = m.royaleClient({ view, hud, choose: i => input.choose(i), grab: () => input.grab() })).catch(e => { coming = null; throw e; });
 const spectate = () => { if (!match?.royale || !match.fighters[me]?.out) return false; const id = R.next(match, me); if (online && id != null) net.send({ type: 'watch', id }); return true; };
-const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, gliding: () => !!match?.royale && !!match.fighters[me]?.chute, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
+const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, gliding: () => !!match?.royale && !!match.fighters[me]?.chute, scoping: () => { const f = match?.fighters[me]; return !!f && !!WEAPONS[f.weapon].abi.hold; }, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
-const pick = { skin: skinId(storage.get('skin', 0)), weapon: kit[0] };
+const pick = { skin: skinId(storage.get('skin', 0)), weapon: kit[0] }; if (!unlocked(pick.skin, stash.fighters)) pick.skin = 0;
+const look = { skin: pick.skin }; // die Bühne zeigt auch gesperrte Figuren, gespielt wird mit pick.skin
 let seen = pick.weapon; // die Karte zeigt auch Waffen, die noch fehlen
 const setup = { mode: 'ffa', end: 'time', goal: 15, time: 300, level: 'mittel', players: 4, events: true, ...storage.get('arena-setup', {}) };
 if (!Object.hasOwn(MODES, setup.mode)) setup.mode = 'ffa';
 $('name').value = storage.get('name', ''); const myName = () => $('name').value.trim().slice(0, 14) || 'You';
 $('name').onchange = () => storage.set('name', $('name').value.trim());
 
+// Stand vom Server übernehmen. Die Listen bleiben dieselben Objekte, weil das Menü sie kennt.
+function adopt(s) {
+  Object.assign(stash, { money: s.money, owned: s.owned, perks: s.perks, worn: s.worn }, extras(s)); stash.start = cleanStart(s.start);
+  if (!unlocked(pick.skin, stash.fighters)) pick.skin = 0;
+  kit.splice(0, KIT, ...loadout(stash, s.loadout)); if (mode === 'menu') pick.weapon = kit[0];
+  if (!match) { quests.set(s.quests); questBox.show(); if (!owns(stash, seen)) seen = kit[0]; show(); slots.refresh(); }
+}
+function connected(me) {
+  accounts.show(); show(); if (me.moved) { accounts.moved(me.moved); me.moved = null; }
+  if (!match && !local()) { quests.set(acct.saving ? storage.get('account')?.quests : quests.save); questBox.show(); }
+}
+const gear = () => { if (acct.saving) acct.call('gear', { loadout: kit.map(i => WEAPONS[i].id), worn: stash.worn, coats: stash.coats.map(n => SKINS[n].id), start: WEAPONS[stash.start].id }).catch(() => {}); };
 function preview(i) { seen = i; coast = 0; view.swing(i); show(); }
 // Eine neue Waffe ersetzt die am markierten Platz, dann rückt die Marke weiter. Drei Klicks, drei Waffen.
 function take(i) {
   const old = kit.indexOf(i);
-  if (old >= 0) place = old; else { kit[place] = i; place = (place + 1) % KIT; storage.set('loadout', kit.map(i => WEAPONS[i].id)); }
+  if (old >= 0) place = old; else { kit[place] = i; place = (place + 1) % KIT; if (local()) storage.set('loadout', kit.map(i => WEAPONS[i].id)); else gear(); }
   pick.weapon = kit[0]; preview(i); if (room) net.send({ type: 'pick', weapon: kit[0] });
 }
-const perks = perkMenu({ view, state: stash, sound: uiSound, slots: () => openSlots('perk'), changed: () => { save(); show(); } });
+const perks = perkMenu({ view, state: stash, sound: uiSound, slots: () => openSlots('perk'), changed: () => { save(); if (!local()) gear(); show(); } });
 const tries = perkTrials(view, p => { if (match?.practice) { tryPerk(match, p); uiSound('select'); if (p >= 0) hud.say(PERKS[p].name, 'mid', 1.1); } });
+const wares = goods({ view, state: stash, inspect, tryOut(i) { closeAll(); preview(i); practice(); } });
+const rewards = rewardMenu({ state: stash, goods: wares, sound: uiSound, call: (name, body) => acct.call(name, body), online: () => local() ? null : acct.saving }); // null: ohne Konten gibt es keine Straße
+const shop = shopMenu({ state: stash, goods: wares, account: acct, sound: uiSound });
+const skins = skinMenu({ view, state: stash, sound: uiSound, shop: () => shop.open('weekly'), changed() { if (local()) storage.set('start', WEAPONS[stash.start].id); else gear(); show(); } });
 const menu = lobby({
-  view, pick, stash, kit, perks, practice, slots: () => openSlots('weapon'),
+  view, pick, look, stash, kit, perks, practice, skins: { show: w => skins.show(w, local()) }, slots: () => openSlots('weapon'),
   select(i) {
     uiSound('select');
     if (owns(stash, i)) take(i);
@@ -73,15 +106,15 @@ const menu = lobby({
   },
   slot(n) { uiSound('select'); place = n; preview(kit[n]); },
   choose(i) {
-    if (i === pick.skin) return;
-    pick.skin = i; storage.set('skin', i); uiSound('select'); menu.fighter();
+    if (i === look.skin) return;
+    look.skin = i; if (unlocked(i, stash.fighters)) { pick.skin = i; storage.set('skin', i); } uiSound('select'); menu.fighter();
   },
 });
-function show() { menu.show(seen, place); }
+function show() { menu.show(seen, place); rewards.show(); shop.show(); }
 const stance = () => restingAngle(WEAPONS[seen].id);
 let turn = stance(), drag = null, coast = 0;
 const stage = $('stage');
-function taunt() { view.taunt(pick.skin); startAudio(); brawlSound({ type: 'taunt', skin: pick.skin }); }
+function taunt() { view.taunt(look.skin); startAudio(); brawlSound({ type: 'taunt', skin: look.skin }); }
 stage.onpointerdown = e => {
   if (!e.isPrimary || e.button !== 0) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, turn, moved: 0 };
@@ -125,7 +158,11 @@ for (const [id, ok] of [['#fullMode', phone.can.full], ['#buzzMode', phone.can.b
 setting('#fullMode', 'full', true, v => { phone.full = v; });
 setting('#buzzMode', 'buzz', true, v => { phone.buzzing = v; phone.buzz(25); });
 setting('#aimMode', 'assist', true, v => { input.assist = v; });
-setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = phone.touch = v; $('copy').lastElementChild.textContent = copyText(); document.body.classList.toggle('touch', v); });
+setting('#touchMode', 'touch', matchMedia('(pointer: coarse)').matches, v => { input.touch = phone.touch = v; $('copy').lastElementChild.textContent = copyText(); document.body.classList.toggle('touch', v); view.setQuality($('quality').value, v); });
+setting('#numbers', 'numbers', true, v => { document.body.classList.toggle('noNumbers', !v); });
+const quality = () => { view.setQuality($('quality').value, input.touch); };
+$('quality').value = ['low', 'medium', 'high'].includes(storage.get('quality', 'auto')) ? storage.get('quality', 'auto') : 'auto'; quality();
+$('quality').onchange = () => { storage.set('quality', $('quality').value); quality(); uiSound('toggle'); };
 setting('.noMouse', 'keys', false, v => { input.noMouse = v; keyLabels(); });
 function keyLabels() { const v = input.noMouse; $('abi').querySelector('kbd').textContent = v ? 'K' : 'C'; $('ult').querySelector('kbd').textContent = v ? 'L' : 'F'; }
 function updateSpeed() {
@@ -202,12 +239,14 @@ $('chaos').setAttribute('aria-pressed', setup.events); $('chaos').onclick = () =
 
 // --- Ablauf ---
 function screen(next) {
-  if (next === 'menu') { quests.refresh(); questBox.show(); saveQuests(); seen = pick.weapon = kit[0]; show(); }
+  if (next === 'menu') { if (acct.mode === 'down' || acct.saving && quests.refresh()) acct.open(); quests.refresh(); questBox.show(); saveQuests(); seen = pick.weapon = kit[0]; look.skin = pick.skin; show(); }
   stopReplay(); closeAll(); mode = next; document.body.dataset.mode = next; $('menu').hidden = next !== 'menu'; $('game').hidden = next === 'menu'; input.reset();
   if (next === 'play') { document.activeElement?.blur(); input.capture(); phone.begin(); } else { input.release(); phone.awake(); }
 }
+let round = null; // was von diesem Kampf ans Konto gemeldet wird
 let lesson = 3; // die ersten drei Kämpfe auf dem Handy erklären kurz die Daumen
 function begin(m, seat, net = false) {
+  round = { id: newId(), day: quests.day, had: quests.save.have, sent: net || !!m.practice }; capped = failed = false; cups = null;
   tape.reset(); filmed = false; quests.refresh(); questBox.begin();
   match = m; me = seat; online = net; shown = []; acc = freeze = endT = 0; prize = null; settled = m.phase === 'end'; paid = false; snapView = true;
   if (m.royale) R.enter(); else R?.leave(); keyLabels(); // eigene Welt für Battle Royale
@@ -217,17 +256,17 @@ function begin(m, seat, net = false) {
 function solo() {
   pick.weapon = kit[0];
   const seed = Math.floor(Math.random() * 2 ** 32), count = setup.mode === 'team' ? 4 : setup.players, names = botNames(count, seed);
-  const skins = [0, 1, 2, 3].filter(i => i !== pick.skin), guns = WEAPONS.map((_, i) => i).filter(i => i !== pick.weapon).sort(() => Math.random() - .5);
-  const players = armBots([{ name: myName(), ...pick, perks: fitsOf(stash) }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i % 3], weapon: guns[i], bot: true }))]);
+  const skins = [...BOXERS.keys()].filter(i => i !== pick.skin).sort(() => Math.random() - .5), guns = WEAPONS.map((_, i) => i).filter(i => i !== pick.weapon).sort(() => Math.random() - .5);
+  const players = armBots([{ name: myName(), ...pick, perks: fitsOf(stash), coats: stash.coats }, ...names.slice(1).map((name, i) => ({ name, skin: skins[i], weapon: guns[i], bot: true }))]);
   bots = players.map((p, i) => p.bot ? createBot(setup.level, seed + i) : null);
   begin(createBrawl({ players, mode: setup.mode, end: setup.end, goal: setup.goal, time: setup.time, events: setup.events, seed }), 0);
 }
 async function soloRoyale() {
-  await loadRoyale(); const r = R.solo({ name: myName(), skin: pick.skin, level: setup.level });
+  await loadRoyale(); const r = R.solo({ name: myName(), skin: pick.skin, weapon: stash.start, perks: fitsOf(stash), coats: stash.coats, level: setup.level });
   bots = r.bots; begin(r.match, 0);
 }
 function practice() { // alle Waffen an der Puppe ausprobieren, auch die angesehene gesperrte
-  const players = practicePlayers(myName(), pick.skin, seen); players[0].perks = fitsOf(stash);
+  const players = practicePlayers(myName(), look.skin, seen); Object.assign(players[0], { perks: fitsOf(stash), coats: stash.coats });
   bots = [null, dummyBot]; begin(createBrawl({ players, practice: true, seed: Math.floor(Math.random() * 2 ** 32) }), 0);
 }
 const trials = new Map(), trialTab = tileKeys($('trials'));
@@ -264,7 +303,7 @@ function showTrials() {
 }
 function pause() { if (mode !== 'play' || match?.phase === 'end') return; input.release(); input.reset(); if (!online) { pauseAudio(); mode = 'pause'; } $('pauseNote').hidden = !online; showTrials(); showDialog('pause'); }
 function resume() { $('pause').close(); startAudio(); mode = 'play'; input.capture(); phone.begin(); }
-function leave() { R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); unlink(); screen('menu'); }
+function leave() { const early = online; report(true); R?.leave(); if (online || room) net.stop(); room = null; online = false; match = null; quietCrowd(); engines({}); startAudio(false); unlink(); screen('menu'); if (early && acct.saving) setTimeout(() => { if (!match) acct.open(); }, 900); } // der Server hat inzwischen abgerechnet
 $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); });
 $('pause').addEventListener('keydown', e => {
   if (e.code === 'KeyP' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -282,7 +321,7 @@ function stopReplay() {
 }
 function playReplay(dt) {
   const { state, events, who, at, slow, pace, done } = replay.step(dt), f = state.fighters[who];
-  for (const e of events) { const p = state.fighters[e.who] ?? e; view.onEvent(e, state, who); brawlSound(e, Math.max(0, 1 - Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) / 26), e.by === who); }
+  for (const e of events) { const p = state.fighters[e.who] ?? e; const far = Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z); view.onEvent(e, state, who); if (!state.royale || far < HEAR) brawlSound(e, Math.max(0, 1 - far / 26), e.by === who); }
   view.draw(state, dt * pace, who, { yaw: f.yaw, pitch: f.pitch }, { film: { who, at, slow }, snap: snapView }); snapView = false; noise(state);
   if (done) stopReplay();
 }
@@ -290,11 +329,41 @@ function playReplay(dt) {
 const skip = () => { if (replay?.age > .8) stopReplay(); };
 addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (replay && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) skip(); } });
 
+// Auszahlen. Kills des Bots, den man abgelöst hat, zählen nicht.
+function pay() {
+  if (paid) return;
+  paid = true; const f = match.fighters[me], spot = placement(match, me), won = !!match.result?.winners.includes(me);
+  if (!local()) { report(false, { won, ...spot, kills: f.kills - (f.before ?? 0) }); return; }
+  prize = reward(stash, online ? 'online' : setup.level, { won, ...spot, kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match));
+  if (prize) achieved(quests.finish({ won, place: spot.place }, !!match.royale)); saveQuests(); save(); show();
+}
+// Kampf gegen Bots melden, jeden genau einmal. Den Lohn legt der Server fest, online zählt er sogar selbst.
+function report(left, result = {}) {
+  if (!match || !round || round.sent || local()) return;
+  if (!left && !match.practice) achieved(quests.finish(result, !!match.royale));
+  const have = quests.save.have, mine = round, news = Object.fromEntries(Object.entries(have).map(([id, n]) => [id, n - (mine.had[id] ?? 0)]).filter(([, n]) => n > 0));
+  mine.sent = true;
+  if (!acct.saving || left && !Object.keys(news).length) return;
+  acct.call('bots', { match: { ...result, id: mine.id, left, level: setup.level, royale: !!match.royale, share: match.royale ? 2 : worth(match), day: mine.day, quests: news } }, left)
+    .then(r => { if (round === mine && match) received(r); }).catch(() => { if (round === mine && match) { failed = true; showPrize(); } });
+}
+let capped = false, failed = false, cups = null; // cups: Trophäen aus diesem Kampf
+function received(r) { failed = false; prize = r.prize ?? null; cups = r.trophies ?? null; capped = !!r.capped; quests.set(r.state?.quests ?? quests.save); showPrize(); if (match?.royale && match.fighters[me].out && prize?.total) hud.say(`+${prize.total} coins${cups ? `, ${cups > 0 ? '+' : '−'}${Math.abs(cups)} trophies` : ''}`, cups < 0 ? 'bad' : 'good', 2.2); }
+function showPrize() {
+  if (!$('end').open) return;
+  rewards.end(cups); const lost = !local() && !prize && !match.late; $('prize').hidden = !prize && !lost; $('prize').classList.toggle('lost', lost); questBox.end();
+  if (lost) $('prizeNote').textContent = !acct.saving ? 'Progress isn’t being saved right now.' : failed ? 'Your coins from this match couldn’t be saved.' : 'Counting your coins …';
+  if (!prize) return;
+  const won = match.result.winners.includes(me);
+  $('prizeSum').textContent = prize.total; $('prizeNote').textContent = `${prize.kills} for kills, ${prize.place} for ${won ? 'the win' : `place ${placement(match, me).place}`}.${capped ? ' You reached today’s coin limit for bot matches.' : ''} You now have ${stash.money}${stash.money >= COST ? ', enough for the slot machine.' : '.'}`;
+}
+// Battle Royale: wer ausscheidet, bekommt seinen Lohn sofort und darf gehen
+function out() {
+  pay(); const { place } = placement(match, me);
+  hud.say(`You placed #${place}!${prize?.total ? ` +${prize.total} coins` : ''}`, place <= 10 ? 'good' : 'bad', 3.2);
+}
 function settle(dt) {
-  if (!paid) { paid = true; const f = match.fighters[me], spot = placement(match, me), won = match.result.winners.includes(me);
-    // Kills des Bots, den man abgelöst hat, zählen nicht
-    prize = reward(stash, online ? 'online' : setup.level, { won, ...spot, kills: f.kills - (f.before ?? 0) }, online ? match.key : null, match.royale ? 2 : worth(match));
-    if (prize) achieved(quests.finish({ won, place: spot.place }, !!match.royale)); saveQuests(); save(); show(); }
+  pay();
   if (settled ? !match.late : false) return;
   endT += dt;
   if (!filmed && !match.late && endT > 2.2) { filmed = true; const clip = tape.best(match.result.winners); if (clip) { endT = 9; startReplay(clip); return; } }
@@ -302,10 +371,8 @@ function settle(dt) {
   const win = match.result.winners, won = win.includes(me);
   $('endTitle').textContent = !win.length ? 'Draw' : won ? 'You win!' : match.mode === 'team' ? 'Defeat' : `${match.fighters[win[0]].name} wins`;
   $('endText').textContent = match.result.how === 'left' ? 'Everyone else left the arena.' : won ? 'The crowd wipes the blood off their faces and cheers.' : 'At least there’s a bit of you everywhere.';
-  $('prize').hidden = !prize; questBox.end();
-  if (prize) { $('prizeSum').textContent = prize.total; $('prizeNote').textContent = `${prize.kills} for kills, ${prize.place} for ${won ? 'the win' : `place ${placement(match, me).place}`}. You now have ${stash.money}${stash.money >= COST ? ', enough for the slot machine.' : '.'}`; }
   $('endCards').replaceChildren(resultTable(match, me, view)); const mineRow = $('endCards').querySelector('.sum'); $('again').hidden = online; $('endNote').hidden = !online; $('endNote').textContent = 'Back to the room in a moment.';
-  for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end'); $($('again').hidden ? 'toMenu' : 'again').focus();
+  for (const d of document.querySelectorAll('dialog[open]')) d.close(); showDialog('end'); showPrize(); $($('again').hidden ? 'toMenu' : 'again').focus();
   $('endCards').scrollTop = mineRow ? mineRow.offsetTop - $('endCards').clientHeight / 2 : 0; // eigene Zeile in die Mitte
 }
 function pickWeapon(i) {
@@ -320,7 +387,9 @@ function browsing() { const f = match?.fighters[me]; return !!f && !replay && ma
 function browse(dir) { const list = mine(), n = list.indexOf(match?.practice ? match.fighters[0].weapon : pick.weapon); if (list.length > 1) pickWeapon(list[(n + dir + list.length) % list.length]); }
 // Ohne Maus ist immer jemand anvisiert: der Nächste, oder mit Tab der Reihe nach
 let chosen = 0;
-const nearest = () => { const f = match.fighters[me], d = o => Math.hypot(o.x - f.x, o.z - f.z); return enemies(match, f).filter(o => !o.far && d(o) < 30).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
+// Von wo der Spieler gerade schaut und zielt: im Papierflieger aus dem Flugzeug
+const seat = () => seatOf(match, match.fighters[me]);
+const nearest = () => { const f = seat(), d = o => Math.hypot(o.x - f.x, o.z - f.z); return noticed(match, f).filter(o => !o.far && !o.carry && d(o) < (f.fly ? 60 : 30)).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
 function nextTarget() { const ids = nearest().map(o => o[0]).sort((a, b) => a - b); input.target = ids.find(i => i > (input.target ?? -1)) ?? ids[0] ?? null; chosen = 2.5; }
 function autoTarget(dt) {
   chosen -= dt; const list = nearest(), now = list.find(o => o[0] === input.target);
@@ -329,7 +398,7 @@ function autoTarget(dt) {
 function lockOn() {
   if (!match || match.royale) return; // im Battle Royale gibt es kein Anvisieren
   if (input.noMouse) { nextTarget(); return; }
-  const f = match.fighters[me], aim = input.aim(f), list = enemies(match, f).map(o => { const a = Math.atan2(o.x - f.x, o.z - f.z) - aim.yaw; return [Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 8 + Math.hypot(o.x - f.x, o.z - f.z) * .3, o.id]; }).sort((a, b) => a[0] - b[0]);
+  const f = seat(), aim = input.aim(f), list = noticed(match, f).map(o => { const a = Math.atan2(o.x - f.x, o.z - f.z) - aim.yaw; return [Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 8 + Math.hypot(o.x - f.x, o.z - f.z) * .3, o.id]; }).sort((a, b) => a[0] - b[0]);
   input.target = input.target === null ? list[0]?.[1] ?? null : null;
 }
 
@@ -337,6 +406,7 @@ function lockOn() {
 // Ein Battle-Royale-Kampf vom Server braucht erst die eigene Welt
 function startNet(state) {
   if (state.royale && !R) { loadRoyale().then(() => startNet(state)); return; }
+  if (state.royale) state = R.unpack(state);
   state.late = state.phase === 'end'; snap = state; snapAt = performance.now(); begin(state, me, true); if (state.late) settled = false;
 }
 const net = network({
@@ -369,17 +439,25 @@ const net = network({
   },
   start(state) { startNet(state); },
   state(state, events) {
-    if (!online) return; state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
+    if (!online) return; if (state.royale) state = R.unpack(state); state.late = false; snap = state; snapAt = performance.now(); match = ahead(snap, 0); tape.add(state, events, false); for (const e of events) emit(e);
     if ($('connection').open) { $('connection').close(); input.capture(); }
+  },
+  // Der Server hat einen Online-Kampf abgerechnet
+  paid(r) {
+    if (r.failed) { failed = true; if (match) showPrize(); return; }
+    const before = quests.save.have; adopt(r.state); if (!match) return;
+    for (const q of r.done) if ((before[q.id] ?? 0) < (quests.list.find(o => o.id === q.id)?.goal ?? Infinity)) hud.quest(q);
+    received(r);
   },
   lost() { if (online) { input.release(); showDialog('connection'); } },
   fail(text) { const playing = online; room = null; if (playing) leave(); showLobby(); $('netError').textContent = text; $('netError').hidden = false; showDialog('online'); },
 });
-const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon, perks: fitsOf(stash) }, code); };
+const enter = (type, code) => { startAudio(false); $('netError').hidden = true; net.enter(type, { name: myName() === 'You' ? BOXERS[pick.skin].name : myName(), skin: pick.skin, weapon: pick.weapon, perks: fitsOf(stash), start: stash.start }, code); };
 $('quick').onclick = () => enter('search');
-$('royale').onclick = () => { $('royaleError').hidden = true; showDialog('royaleBox'); loadRoyale(); };
-$('royaleBots').onclick = () => soloRoyale().catch(() => { $('royaleError').textContent = 'Battle Royale could not load.'; $('royaleError').hidden = false; });
-$('royaleOnline').onclick = async () => { await loadRoyale(); closeAll(); enter('royale'); }; $('host').onclick = () => enter('create');
+$('royale').onclick = () => { $('royaleError').hidden = true; skins.start(); showDialog('royaleBox'); loadRoyale().catch(() => {}); };
+const noIsland = () => { $('royaleError').textContent = 'Battle Royale could not load.'; $('royaleError').hidden = false; };
+$('royaleBots').onclick = () => soloRoyale().catch(noIsland);
+$('royaleOnline').onclick = () => loadRoyale().then(() => { closeAll(); enter('royale'); }).catch(noIsland); $('host').onclick = () => enter('create');
 $('join').onsubmit = e => { e.preventDefault(); enter('join', $('code').value.trim().toUpperCase()); };
 $('beginRoom').onclick = () => net.send({ type: 'begin' });
 function showLobby() {
@@ -393,7 +471,7 @@ $('copy').onclick = async () => { const link = `${location.origin}${location.pat
 // --- Automaten für Waffen und Perks ---
 const slots = slotMachine({
   view, state: () => stash,
-  spin(kind) { startAudio(false); const r = kind === 'perk' ? rollPerk(stash) : roll(stash); if (r) save(); return r && { ...r, index: r.perk ?? r.weapon }; },
+  async spin(kind) { startAudio(false); if (!acct.ready) await acct.open(); const r = local() ? kind === 'perk' ? rollPerk(stash) : roll(stash) : acct.saving ? (await acct.call('spin', { kind, id: newId() })).result : null; if (r) save(); return r && { ...r, index: r.perk ?? r.weapon }; },
   done(kind, i) { $('slots').close(); if (kind === 'perk') perks.open(kit[place], i); else take(i); },
 });
 const openSlots = kind => { slots.open(kind); showDialog('slots'); };
@@ -426,30 +504,36 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !on
 
 // --- Tagesaufgaben ---
 function achieved(list) {
-  for (const q of list) { stash.money += q.pay; hud.quest(q); uiSound('select'); }
+  if (acct.mode === 'down') return; // nichts versprechen, was nicht gespeichert wird
+  for (const q of list) { if (local()) stash.money += q.pay; hud.quest(q); uiSound('select'); }
   if (list.length) { save(); saveQuests(); questBox.show(); }
 }
-addEventListener('pagehide', saveQuests);
+addEventListener('pagehide', () => { saveQuests(); if (match) report(true); });
+const accounts = accountMenu(acct, uiSound); const paidAt = new URLSearchParams(location.search).get('gems'); if (paidAt) unlink(); acct.open().then(() => { if (paidAt && acct.saving) shop.back(paidAt); });
 
 // --- Bildschleife ---
 function emit(e) {
   if (!match.practice) achieved(quests.event(e, me, !!match.royale));
   const f = match.fighters[e.who], p = ['boom', 'squeak', 'thud', 'crate'].includes(e.type) ? e : f, far = p ? Math.hypot((p.x ?? 0) - view.eye.x, (p.z ?? 0) - view.eye.z) : 0;
-  view.onEvent(e, match, me); hud.onEvent(e, match, me); brawlSound(e, Math.max(0, 1 - far / 26), e.by === me || e.who === me);
+  view.onEvent(e, match, me); hud.onEvent(e, match, me); if (!match.royale || far < HEAR || e.by === me || e.who === me || R.carries(e, far)) brawlSound(e, Math.max(0, 1 - far / (match.royale ? HEAR : 26)), e.by === me || e.who === me);
+  if (match.royale && e.type === 'ray' && e.who !== me && R.passing(e, match.fighters[me]) < 3) brawlSound({ type: 'whizz' }); // knapp vorbei oder getroffen
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
   if (e.type === 'kill' && e.who === me) phone.buzz(190); else if (e.type === 'kill' && e.by === me) phone.buzz([35, 45, 70]);
   else if (e.type === 'hit' && e.who === me) phone.buzz(Math.min(70, 18 + e.dmg), 110); else if (e.type === 'hit' && e.by === me) phone.buzz(14, 110);
+  if (e.type === 'home' && e.who === me) { snapView = true; if (!input.noMouse) input.face(f.yaw); } // zurück im eigenen Körper
+  if (e.type === 'flip' && (e.who === me || e.to === me) || e.type === 'rewind' && e.who === me) snapView = true;
   if (e.type === 'spawn' && e.who === me) { input.face(e.yaw); snapView = true; }
   if (e.type === 'blink' && e.who === me) { snapView = true; if (e.yaw !== undefined && !input.noMouse) input.face(e.yaw); }
   if (e.type === 'kill' && e.who === me) killer = e.by;
   if (e.type === 'kill' && e.who === input.target) input.target = null;
-  if (match.royale) R.onEvent(e, match, me);
+  if (match.royale) { R.onEvent(e, match, me); if (e.type === 'kill' && e.who === me && e.out) out(); }
   if (e.who === me) { if (e.type === 'ability') input.used('ability'); if (e.type === 'ult') input.used('ult'); if (e.type === 'jump') input.used('jump'); if (e.type === 'dodge') { input.used('dodgeL'); input.used('dodgeR'); } }
 }
 function smooth(m, dt) { // Serverkorrekturen weich einblenden
   const k = 1 - Math.exp(-14 * dt);
-  return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || f.far || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
+  return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
 }
+let scoped = false; // hat das Zielfernrohr schon benutzt, dann braucht es keinen Hinweis mehr
 let manual = false; // Tests treiben die Uhr selbst an
 let menuWidth = 0, menuHeight = 0;
 function frame(now) {
@@ -467,7 +551,7 @@ function advance(real, now) {
       turn += Math.atan2(Math.sin(diff), Math.cos(diff)) * (calm ? 1 : 1 - Math.exp(-7 * real));
     }
     const r = $('stage').getBoundingClientRect();
-    view.menu(real, { ...pick, weapon: seen }, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, w: r.width / innerWidth, turn, tall: innerHeight >= 500, gaze: gazeAt(r) });
+    view.menu(real, { skin: look.skin, weapon: seen, coats: stash.coats }, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, w: r.width / innerWidth, turn, tall: innerHeight >= 500, gaze: gazeAt(r) });
     return;
   }
   if (replay) { playReplay(real); view.watchSpeed(real); return; }
@@ -478,18 +562,19 @@ function advance(real, now) {
   const f = match.fighters[me], foe = () => { const t = match.fighters[input.target]; return t?.alive ? t : null; };
   if (input.target !== null && !foe()) input.target = null;
   if (input.noMouse && f.alive && match.phase !== 'end') autoTarget(real);
-  input.track(f, foe(), real, f.alive && match.phase === 'fight' ? enemies(match, f) : [], active(match) === 'dark' ? 11 : 22); let aim = input.aim(f, foe());
+  if (input.target !== null && veiled(match, seat(), foe())) input.target = null; // getarnt oder im Schaum: Anvisieren reißt ab
+  input.zoom = f.alive && f.scope ? view.zoom : 1; input.track(seat(), foe(), real, f.alive && match.phase === 'fight' ? noticed(match, seat()) : [], active(match, f) === 'dark' ? 11 : 22); let aim = input.aim(seat(), foe());
   if (online) {
-    const d = input.read(aim, real, f, foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
+    const d = input.read(aim, real, seat(), foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
     if (d.s !== undefined) slotOut = d.s; // Waffenplatz geht nicht verloren, auch wenn gerade nicht gesendet wird
-    const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove || slotOut !== null) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(3)), p: Number(d.p.toFixed(3)), b: bits, ...(slotOut !== null && { s: slotOut }) }); sentAt = now; sentBits = bits; sentMove = mv; slotOut = null; }
-    match = smooth(ahead(snap, (now - snapAt) / 1000), real);
+    const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove || slotOut !== null) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(4)), p: Number(d.p.toFixed(4)), b: bits, ...(slotOut !== null && { s: slotOut }) }); sentAt = now; sentBits = bits; sentMove = mv; slotOut = null; }
+    match = smooth(ahead(snap, (now - snapAt) / 1000), real); refresh(match.walls);
   } else if ((freeze -= real) <= 0) {
     acc = Math.min(.1, acc + real);
-    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT, match.fighters[me], foe())) : { move: [0, 0] }; const news = step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT); tape.add(match, news); for (const e of news) emit(e); }
+    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT, seat(), foe())) : { move: [0, 0] }; const news = step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT); tape.add(match, news); for (const e of news) emit(e); }
   }
   if (!match) return;
-  aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
+  aim = input.aim(seat(), foe()); aim = { ...aim, pitch: aim.pitch };
   let eyeOf = me; // Battle Royale: Ausgeschiedene schauen anderen über die Schulter
   if (match.royale) { R.sync(match); eyeOf = R.eye(match, me); if (eyeOf !== me) { const w = match.fighters[eyeOf]; aim = { yaw: w.yaw, pitch: w.pitch ?? 0, face: w.yaw, tilt: w.pitch ?? 0 }; } }
   view.draw(match, freeze > 0 ? real * .15 : real, eyeOf, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
@@ -498,21 +583,31 @@ function advance(real, now) {
 function hint() {
   const p = match.fighters[me]; if (p.alive && p.potato && match.phase === 'fight') return `Bomb goes off in ${Math.max(1, Math.ceil(p.potato.t))}. Touch someone to pass it on!`;
   if (match.phase !== 'fight') return '';
+  if (p.alive && p.carry) return input.touch ? 'Tap Jump again and again to shake loose!' : 'Press Space again and again to shake loose!';
+  const craft = p.alive && planeOf(match, p);
+  if (craft) { const [a, h, j] = input.touch ? ['Attack', 'Ability', 'Jump'] : input.noMouse ? ['J', 'K', 'Space'] : ['Click', 'Right click', 'Space']; return craft.kind === 'jumbo' ? `Fly into enemies to pick them up · ${a}: drop them · ${j}: back to your body` : craft.stop ? `Look around · ${a}: fly on · ${j}: back to your body` : `${input.noMouse ? 'Tab: pick a target' : 'Look to steer'} · ${h}: hover · ${j}: back to your body`; }
   if (input.touch && match.royale) return p.alive && p.chute && lesson < 3 ? 'Left thumb steers · Swipe right to look · Hold Dive to drop faster' : '';
   if (input.touch) return !p.alive || match.t > 16 ? '' : match.practice ? 'Tap pause for all weapons and perks' : lesson < 3 ? 'Left thumb moves · Swipe right to look · Hold Attack and drag to aim' : '';
-  const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
+  const f = match.fighters[me]; scoped ||= !!f.scope; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
+  if (!scoped && WEAPONS[f.weapon].abi.hold) return input.noMouse ? 'Hold K to look through the scope' : 'Hold right click or C to look through the scope';
   if (match.practice) return 'Scroll or V / B to switch · P for weapons and perks';
-  if (match.royale) return f.ult >= 100 ? 'F: Ultimate' : match.t < 25 ? 'E: open chests and take weapons · 1 to 3: switch weapon · M: map' : '';
+  if (match.royale) return f.ult >= 100 ? 'F: Ultimate' : match.t < 25 ? 'E: open chests and take weapons · Q: roll the way you move · 1 to 3: switch weapon · M: map' : '';
   return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
+let lastBeat = 0;
+function ticking(m) { // Kuckucksuhren hört man im Takt, eine mit Alarm viel lauter
+  const n = Math.floor(m.t / CLOCK.beat); if (n === lastBeat) return; lastBeat = n; let best = null;
+  for (const f of m.fighters) if (f.alive && WEAPONS[f.weapon].id === 'cuckoo') { const d = f.id === me ? 0 : Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / (f.alarm ? 34 : 14); if (d < 1 && (!best || d - (f.alarm ? 1 : 0) < best.d - (best.loud ? 1 : 0))) best = { d, loud: !!f.alarm }; }
+  if (best) brawlSound({ type: 'tick', high: n % 2, loud: best.loud }, 1 - best.d);
+}
 function noise(m = match) { // Motoren und Wind nach Entfernung
-  const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m) === 'storm' ? 1 : 0 };
+  const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m, m.fighters[me]) === 'storm' ? 1 : 0 };
   for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw' || w === 'mower') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
-  engines(l);
+  engines(l); ticking(m);
 }
 screen('menu'); $('loading').hidden = true;
 const query = new URL(location.href).searchParams, code = query.get('room') ?? query.get('raum'); // alte Links gelten weiter
 if (code) { $('code').value = code; enter('join', code.toUpperCase()); } else net.restore();
 requestAnimationFrame(frame);
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.arena = { get match() { return match; }, get me() { return me; }, view, input, begin, createBrawl, createBot, setBots: b => { bots = b; }, tick(s) { manual = true; for (let i = 0; i < s * 60; i++) advance(DT, performance.now()); }, get mode() { return mode; } };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.arena = { get match() { return match; }, get me() { return me; }, view, input, begin, createBrawl, createBot, setBots: b => { bots = b; }, tick(s, dt = DT) { manual = true; for (let i = 0; i < Math.round(s / dt); i++) advance(dt, performance.now()); }, get mode() { return mode; } };

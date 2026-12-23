@@ -164,6 +164,49 @@ export const WEAPONS = [
     atk: { kind: 'melee', wind: .14, time: .44, dmg: 46, range: 2.8, arc: 1.2, knock: 1, gore: 1 },
     abi: { name: 'Reflection', cd: 0, passive: true, text: 'Your mirror image copies your hits for 30% damage' },
     ult: { name: 'Hall of Mirrors', text: 'Three reflections attack everyone nearby for six seconds' }, deaths: ['half', 'head'] },
+  // Vierte Lieferung, Wirkung in circus-skills.js. hold: die Fähigkeit wirkt, solange man die Taste hält, ohne Abklingzeit.
+  // Giraffe: close ist der Schadensanteil aus der Nähe, peak die Meter bis zum vollen Schaden, zoom die Vergrößerung.
+  { id: 'giraffe', rarity: 'epic', power: 1.14, name: 'Giraffe Rifle', color: '#f0b43c', tag: 'Neck and neck, from very far away', near: 11,
+    atk: { kind: 'ray', wind: .06, time: 1.45, dmg: 88, range: 34, knock: 3, gore: 1.3, spread: .34, close: .6, peak: 14, zoom: 2.2 },
+    abi: { name: 'Scope', cd: 0, hold: true, text: 'Hold to zoom in and shoot straight. Enemies you aim at see a glint' },
+    ult: { name: 'Long Neck', text: 'For six seconds you see and shoot from high above' }, deaths: ['head', 'boom'] },
+  { id: 'pogo', rarity: 'common', power: 1.72, name: 'Pogo Stick', color: '#5b8dff', tag: 'Heads are the best trampolines', near: 1.7,
+    atk: { kind: 'melee', wind: .12, time: .42, dmg: 34, range: 2.4, arc: .9, knock: 3, gore: .5 },
+    abi: { name: 'Big Bounce', cd: 9, text: 'Your next three jumps each go higher. Land on heads for big damage' },
+    ult: { name: 'Bouncy Castle', text: 'Enemies within eight meters can’t stop bouncing for five seconds' }, deaths: ['squash', 'boom'] },
+  { id: 'piggy', rarity: 'uncommon', power: 1.12, name: 'Piggy Bank', color: '#ff8fb8', tag: 'Every hit pays interest', near: 1.7,
+    atk: { kind: 'melee', wind: .15, time: .46, dmg: 38, range: 2.5, arc: 1.1, knock: 3, gore: .5 },
+    abi: { name: 'Cash Out', cd: 8, text: 'Your next hit adds the damage you just took, up to 90' },
+    ult: { name: 'Pay Later', text: 'Six seconds of damage arrives later. A kill cancels the debt' }, deaths: ['squash', 'boom'] },
+  // Fünfte Lieferung, Wirkung in gadget-skills.js und works-skills.js. plant: kein Sprung nach vorn beim Schlag auf der Insel.
+  { id: 'cement', rarity: 'uncommon', power: 2.17, name: 'Cement Mixer', color: '#ff8f3f', tag: 'Sets fast. So will you', near: 7,
+    atk: { kind: 'shot', shot: 'splat', wind: .14, time: .56, dmg: 40, range: 13, gore: .4 },
+    abi: { name: 'Instant Wall', cd: 10, text: 'A wall that stops people, shots and looks for eight seconds. It can be smashed' },
+    ult: { name: 'Bunker', text: 'A small fort with firing slits around you for ten seconds. The way out is behind you' }, deaths: ['squash', 'boom'] },
+  { id: 'washer', rarity: 'rare', power: 2.59, name: 'Washing Machine', color: '#7fd4ff', tag: 'One sock always goes missing', near: 7,
+    atk: { kind: 'shot', shot: 'sock', wind: .08, time: .34, dmg: 26, range: 15, gore: .4 },
+    abi: { name: 'Hot Wash', cd: 9, text: 'Whoever it hits shrinks to half size and deals half damage for four seconds' },
+    ult: { name: 'Foam Party', text: 'Eight meters of foam. Nobody can see in or out for eight seconds' }, deaths: ['boom', 'half'] },
+  { id: 'bungee', rarity: 'rare', power: 2.02, name: 'Bungee Cord', color: '#ff5f7a', tag: 'You always come back to me', near: 4.1,
+    atk: { kind: 'melee', wind: .14, time: .52, dmg: 48, range: 4.6, arc: .5, knock: 2, gore: .8, plant: true },
+    abi: { name: 'Snap Back', cd: 10, text: 'Ties an enemy to the spot for five seconds. Too far away and they fly back' },
+    ult: { name: 'Tug of War', text: 'Ties nearby enemies together in pairs for six seconds' }, deaths: ['half', 'head'] },
+  { id: 'paint', rarity: 'rare', power: 2.33, name: 'Paint Roller', color: '#ff6fd0', tag: 'Two coats, no witnesses', near: 1.8,
+    atk: { kind: 'melee', wind: .14, time: .44, dmg: 42, range: 2.7, arc: 1.2, knock: 2, gore: .7 },
+    abi: { name: 'Camouflage', cd: 12, text: 'Stand still and nobody sees you for eight seconds. Moving or attacking ends it' },
+    ult: { name: 'Identity Crisis', text: 'For eight seconds everyone nearby looks the same and has no name' }, deaths: ['half', 'squash'] },
+  { id: 'plane', rarity: 'epic', power: 1.6, name: 'Paper Plane', color: '#eef3ff', tag: 'Please keep your seat belt fastened', near: 11,
+    atk: { kind: 'shot', shot: 'plane', wind: .16, time: .6, dmg: 70, range: 24, gore: 1 },
+    abi: { name: 'Hover', cd: 4, text: 'In flight: stop in the air and look around for up to six seconds. Attack flies on' },
+    ult: { name: 'Jumbo Jet', text: 'A big plane that picks up to three enemies. Attack drops them' }, deaths: ['boom', 'head'] },
+  { id: 'remote', rarity: 'legendary', power: 1.58, name: 'TV Remote', color: '#8f8bff', tag: 'Nothing good on. Change that', near: 8,
+    atk: { kind: 'ray', wind: .04, time: .28, dmg: 15, range: 14, gore: .4 },
+    abi: { name: 'Switch Channel', cd: 8, text: 'Swap places with the enemy under your crosshair, up to 25 meters away' },
+    ult: { name: 'Mute', text: 'Enemies within twelve meters can’t use abilities or ultimates for six seconds' }, deaths: ['head', 'melt'] },
+  { id: 'cuckoo', rarity: 'legendary', power: 2.22, name: 'Cuckoo Clock', color: '#c98a4a', tag: 'Your time is up. And up. And up', near: 1.8,
+    atk: { kind: 'melee', wind: .1, time: .62, dmg: 40, range: 2.7, arc: 1.1, knock: 3, gore: .8 },
+    abi: { name: 'Rewind', cd: 10, text: 'Back to where you were three seconds ago, with the health you had there' },
+    ult: { name: 'Alarm', text: 'Counts your damage for ten seconds, then deals it again' }, deaths: ['head', 'boom'] },
 ];
 // Seltenheit heißt ausgefallener, nicht stärker. odds: Anteil der ganzen Stufe am Automaten in Prozent.
 export const RARITY = {
@@ -182,18 +225,40 @@ export const SORTED = [...WEAPONS.keys()].sort((a, b) => {
   return rank(a) - rank(b);
 });
 // Gun Game: alle Waffen, von der Axt bis zur besten, nach Seltenheit und darin nach Stärke
-export const GUNGAME = ['wood', 'baguette', 'plunger', 'pan', 'shield', 'pistol', 'stapler', 'cactus', 'hook', 'blowgun', 'hammer', 'goose', 'machete', 'nailer', 'axe', 'bowling', 'jack', 'bone', 'snow', 'saw', 'mower', 'flame',
-  'guitar', 'gnome', 'roo', 'shark', 'bees', 'laser', 'magnet', 'pizza', 'tesla', 'duck', 'icecream', 'trident', 'zombie', 'lance', 'voodoo', 'scythe', 'mirror', 'moon'].map(indexOf);
+export const GUNGAME = ['wood', 'baguette', 'plunger', 'pogo', 'pan', 'shield', 'pistol', 'stapler', 'cactus', 'piggy', 'hook', 'blowgun', 'cement', 'hammer', 'goose', 'machete', 'nailer', 'axe', 'bowling', 'jack', 'bone', 'washer', 'snow', 'saw', 'paint', 'mower', 'bungee', 'flame',
+  'guitar', 'gnome', 'roo', 'shark', 'bees', 'plane', 'laser', 'magnet', 'giraffe', 'pizza', 'tesla', 'duck', 'icecream', 'remote', 'trident', 'zombie', 'cuckoo', 'lance', 'voodoo', 'scythe', 'mirror', 'moon'].map(indexOf);
 // Kürzere Fassungen nehmen gleichmäßig verteilte Waffen, immer von der Axt bis zum Mond
 export const gunList = n => Array.from({ length: n }, (_, i) => GUNGAME[Math.round(i * (GUNGAME.length - 1) / (n - 1))]);
 export const weaponId = i => Number.isInteger(i) && i >= 0 && i < WEAPONS.length ? i : indexOf('wood');
 
 export const MODES = {
   ffa:    { name: 'Free for all', text: 'Everyone for themselves, every kill counts.', unit: 'kills', goals: [10, 15, 25, 40], range: [1, 100], timed: 'Most kills win' },
-  ladder: { name: 'Gun Game', text: 'Work through 10, 20, 30 or 40 weapons. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [10, 20, 30, 40], range: [2, 40] },
+  ladder: { name: 'Gun Game', text: 'Work through 10, 20, 30, 40 or 50 weapons. Each kill gives you the next better one, a kill with the best one wins.', unit: 'weapons', goals: [10, 20, 30, 40, 50], range: [2, 50] },
   team:   { name: 'Team Carnage', text: 'Two against two. Kills count for the team.', unit: 'kills', goals: [20, 35, 50], range: [1, 200], timed: 'Most kills win' },
-  crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you.', unit: 'seconds', goals: [30, 60, 90], range: [5, 600], timed: 'Longest reign wins' },
+  crown:  { name: 'Blood Crown', text: 'Hold the crown. Every second counts, everyone hunts you. Kill the king to take it.', unit: 'seconds', goals: [30, 60, 90], range: [5, 600], timed: 'Longest reign wins' },
   lives:  { name: 'Last Meat Standing', text: 'Limited lives. The last one left wins.', unit: 'lives', goals: [3, 5, 8], range: [1, 20] },
+};
+// Wo Sterben teuer ist oder die Krone zählt, sind andere Waffen stark als in Free for all.
+// Faktor auf power, damit jede Waffe in jedem Modus fair ist. Fehlt eine, gilt 1.
+export const MODE_POWER = {
+  team: {
+    saw: 1.06, axe: 1.03, machete: 0.89, hammer: 0.95, flame: 1.25, pizza: 1.06, duck: 0.95, bone: 1.04, wood: 1.03, pistol: 1.05,
+    shield: 0.76, nailer: 0.92, guitar: 0.97, tesla: 1.08, gnome: 1.15, lance: 1.07, plunger: 0.94, stapler: 0.97, goose: 0.98, shark: 1.19,
+    trident: 1.02, voodoo: 1.15, moon: 1.26, baguette: 0.97, cactus: 1.08, blowgun: 0.96, jack: 1.09, snow: 1.07, roo: 0.81, magnet: 1.16,
+    icecream: 0.84, zombie: 1.42, mirror: 0.98,
+  },
+  lives: {
+    saw: 1.13, axe: 1.06, machete: 0.98, hammer: 1.13, hook: 1.03, flame: 1.24, laser: 0.92, pizza: 1.15, duck: 0.78, bone: 0.92,
+    wood: 1.08, pistol: 0.88, shield: 0.84, pan: 1.16, nailer: 0.71, bees: 0.83, guitar: 0.97, tesla: 1.08, gnome: 1.18, lance: 1.07,
+    stapler: 0.83, goose: 1.12, mower: 1.08, bowling: 0.96, shark: 1.48, trident: 1.2, voodoo: 0.96, scythe: 1.12, moon: 1.29, baguette: 0.93,
+    cactus: 1.15, jack: 1.09, snow: 0.98, roo: 0.92, magnet: 1.21, icecream: 0.65, zombie: 1.54, mirror: 1.1,
+  },
+  crown: {
+    saw: 1.03, axe: 0.94, machete: 0.97, hammer: 0.89, flame: 1.15, laser: 0.9, pizza: 1.08, bone: 1.03, wood: 0.96, pistol: 0.97,
+    pan: 0.98, nailer: 0.97, bees: 1.05, guitar: 0.94, tesla: 1.04, gnome: 1.08, lance: 0.98, plunger: 1.02, stapler: 0.94, goose: 1.06,
+    shark: 1.12, trident: 1.03, voodoo: 1.05, moon: 1.15, baguette: 0.96, cactus: 1.06, blowgun: 1.02, jack: 1.02, snow: 0.98, roo: 1.06,
+    magnet: 1.04, icecream: 0.86, zombie: 1.18, mirror: 1.02,
+  },
 };
 export const TIMES = [120, 180, 300, 600];
 // Ein Kampf endet nach Zeit oder beim Ziel, nie nach beidem. Modi ohne timed gehen immer aufs Ziel.

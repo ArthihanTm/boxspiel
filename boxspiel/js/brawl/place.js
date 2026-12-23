@@ -1,6 +1,8 @@
 // Der Ort, an dem gekämpft wird: Boden, Hindernisse und Rand. Standard ist die Arena.
 // Battle Royale setzt mit use() seinen eigenen Ort. Regeln und Ansicht fragen nur hier nach,
 // so bleibt die Arena genau wie sie war.
+import { withWalls } from './walls.js';
+
 const MOVE_RADIUS = .42;
 export const R = 17, GATE = 15.2;
 
@@ -50,5 +52,7 @@ export const ARENA = {
 };
 
 export let here = ARENA;
-// Kein Ort angegeben heißt Arena
-export function use(place) { here = place ?? ARENA; }
+// Kein Ort angegeben heißt Arena. walls: Mauern auf Zeit, die in diesem Kampf gerade stehen.
+export function use(place, walls) { here = walls?.length ? withWalls(place ?? ARENA, walls) : place ?? ARENA; }
+// Auf dem Client: derselbe Ort, die Mauern aus dem neuesten Stand
+export const refresh = walls => use(here.plain ?? here, walls);

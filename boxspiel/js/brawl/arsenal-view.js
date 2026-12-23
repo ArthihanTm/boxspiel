@@ -2,7 +2,9 @@
 import { T, V, C, group, clamp } from '../art.js';
 import { FIRE, DUST } from './gore.js';
 import { newAmmo } from './arsenal-models.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, indexOf } from './weapons.js';
+import { weapon } from './models.js';
+import { coatOf } from './economy.js';
 import { groundAt, size } from './sim.js';
 
 const TAU = Math.PI * 2, rand = (a = 1) => (Math.random() - .5) * 2 * a;
@@ -12,6 +14,10 @@ const MINE = new Set(['plunger', 'staple', 'goose', 'ball', 'bigball', 'meat', '
 export function arsenalView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }) {
   const tmp = V(), tmp2 = V();
   const get = kind => pooled('new-' + kind, () => newAmmo[kind](scene));
+  // Die Kugel fliegt im selben Skin, in dem sie in der Hand lag
+  const BALL = indexOf('bowling'), bowl = (kind, coat) => coat < 0 ? get(kind) : pooled('new-' + kind + coat, () => {
+    const g = group(scene), o = weapon(g, BALL, coat), k = (kind === 'ball' ? .42 : 1.8) / .25; o.scale.setScalar(k); o.position.set(0, -.1 * k, -.26 * k); return g;
+  });
   const gate = () => {
     const g = group(scene), ring = new T.Mesh(new T.TorusGeometry(.95, .09, 8, 36), flat(0xffffff, 1)), hole = new T.Mesh(new T.CircleGeometry(.92, 32), flat(0xffffff, .55));
     const swirl = [0, 1, 2].map(i => new T.Mesh(new T.RingGeometry(.2 + i * .24, .27 + i * .24, 30, 1, i * 2, 4.2), flat(0xffffff, .8)));
@@ -29,9 +35,9 @@ export function arsenalView({ scene, gore, world, actors, pooled, effect, ringWa
 
   return {
     // Gibt true zurück, wenn das Geschoss hier gezeichnet wurde
-    shot(s, time, rate) {
+    shot(s, time, rate, coats) {
       if (!MINE.has(s.kind)) return false;
-      const o = get(s.kind), yaw = Math.atan2(s.vx, s.vz), v = Math.hypot(s.vx, s.vz); o.position.set(s.x, s.y, s.z);
+      const o = s.kind === 'ball' || s.kind === 'bigball' ? bowl(s.kind, coatOf(coats, BALL)) : get(s.kind), yaw = Math.atan2(s.vx, s.vz), v = Math.hypot(s.vx, s.vz); o.position.set(s.x, s.y, s.z);
       if (s.kind === 'ball' || s.kind === 'bigball') {
         const small = s.kind === 'ball'; o.rotation.set(0, yaw, 0); o.rotateX(s.t * v / (small ? .42 : 1.8));
         if (rate(small ? 14 : 50)) gore.puff(tmp.set(s.x + rand(s.r * .6), s.y - s.r * .7, s.z + rand(s.r * .6)), 1, { ramp: DUST, speed: 1, size: small ? .16 : .45, life: .5 });

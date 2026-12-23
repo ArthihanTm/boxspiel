@@ -9,6 +9,7 @@ import { iconModel } from '../js/brawl/models.js';
 import { PERKS } from '../js/brawl/perks.js';
 import { perkModel } from '../js/brawl/perk-icons.js';
 import { indexOf, WEAPONS } from '../js/brawl/weapons.js';
+import { SHOT } from '../js/brawl/stage.js';
 
 const fighter = id => ({ skin: 0, weapon: indexOf(id), hp: 100, alive: true, yaw: 0, pitch: 0, lost: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 });
 function visible(root, name) {
@@ -135,7 +136,7 @@ test('First-person hands and weapon stay finite through hand loss and mirrored g
   }
 });
 
-const NEW = ['plunger', 'stapler', 'goose', 'mower', 'bowling', 'shark', 'trident', 'voodoo', 'scythe', 'moon', 'baguette', 'cactus', 'blowgun', 'jack', 'snow', 'roo', 'magnet', 'icecream', 'zombie', 'mirror'];
+const NEW = ['plunger', 'stapler', 'goose', 'mower', 'bowling', 'shark', 'trident', 'voodoo', 'scythe', 'moon', 'baguette', 'cactus', 'blowgun', 'jack', 'snow', 'roo', 'magnet', 'icecream', 'zombie', 'mirror', 'giraffe', 'pogo', 'piggy', 'cement', 'washer', 'bungee', 'paint', 'plane', 'remote', 'cuckoo'];
 const PHASES = [null, .3, .7, 1, 1.5];
 test('New weapons keep their paw on the grip through every swing, in either paw', () => {
   const actor = gladiator(new T.Scene());
@@ -155,7 +156,7 @@ test('New weapons keep their paw on the grip through every swing, in either paw'
 test('Two-handed new weapons carry both paws, one-handed ones leave the other free', () => {
   const actor = gladiator(new T.Scene());
   for (const id of NEW) {
-    const both = ['mower', 'bowling', 'shark', 'voodoo', 'scythe', 'moon', 'blowgun', 'jack', 'snow', 'roo', 'icecream'].includes(id), gaps = [];
+    const both = ['mower', 'bowling', 'shark', 'voodoo', 'scythe', 'moon', 'blowgun', 'jack', 'snow', 'roo', 'icecream', 'giraffe', 'cement', 'washer'].includes(id), gaps = [];
     for (const p of [null, 1]) {
       const f = fighter(id); f.act = p === null ? null : attack(f, WEAPONS[f.weapon].atk.wind * p);
       actor.update(f, 1 / 60, .2, { exact: true });
@@ -213,4 +214,8 @@ test('A weapon in the mouth is held by the own snout, without loose teeth', () =
     assert.ok(new T.Box3().setFromObject(snout).containsPoint(grip), 'snout holds the grip');
     hands.update({ ...f, lost: 1 }, 1 / 60, 1, 1.5); assert.throws(() => visible(hands.scene, 'snout'));
   }
+});
+
+test('Every weapon that shoots has a projectile for the menu show', () => {
+  for (const w of WEAPONS.filter(w => w.atk.kind === 'shot')) assert.ok(SHOT[w.atk.shot]?.(new T.Scene())?.isObject3D, w.id);
 });

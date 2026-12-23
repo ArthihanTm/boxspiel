@@ -21,7 +21,7 @@ export function stepPractice(m, dt, emit) {
   }
   if (!d.alive) { d.wait = Math.min(d.wait, 1.4); return; }
   d.calm = d.hp < d.seenHp ? 0 : d.calm + dt; d.seenHp = d.hp;
-  if (d.calm < CALM || d.air) return;
+  if (d.calm < CALM || d.air || d.snap || d.tow || d.carry) return;
   const away = Math.hypot(d.x - HOME.x, d.z - HOME.z) > .6;
   if (away || d.hp < DUMMY_HP || d.lost) { standUp(d); if (away) emit('spawn', { who: d.id, yaw: d.yaw }); else emit('mend', { who: d.id }); }
 }
@@ -31,7 +31,11 @@ export const dummyBot = (m, id) => { const d = m.fighters[id], f = m.fighters[0]
 // Waffe mitten im Üben tauschen, alles von der alten verschwindet
 export function swap(m, weapon) {
   const f = m.fighters[0];
-  Object.assign(f, { weapon, cd: 0, ult: 100, act: null, ch: null, giant: 0, rage: 0, pain: undefined, mark: undefined, orbit: undefined, mirrors: undefined });
+  Object.assign(f, { weapon, cd: 0, ult: 100, act: null, ch: null, giant: 0, rage: 0, pain: undefined, mark: undefined, orbit: undefined, mirrors: undefined,
+    scope: undefined, neck: undefined, spring: undefined, pig: undefined, pigT: undefined, cash: undefined, tab: undefined,
+    seen: undefined, camo: undefined, mask: undefined, socks: undefined, sockT: undefined, alarm: undefined, fly: undefined });
+  Object.assign(m.fighters[1], { snap: undefined, tow: undefined, carry: undefined, mask: undefined });
+  if (m.walls) m.walls = undefined;
   for (const k of ['shots', 'zones', 'strikes']) m[k] = m[k].filter(s => s.by !== f.id);
 }
 // Beim Üben gilt der ausprobierte Perk für jede Waffe, -1 nimmt ihn weg

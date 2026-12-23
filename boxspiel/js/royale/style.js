@@ -3,6 +3,15 @@ export const STYLE = `
 #royaleHud{--m:clamp(178px,22vmin,208px);--edge:16px;position:absolute;inset:0;pointer-events:none;font-family:Fredoka,sans-serif;color:var(--ink)}
 #royaleHud[hidden],#royaleHud [hidden]{display:none}
 .rCard{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px var(--ink)}
+#rStorm{position:absolute;inset:0;opacity:0;transition:opacity 350ms;background:radial-gradient(ellipse at center,transparent 42%,#8a35e066 72%,#4c1c8ce0 108%);box-shadow:inset 0 0 0 5px #d79bffcc}
+#rStorm::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(102deg,transparent 0 46px,#e2b8ff30 46px 50px,transparent 50px 118px);background-size:300% 100%;-webkit-mask:radial-gradient(ellipse at center,transparent 38%,#000 85%);mask:radial-gradient(ellipse at center,transparent 38%,#000 85%)}
+#rStorm.on{opacity:1;animation:rGale 1.1s ease-in-out infinite alternate} @keyframes rGale{to{opacity:.72}} .calm #rStorm.on{animation:none}
+body.royale #cross::before,body.royale #cross::after{content:'';position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+body.royale #cross.hit{transform:scale(1.25);border-color:var(--paper);border-radius:50%} body.royale #cross.hit::before,body.royale #cross.hit::after{opacity:1;width:44px;height:4px;margin:-2px -22px;border-radius:2px;background:linear-gradient(90deg,#fff 32%,transparent 32% 68%,#fff 68%);filter:drop-shadow(0 0 0 #1b1f3b) drop-shadow(0 1px 0 #1b1f3b) drop-shadow(0 -1px 0 #1b1f3b);transform:rotate(45deg)} body.royale #cross.hit::after{transform:rotate(-45deg)}
+body.royale #cross.kill{transform:scale(1.5);border-color:#ff435e;border-radius:50%} body.royale #cross.kill::before,body.royale #cross.kill::after{opacity:1;width:56px;height:7px;margin:-3.5px -28px;border-radius:3px;background:linear-gradient(90deg,#ff435e 36%,transparent 36% 64%,#ff435e 64%);filter:drop-shadow(0 1px 0 #1b1f3b) drop-shadow(0 -1px 0 #1b1f3b);transform:rotate(45deg)} body.royale #cross.kill::after{transform:rotate(-45deg)}
+/* Große Meldungen bleiben zwischen den Karten am Rand. Ist dafür kein Platz, rücken sie darunter. */
+body.royale:not(.touch) #say{max-width:calc(100vw - 2*(clamp(178px,22vmin,208px) + 54px));font-size:min(4vw,6vh);text-wrap:balance;top:max(31%,calc(var(--inset-top) + 112px + 1.6em))} body.royale:not(.touch) #say.big{font-size:min(6vw,10.5vh)}
+@media (max-width:760px){body.royale:not(.touch) #say{top:max(48%,calc(clamp(178px,22vmin,208px) + 200px));max-width:90vw}}
 #rSide{position:absolute;right:var(--edge);top:var(--edge);width:var(--m);display:grid;gap:11px}
 #rMap{position:relative;padding:5px;aspect-ratio:1}
 #rMap canvas{display:block;width:100%;height:100%;border-radius:11px;box-shadow:0 0 0 2.5px var(--ink)}

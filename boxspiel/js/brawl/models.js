@@ -1,12 +1,16 @@
 // Waffen, Pfoten, Innereien und abgetrennte Teile im gemeinsamen Cartoon-Stil.
+import { wearCoat } from './coats.js';
 import { T, V, C, add, oval, rbox, tube, band, line, group, bake, starShape, profile } from '../art.js';
 import { BOXERS } from '../roster.js';
 import { makeHead, shoe, shorts } from '../boxers.js';
+import { CREATURES } from '../creatures.js';
 import { prop, fitIcon } from '../props.js';
 import { WEAPONS } from './weapons.js';
 import { GUNS } from './grip.js';
 import { newBuilders } from './arsenal-models.js';
 import { larderBuilders } from './larder-models.js';
+import { circusBuilders } from './circus-models.js';
+import { gadgetBuilders } from './gadget-models.js';
 
 const sides = [-1, 1], TAU = Math.PI * 2;
 const RED = 0xd3122f, DARK = 0x8d0c28, MEAT = 0xf0566a, BONE = 0xfff3d6;
@@ -31,7 +35,7 @@ const decal = (parent, points, color, z = 0) => add(parent, new T.ShapeGeometry(
 const collar = (g, z, r, h, color, y = 0, stroke = 1.4) =>
   turned(add(g, band(r, h, .01), color, [0, y, z], undefined, stroke), Math.PI / 2);
 const builders = {
-  ...newBuilders, ...larderBuilders,
+  ...newBuilders, ...larderBuilders, ...circusBuilders, ...gadgetBuilders,
   axe: g => { prop(g, 1).scale.setScalar(1.45); },
   machete: g => { prop(g, 0).scale.setScalar(1.45); },
   pizza: g => { prop(g, 3).scale.setScalar(1.45); },
@@ -327,9 +331,10 @@ export const ammo = {
   orb(p) { const g = group(p); oval(g, 0xd8f4ff, [0, 0, 0], [.32, .32, .32], 2, 16); for (let i = 0; i < 3; i++) turned(add(g, new T.TorusGeometry(.48, .03, 6, 24), 0x7ab8ff, undefined, undefined, 1.2), i * 1.05, i * .8); return bake(g); },
 };
 const templates = new Map();
-export function weapon(parent, id) {
-  const key = 'weapon' + id;
-  if (!templates.has(key)) { const root = new T.Group(); builders[WEAPONS[id].id](group(root)); templates.set(key, Object.assign(bake(root), { name: WEAPONS[id].id })); }
+// coat: Nummer des Skins aus economy.js oder -1
+export function weapon(parent, id, coat = -1) {
+  const key = 'weapon' + id + '/' + coat;
+  if (!templates.has(key)) { const root = new T.Group(); builders[WEAPONS[id].id](group(root)); templates.set(key, Object.assign(bake(root), { name: WEAPONS[id].id })); if (coat >= 0) wearCoat(root, coat); }
   const copy = templates.get(key).clone(); parent.add(copy); return copy;
 }
 
@@ -345,8 +350,8 @@ const ICONS = {
   gnome: [.23, 1.03, .39], duck: [.12, 1.02, .15], shark: [.14, 1.19, .25],
   laser: [.12, 1.28, .21], snow: [.13, 1.03, .36], saw: [.25, 1.38, .69],
 };
-export function iconModel(scene, id) {
-  const w = weapon(scene, id), name = WEAPONS[id].id;
+export function iconModel(scene, id, coat) {
+  const w = weapon(scene, id, coat), name = WEAPONS[id].id;
   const angles = ICONS[name] ?? (GUNS.has(name) ? [.17, 1.26, .52] : [.1, .23, -.49]);
   w.rotation.set(...angles, 'ZYX');
   fitIcon(w);
@@ -402,8 +407,9 @@ const BODY = {
     for (let i = 0; i < 3; i++) for (const k of sides) line(g, [[k * .05, -.2, .02], [k * (.1 + i * .05), -.29, .04 - i * .05], [k * (.07 + i * .06), -.36, .02 - i * .06]], .03, i % 2 ? MEAT : 0xf59aa4, 1.8);
     add(g, band(.035, .2), BONE, [0, -.3, -.08], undefined, 1.8);
   },
-  lower(g, spec) {
+  lower(g, spec, id) {
     const s = group(g, [0, -.72, 0]); shorts(s, spec);
+    CREATURES[id]?.tail(group(s, [0, .86, -.17]), spec.fur);
     const cut = group(g, [0, .19, 0]); cut.scale.z = .8; gore(cut, [0, 0, 0], .255, [-Math.PI / 2, 0, 0]);
     add(g, band(.035, .16), BONE, [0, .28, -.06], undefined, 1.8);
   },
@@ -411,7 +417,7 @@ const BODY = {
     const h = makeHead(g, id, spec);
     h.pivot.position.set(0, 0, 0); h.smile.parent.remove(h.smile);
     for (const e of h.eyes) e.eyeball.parent.remove(e.eyeball);
-    gore(g, [0, id === 3 ? -.22 : -.29, 0], .13, [Math.PI / 2, 0, 0]);
+    gore(g, [0, CREATURES[id]?.neck ?? (id === 3 ? -.22 : -.29), 0], .13, [Math.PI / 2, 0, 0]);
   },
 };
 export function part(kind, skin = -1) {

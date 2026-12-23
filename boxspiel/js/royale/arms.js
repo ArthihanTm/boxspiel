@@ -22,6 +22,13 @@ const CHANGES = {
   snow:    { near: 15, atk: { range: 34 } },
   blowgun: { near: 14, atk: { range: 34 } },
   icecream:{ near: 10, atk: { range: 24 } },
+  giraffe: { near: 26, atk: { range: 150, time: 3, dmg: 120, spread: .2, close: 70 / 120, peak: 60, zoom: 5 } },
+  cement:  { near: 13, atk: { range: 27 } },
+  washer:  { near: 13, atk: { range: 30 } },
+  bungee:  { near: 4.1 },
+  cuckoo:  { near: 2.4, atk: { range: 3.6 } },
+  plane:   { near: 24, atk: { range: 70 } },
+  remote:  { near: 14, atk: { range: 36 } },
   // Im Ring schlägt man damit zu, auf der Insel fliegt etwas
   pan:     { near: 9, toss: { shot: 'egg', speed: 22, up: 2.4, grav: 11, life: 1.7, boom: 2.2, r: .35, burn: 1.2 }, atk: { kind: 'shot', shot: 'egg', wind: .16, time: .75, dmg: 25, range: 20, gore: .3 } },
   plunger: { near: 9, toss: { shot: 'plunger', speed: 32, life: .8, r: .34 }, atk: { kind: 'shot', shot: 'plunger', wind: .12, time: .55, dmg: 28, range: 24, gore: .4 } },
@@ -29,12 +36,24 @@ const CHANGES = {
   cactus:  { near: 7, toss: { shot: 'needle', speed: 34, life: .55, r: .26, count: 3, fan: .07 }, atk: { kind: 'shot', shot: 'needle', wind: .1, time: .5, dmg: 11, range: 17, gore: .4 } },
   magnet:  { near: 9, toss: { shot: 'meat', speed: 28, up: 1, grav: 5, life: 1, r: .34 }, atk: { kind: 'shot', shot: 'meat', wind: .14, time: .5, dmg: 34, range: 22, gore: 1.2 } },
 };
+// Stärke auf der Insel, getrennt von der Arena und aus vollen Runden mit 25 Bots eingestellt.
+// Was fehlt, hat die Stärke aus weapons.js.
+const POWER = {
+  wood: 1, // die Startaxt soll schwächer sein als alles aus einer Truhe
+  saw: 1.23, axe: 1.39, machete: 1.31, hammer: 1.18, hook: 1.34, flame: 2.22, laser: 0.9, pizza: 1.82,
+  duck: 1.75, bone: 1.8, pistol: 0.5, shield: 1.05, pan: 1.6, nailer: 0.64, bees: 1.27, guitar: 1.38,
+  tesla: 1.25, gnome: 1.48, lance: 1.99, plunger: 1.39, stapler: 0.85, mower: 1.4, bowling: 1.05, shark: 1.17,
+  trident: 1.22, scythe: 2, moon: 2.37, cactus: 1.58, blowgun: 1.51, jack: 1.72, snow: 1.77, magnet: 1.34,
+  icecream: 1.6,
+  giraffe: .7,
+  cement: 1.85, washer: 2.45, bungee: 2.4, paint: 2.62, plane: .98, remote: 1.46, cuckoo: 2.42,
+};
 const melee = w => ({ near: w.near + .3, atk: { range: w.atk.range + .5 } });
 
-export const ARMS = WEAPONS.map(w => { const c = CHANGES[w.id] ?? (w.atk.kind === 'melee' ? melee(w) : {}); return { near: c.near ?? w.near, toss: c.toss, atk: { ...w.atk, ...c.atk } }; });
+export const ARMS = WEAPONS.map(w => { const c = CHANGES[w.id] ?? (w.atk.kind === 'melee' ? melee(w) : {}); return { power: POWER[w.id] ?? w.power, near: c.near ?? w.near, toss: c.toss, atk: { ...w.atk, ...c.atk } }; });
 
 // Geschosse fliegen schneller und länger als im Ring. Mehr als 36 m/s ginge durch dünne Wände.
-const FASTER = { duck: [1.7, 1.5], note: [1.55, 1.45], gnome: [1.6, 1.3], pizza: [1.6, 1.15], bee: [1.6, 1.3], bone: [1.15, 1.35], scoop: [1.6, 1.2], snow: [2, 1.1], dart: [1.1, 1.75], ball: [1.6, 1.5], axe: [1.4, 1], hook: [1.15, 1.35], egg: [1.4, 1], nail: [1.25, 1.2], staple: [1.25, 1.2], plunger: [1.4, 1.2] };
+const FASTER = { splat: [1.65, 1.2], sock: [1.6, 1.3], suds: [1.5, 1.2], duck: [1.7, 1.5], note: [1.55, 1.45], gnome: [1.6, 1.3], pizza: [1.6, 1.15], bee: [1.6, 1.3], bone: [1.15, 1.35], scoop: [1.6, 1.2], snow: [2, 1.1], dart: [1.1, 1.75], ball: [1.6, 1.5], axe: [1.4, 1], hook: [1.15, 1.35], egg: [1.4, 1], nail: [1.25, 1.2], staple: [1.25, 1.2], plunger: [1.4, 1.2] };
 export function sling(kind, s) {
   const k = FASTER[kind]; if (!k) return s;
   return { ...s, speed: Math.min(36, s.speed * k[0]), life: s.life * k[1], ...(s.home ? { home: Math.min(20, s.home * k[0]) } : {}), ...(s.back ? { back: s.back * k[0] } : {}) };
@@ -44,8 +63,12 @@ export function sling(kind, s) {
 export const falloff = (d, range) => 1 - .5 * Math.max(0, Math.min(1, (d / range - .5) / .5));
 export const CROWD = 24;  // Ultimates, die im Ring alle treffen, treffen hier alle in diesem Umkreis
 export const LUNGE = 5.5; // Sprung nach vorn beim Nahkampfschlag
+export const STRIDE = 1.26, TOUGH = .48; // auf offenem Feld laufen Nahkämpfer schneller an und stecken Beschuss besser weg als im Ring
 
 // Nicht in Truhen: die Startwaffe und was nur im Ring Sinn ergibt.
 // Voodoo Doll trifft von selbst durch jede Wand, die anderen brauchen eine Menge auf engem Raum.
 const UNFIT = new Set(['wood', 'voodoo', 'baguette', 'goose', 'roo', 'mirror', 'zombie']);
 export const inChests = i => !UNFIT.has(WEAPONS[i].id);
+// Womit man selbst starten darf: höchstens Rare und nichts, was nicht auch in Truhen liegt. Die Holzaxt geht immer.
+const EARLY = new Set(['common', 'uncommon', 'rare']);
+export const canStart = i => WEAPONS[i]?.id === 'wood' || !!WEAPONS[i] && EARLY.has(WEAPONS[i].rarity) && inChests(i);

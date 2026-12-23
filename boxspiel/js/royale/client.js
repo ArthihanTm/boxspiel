@@ -1,17 +1,20 @@
 // Battle Royale im Browser: Welt einhängen, Anzeigen, Zuschauen, Spiel gegen Bots.
 // Wird erst geladen, wenn jemand Battle Royale wählt, die Map kostet beim Laden etwas Zeit.
+import { socksOf } from '../brawl/gadget-skills.js';
 import { use } from '../brawl/place.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { full } from '../brawl/sim.js';
+import { sensed } from '../brawl/traits.js';
 import { botNames } from '../brawl/bots.js';
 import { photos, fitIcon } from '../props.js';
 import { V } from '../art.js';
 import { createRoyale, ROYALE, STAGES, ITEMS, POUCHES, SUPPLY, choice, hotspot, missing } from './rules.js';
 import { ARMS } from './arms.js';
 import { createRoyaleBot } from './bots.js';
+import { armBots } from '../brawl/perks.js';
 import { ROYALE_PLACE } from './place.js';
 import { makeRoyaleStage, goodModel } from './scene.js';
-import { focus } from './wire.js';
+import { SEE, focus, passing, unpack } from './wire.js';
 import { MAP } from './map.js';
 import { BOXERS } from '../roster.js';
 import { STYLE } from './style.js';
@@ -24,9 +27,10 @@ const el = (tag, cls, parent, text) => { const e = document.createElement(tag); 
 const GOODS = ['snack', 'feast', 'shard', 'plate', 'supply'], GIVES = k => (ITEMS[k].heal ? `+${ITEMS[k].heal} health` : `+${ITEMS[k].armor} shield`);
 
 export function royaleClient({ view, hud, choose, grab }) {
-  let stage = null, watch = null, base = null, drawn = 0, told = 0, rolled = null, gone = new Set(), stageNo = -1, wasMoving = null, taught = 0, span = 1, watched = -1;
+  let stage = null, watch = null, base = null, drawn = 0, told = 0, rolled = null, gone = new Set(), stageNo = -1, wasMoving = null, taught = 0, span = 1, watched = -1, panelOf = '';
   const box = el('div', '', document.getElementById('game')); box.id = 'royaleHud'; box.hidden = true;
   if (!document.getElementById('royaleStyle')) { const s = el('style', '', document.head); s.id = 'royaleStyle'; s.textContent = STYLE; }
+  const gale = el('div', '', box); gale.id = 'rStorm'; // Bildrand außerhalb der Zone
   const side = el('div', '', box); side.id = 'rSide';
   const frame = el('div', 'rCard', side), map = el('canvas', '', frame), ctx = map.getContext('2d'); frame.id = 'rMap'; map.width = map.height = 400; el('kbd', '', frame, 'M');
   const zone = el('div', 'rCard', side); zone.id = 'rZone';
@@ -52,7 +56,7 @@ export function royaleClient({ view, hud, choose, grab }) {
   function build() {
     if (stage) return stage;
     stage = makeRoyaleStage(view.scene);
-    base = stage.minimap(1536, 1536);
+    stage.prime(view.renderer); base = stage.minimap(1536, 1536);
     for (const _ of photos(view.renderer, GOODS.map(k => s => { const g = goodModel(k); g.scale.setScalar(1); s.add(g); fitIcon(g); }), [...GOODS.keys()], (i, url) => { pictures[GOODS[i]] = url; })) { /* alle Bilder gleich fertig machen */ }
     return stage;
   }
@@ -105,16 +109,18 @@ export function royaleClient({ view, hud, choose, grab }) {
   }
 
   return {
-    get loaded() { return !!stage; },
+    get loaded() { return !!stage; }, unpack, passing,
+    // Schüsse hört man leise auch von weit her
+    carries: (e, far) => e.type === 'attack' && far < SEE && ARMS[e.weapon]?.atk.kind === 'ray',
     // Spiel gegen 24 Bots
-    solo({ name, skin, level = 'mittel' }) {
-      const seed = Math.floor(Math.random() * 2 ** 32), names = botNames(8, seed);
-      const players = [{ name, skin }, ...Array.from({ length: ROYALE.seats - 1 }, (_, i) => ({ name: names[(i + 1) % 8] + (i + 1 >= 8 ? ' ' + (1 + Math.floor((i + 1) / 8)) : ''), skin: (skin + 1 + i) % BOXERS.length, bot: true }))];
+    solo({ name, skin, weapon, perks, coats, level = 'mittel' }) {
+      const seed = Math.floor(Math.random() * 2 ** 32), names = botNames(ROYALE.seats, seed);
+      const players = armBots([{ name, skin, weapon, perks, coats }, ...Array.from({ length: ROYALE.seats - 1 }, (_, i) => ({ name: names[i], skin: (skin + 1 + i) % BOXERS.length, weapon: ROYALE.start, bot: true }))]);
       const match = createRoyale({ players, seed });
       return { match, bots: players.map((p, i) => (p.bot ? createRoyaleBot(level, seed + i) : null)) };
     },
     enter() { build(); view.setStage(stage, FAR); stage.air(true); use(ROYALE_PLACE); box.hidden = false; big.hidden = true; watch = null; watched = stageNo = -1; document.body.classList.add('royale'); document.getElementById('vitals').querySelector('div').append(shield); },
-    leave() { if (stage) { view.setStage(null); stage.air(false); } use(); box.hidden = useKey.hidden = true; set(jumpText, 'Jump'); shield.remove(); document.body.classList.remove('royale'); },
+    leave() { if (stage) { view.setStage(null); view.setPanel(null); panelOf = ''; stage.air(false); } use(); box.hidden = useKey.hidden = true; set(jumpText, 'Jump'); shield.remove(); document.body.classList.remove('royale'); },
     // Wen die Kamera zeigt: sich selbst oder, wenn ausgeschieden, jemand anderen
     eye(m, me) { return focus(m, me, watch)?.id ?? me; },
     next(m, me) { const list = m.fighters.filter(o => o.alive && !o.out && o.id !== me).map(o => o.id); const now = this.eye(m, me); watch = list.find(i => i > now) ?? list[0] ?? null; return watch; },
@@ -123,17 +129,18 @@ export function royaleClient({ view, hud, choose, grab }) {
       if (m.roll && told !== m.roll && m.t < 20) { told = m.roll; hud.say(`Hotspot: ${hotspot(m.roll).name}!`, 'big', 3); }
       const f = m.fighters[me], eye = m.fighters[this.eye(m, me)], left = m.fighters.filter(o => !o.out && !o.gone).length, s = m.storm, stg = STAGES[s.stage];
       if (rolled !== m.roll) { rolled = m.roll; gone = missing(m.roll); }
+      const shut = new Set(m.opened); stage?.sense(eye ? sensed(eye, MAP.chests, i => !shut.has(i) && !gone.has(i)) : []);
       set(closing.name, !stg ? 'Final zone' : s.moving ? 'Zone closing' : 'Zone closes in'); set(closing.time, stg ? clockText(s.left) : '');
       const back = ROYALE.reload - m.t; set(lives.name, f.out ? 'Your place' : back > 0 ? 'Respawns end in' : 'No respawns'); set(lives.time, f.out ? `#${left + 1 - (m.phase === 'end' ? 1 : 0)}` : back > 0 ? clockText(back) : '');
       set(hits.name, 'Kills'); set(hits.time, String(f.kills));
       if (s.stage !== stageNo || s.moving !== wasMoving) { stageNo = s.stage; wasMoving = s.moving; span = Math.max(1, s.left); }
       bar.style.transform = `scaleX(${stg ? Math.max(0, Math.min(1, s.left / span)).toFixed(3) : 1})`; zone.classList.toggle('moving', !!stg && !!s.moving);
-      zone.classList.toggle('hot', !!eye && Math.hypot(eye.x - s.x, eye.z - s.z) > s.r);
+      const outside = !!eye && m.phase !== 'end' && Math.hypot(eye.x - s.x, eye.z - s.z) > s.r; zone.classList.toggle('hot', outside); gale.classList.toggle('on', outside);
       shieldBar.style.transform = `scaleX(${Math.min(1, (f.armor ?? 0) / 100).toFixed(3)})`; shield.hidden = !f.alive;
       slots.hidden = !f.alive || f.out;
       cells.forEach((c, i) => {
-        const w = f.bag?.[i] ?? -1;
-        if (c.w !== w) { c.w = w; c.img.hidden = w < 0; if (w >= 0) { c.img.src = view.weapon(w); c.d.style.setProperty('--r', RARITY[WEAPONS[w].rarity].color); } else c.d.style.removeProperty('--r'); }
+        const w = f.bag?.[i] ?? -1, src = w < 0 ? '' : view.weapon(w, f.coats);
+        if (c.w !== w || c.src !== src) { c.w = w; c.src = src; c.img.hidden = w < 0; if (w >= 0) { c.img.src = src; c.d.style.setProperty('--r', RARITY[WEAPONS[w].rarity].color); } else c.d.style.removeProperty('--r'); }
         c.d.classList.toggle('on', f.slot === i); c.d.classList.toggle('empty', w < 0);
       });
       if (f.kit) pouches.forEach((c, i) => { // zeigt, was die Taste als Nächstes benutzt
@@ -142,11 +149,12 @@ export function royaleClient({ view, hud, choose, grab }) {
         c.d.classList.toggle('empty', !n); c.d.classList.toggle('need', !!use && (gives === 'heal' ? f.hp < full(f) * .5 : f.armor < 26)); c.d.classList.toggle('on', !!f.sip && kinds.includes(f.sip.kind));
       });
       sip.hidden = !f.alive || !f.sip; if (f.sip) { set(sipText, `${ITEMS[f.sip.kind].name} ${GIVES(f.sip.kind)}`); sipBar.style.transform = `scaleX(${Math.min(1, f.sip.t / f.sip.time).toFixed(3)})`; }
-      name.hidden = slots.hidden; set(name, WEAPONS[f.weapon].name);
+      name.hidden = slots.hidden; set(name, WEAPONS[f.weapon].name + (f.pig ? ` +${f.pig * 10}%` : '') + (WEAPONS[f.weapon].id === 'washer' ? ` ${socksOf(f)}/6` : ''));
       const item = near(m, f); prompt.hidden = useKey.hidden = !item || !big.hidden; set(jumpText, f.chute ? 'Dive' : 'Jump');
       if (item) { set(what, item.text); set(detail, item.detail); picture.hidden = !item.image; if (item.image) { if (picture.src !== item.image) picture.src = item.image; prompt.style.setProperty('--r', item.tone); } usePic.hidden = !item.gun; if (item.gun && usePic.src !== item.image) usePic.src = item.image; set(useText, item.gun ? 'Take' : 'Open'); }
       watching.hidden = !f.out || m.phase === 'end';
-      if (!watching.hidden && eye && eye !== f && watched !== eye.id) { watched = eye.id; watching.replaceChildren('Watching ', el('b', '', null, eye.name), ` · ${document.body.classList.contains('touch') ? 'Tap' : 'Click'} for the next fighter`); }
+      if (!watching.hidden && eye && eye !== f && watched !== eye.id) { watched = eye.id; watching.replaceChildren('Watching ', el('b', '', null, eye.name), ` · ${document.body.classList.contains('touch') ? 'Tap for the next fighter' : 'Click for the next fighter · P: menu'}`); }
+      if (panelOf !== innerWidth + '/' + innerHeight) { panelOf = innerWidth + '/' + innerHeight; const r = side.getBoundingClientRect(); view.setPanel({ left: r.left / innerWidth * 2 - 1, right: r.right / innerWidth * 2 - 1, bottom: 1 - r.bottom / innerHeight * 2 }); } // die Waffe hält Abstand
       if ((drawn -= dt) <= 0 && base) { drawn = .1; drawMap(ctx, m, eye, CLOSE); if (!big.hidden) drawMap(wide, m, eye, FULL); }
     },
     onEvent(e, m, me) {

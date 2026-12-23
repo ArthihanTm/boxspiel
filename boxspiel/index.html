@@ -27,12 +27,16 @@
   <header class="topbar">
     <button class="btn compact" id="controls" aria-label="Controls"><svg><use href="assets/icons.svg#help"/></svg><span>Controls</span></button>
     <div class="rightTools">
+      <button class="btn" id="openRewards" aria-haspopup="dialog" hidden><svg><use href="assets/icons.svg#trophy"/></svg><b id="trophyCount">0</b><span>Rewards</span></button>
+      <button class="btn" id="openShop" aria-haspopup="dialog" hidden><svg><use href="assets/icons.svg#gem"/></svg><b id="gemCount">0</b><span>Shop</span></button>
       <button class="btn" id="openQuests" aria-haspopup="dialog"><svg><use href="assets/icons.svg#quest"/></svg><b id="questCount">0/3</b><span>Quests</span></button>
       <button id="openSlots" class="btn teal" aria-label="Open slot machine"><svg><use href="assets/icons.svg#coin"/></svg><b id="money">0</b><span>Slots</span></button>
       <button id="sound" class="btn round audio" title="Sound" aria-label="Sound"><svg><use href="assets/icons.svg#sound"/></svg></button>
       <button id="settings" class="btn round" title="Settings" aria-label="Settings"><svg><use href="assets/icons.svg#gear"/></svg></button>
     </div>
   </header>
+  <p id="saveNote" role="status" hidden>Can’t reach the server. Progress isn’t being saved.</p>
+  <p id="movedNote" role="status" hidden><span id="movedText"></span><button type="button" class="btn round" aria-label="Close" onclick="this.parentNode.hidden=true"><svg><use href="assets/icons.svg#close"/></svg></button></p>
   <section class="playbill" aria-label="Main menu">
     <h1><span class="sr">Rampaws: Raging Rampage</span>
 <svg class="logo" viewBox="0 0 560 270" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -67,6 +71,7 @@
   <section class="picker" aria-label="Your fighter">
     <button class="btn round" id="prev" aria-label="Previous fighter"><svg><use href="assets/icons.svg#left"/></svg></button>
     <div class="identity">
+      <p id="fighterLock" aria-live="polite" hidden><svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg><span></span></p>
       <button id="fighterBio" aria-haspopup="dialog"><strong id="fighterName" aria-live="polite">Rocko</strong><svg><use href="assets/icons.svg#info"/></svg></button>
       <div id="choices" role="group" aria-label="Choose a fighter"></div>
     </div>
@@ -78,6 +83,7 @@
       <button id="inspectWeapon" class="portrait" aria-haspopup="dialog">
         <img alt=""><svg><use href="assets/icons.svg#info"/></svg>
       </button>
+      <button id="skinSlot" type="button" aria-haspopup="dialog" title="Skins" hidden><svg aria-hidden="true"><use href="assets/icons.svg#brush"/></svg></button>
       <div class="cardTitle" aria-live="polite" aria-atomic="true">
         <div class="weaponState"><span id="cardTier" class="tier"></span>
           <span id="equipped"><svg><use href="assets/icons.svg#check"/></svg><b id="equippedText"></b></span>
@@ -125,9 +131,11 @@
 </dialog>
 
 <div id="game" hidden>
-  <div id="pain"></div><div id="splat"></div><div id="blindL" class="blind"></div><div id="blindR" class="blind right"></div><div id="suction" hidden></div><div id="frost" hidden></div><div id="haze" hidden></div><div id="pouch" hidden></div>
+  <div id="pain"></div><div id="splat"></div><div id="blindL" class="blind"></div><div id="blindR" class="blind right"></div><div id="suction" hidden></div><div id="frost" hidden></div><div id="haze" hidden></div><div id="pouch" hidden></div><div id="bill" hidden></div><div id="foam" hidden></div><div id="camo" hidden></div><div id="scope" hidden><i></i></div>
   <div id="tags"></div>
   <div id="cross" hidden><i></i></div>
+  <div id="beat" hidden aria-hidden="true"><i></i><b id="beatText"></b></div>
+  <div id="flight" hidden><b id="flightTime"></b><span id="flightBody"></span></div>
   <div id="scores"></div>
   <div id="timer"><small id="modeName"></small><b id="clock"></b><small id="goalText"></small></div>
   <div id="feed"></div>
@@ -235,6 +243,9 @@
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <h2 id="royaleTitle"><svg><use href="assets/icons.svg#crown"/></svg>Battle Royale</h2>
   <div class="setupBody">
+    <h3 id="startTitle">Start weapon: <span id="startName" aria-live="polite"></span></h3>
+    <div id="startGrid" role="group" aria-labelledby="startTitle"></div>
+    <p class="royaleSmall">You always land with it and never drop it when you die. Your weapons up to Rare work here, with their perks.</p>
     <p class="royaleText">25 fighters drop onto an island. Open chests for weapons, snacks and shields. Supply drops fall from the sky with the best loot. Until 6:00 you come back after every death. After that, every death is final. The zone closes in. Last one standing wins.</p>
     <ul class="royaleKeys touchOnly"><li><b>Open</b> or <b>Take</b>: chests, drops, weapons</li><li>Tap a slot: switch weapon, heal, shield</li><li>Hold <b>Dive</b> while falling: drop faster</li><li>Tap the small map: whole island</li></ul>
     <ul class="royaleKeys keysOnly"><li><kbd>E</kbd> Open chests and drops, take weapons</li><li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or mouse wheel: switch weapon</li><li><kbd>4</kbd> Heal, <kbd>5</kbd> Shield</li><li><kbd>Shift</kbd> while falling: dive</li><li><kbd>M</kbd> Island map</li></ul>
@@ -275,23 +286,84 @@
 <dialog id="settingsBox" aria-labelledby="settingsTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <h2 id="settingsTitle">Settings</h2>
+  <button class="setting" id="openAccount" aria-haspopup="dialog" hidden><span>Account<small></small></span><svg><use href="assets/icons.svg#right"/></svg></button>
   <button class="setting audio"><span>Sound and crowd</span><i></i></button>
   <button class="setting" id="shake"><span>Camera shake<small>Turn off for calmer menus and fights</small></span><i></i></button>
   <button class="setting" id="blood"><span>Blood and organs<small>Turn off for confetti</small></span><i></i></button>
+  <button class="setting" id="numbers"><span>Damage numbers<small>Shows how hard you hit</small></span><i></i></button>
   <button class="setting" id="touchMode"><span>Touch controls<small>Show on-screen buttons</small></span><i></i></button>
   <button class="setting touchOnly" id="aimMode"><span>Aim assist<small>Pulls gently toward enemies</small></span><i></i></button>
   <button class="setting touchOnly" id="buzzMode"><span>Vibration<small>Feel hits and kills</small></span><i></i></button>
   <button class="setting touchOnly" id="fullMode"><span>Full screen<small>Hides the browser during fights</small></span><i></i></button>
   <button class="setting noMouse"><span>Play without a mouse<small>Aims for you, arena only</small></span><i></i></button>
+  <label class="field">Island graphics<select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
   <label class="field">Aim speed<input type="range" id="speed" min=".3" max="2.5" step=".1"><output id="speedText" for="speed"></output></label>
   <button class="btn yellow wide" data-close>Done</button>
 </dialog>
 
+<dialog id="accountBox" class="roomy" aria-labelledby="accountTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="accountTitle">Account</h2>
+  <p id="accountState"></p>
+  <div id="accountLink">
+    <button class="btn wide" id="accountGoogle">Continue with Google</button>
+    <form id="accountMail"><label class="field">Email<input id="accountEmail" type="email" required maxlength="120" autocomplete="email"></label><button class="btn yellow wide">Email me a code</button></form>
+    <form id="accountCode" hidden><label class="field">Code<input id="accountOtp" required inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label><button class="btn yellow wide">Sign in</button><button type="button" class="btn wide" id="accountBack">Use another email</button></form>
+    <p class="fine">First time here? Your guest progress moves with you. If that email or Google account already has Rampaws progress, that progress opens instead and your guest progress is deleted. The only personal data we store is your email address and, with Google, your Google ID.</p>
+  </div>
+  <p id="accountNote" role="status"></p>
+  <div id="accountTools">
+    <button class="btn wide" id="accountExport">Download my data</button>
+    <button class="btn wide" id="accountOut">Sign out</button>
+    <button class="btn wide" id="accountDelete">Delete account</button>
+    <div id="accountSure" hidden><p>This deletes your progress, gems and sign-in for good. It can’t be undone. Records of purchases stay, without a link to you.</p><button class="btn wide" id="accountKeep">Keep my account</button><button class="btn wide danger" id="accountGone">Delete for good</button></div>
+  </div>
+</dialog>
 <dialog id="quests" class="roomy" aria-labelledby="questsTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
   <h2 id="questsTitle"><svg><use href="assets/icons.svg#quest"/></svg>Daily quests</h2>
   <ul id="questList"></ul>
   <p id="questTime"></p>
+</dialog>
+<dialog id="rewards" class="roomy" aria-labelledby="rewardsTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="rewardsTitle"><svg><use href="assets/icons.svg#trophy"/></svg>Rewards</h2>
+  <div id="rewardTabs" class="tabs" role="group" aria-label="Rewards"><button data-tab="road">Trophy road</button><button data-tab="gift">Daily gift</button></div>
+  <div class="setupBody">
+    <section id="roadTab"><p id="roadHead"><span id="roadNow"></span><span id="roadNext"></span></p><div id="road"><ol id="roadTrack"></ol></div><p class="fine">Win trophies in online quick matches. A bad place can cost you a few. What you claimed stays yours.</p></section>
+    <section id="giftTab" hidden><ol id="giftDays"></ol><button class="btn yellow wide" id="claimGift">Claim today’s gift</button><p id="giftTime" class="fine"></p></section>
+  </div>
+  <p id="rewardNote" class="menuNote" role="status"></p>
+</dialog>
+<dialog id="shop" class="roomy" aria-labelledby="shopTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="shopTitle">Shop<span id="shopPurse"><svg><use href="assets/icons.svg#coin"/></svg><b id="shopCoins">0</b><svg><use href="assets/icons.svg#gem"/></svg><b id="shopGems">0</b></span></h2>
+  <div id="shopTabs" class="tabs" role="group" aria-label="Shop sections"><button data-tab="daily">Daily</button><button data-tab="weekly">Weekly</button><button data-tab="fighters">Characters</button><button data-tab="gems">Gems</button></div>
+  <div class="setupBody">
+    <ul id="offers"></ul>
+    <section id="gemTab" hidden>
+      <p id="gemTest" class="testMark" hidden><b>TEST MODE.</b> No real money is charged.</p>
+      <ul id="gemPacks"></ul><p id="gemText"></p><button class="btn" id="payHistory">Your purchases</button>
+    </section>
+    <p id="shopTime" class="fine"></p>
+  </div>
+  <p id="shopNote" class="menuNote" role="status"></p>
+</dialog>
+<dialog id="payBox" aria-labelledby="payTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="payTitle"></h2><p id="payTest" class="testMark" hidden><b>TEST PURCHASE.</b> No real money is charged.</p>
+  <p><b id="payPrice"></b></p><p id="payText"></p>
+  <p class="legalLinks"><button type="button" data-legal="terms">Terms of sale</button><button type="button" data-legal="refunds">Refunds</button><button type="button" data-legal="privacy">Privacy</button></p>
+  <button class="btn yellow wide" id="payGo">Continue to payment</button><button class="btn yellow wide" id="paySign">Sign in</button>
+  <p id="payNote" class="menuNote" role="status"></p>
+</dialog>
+<dialog id="legalBox" aria-labelledby="legalTitle"><h2 id="legalTitle"></h2><p id="legalText"></p><button class="btn yellow wide" data-close>Close</button></dialog>
+<dialog id="historyBox" aria-labelledby="historyTitle"><h2 id="historyTitle">Your purchases</h2><p id="historyNone">You haven’t bought any gems.</p><ul id="historyList"></ul><button class="btn yellow wide" data-close>Close</button></dialog>
+<dialog id="skinBox" aria-labelledby="skinTitle">
+  <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
+  <h2 id="skinTitle"></h2><p id="skinFor"></p>
+  <div id="skinPair"><figure><img id="skinBefore" alt=""><figcaption>Original</figcaption></figure><figure><img id="skinAfter" alt=""><figcaption>Skin</figcaption></figure></div>
+  <p id="skinText"></p><button class="btn yellow wide" id="skinPut"></button><button class="btn yellow wide" id="skinShop">Open the shop</button>
 </dialog>
 <dialog id="help" aria-labelledby="helpTitle">
   <button class="btn close" data-close aria-label="Close"><svg><use href="assets/icons.svg#close"/></svg></button>
@@ -307,12 +379,17 @@
         <div><dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dd></div>
         <div><dt>Sprint</dt><dd>Forward + <kbd>Shift</kbd></dd></div>
         <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
-        <div><dt>Roll left or right</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
+        <div><dt>Roll left or right (arena)</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
+        <div><dt>Royale: roll the way you move</dt><dd><kbd>Q</kbd></dd></div>
+        <div><dt>Royale: open or take</dt><dd><kbd>E</kbd></dd></div>
         <div><dt>Aim</dt><dd>Mouse or arrow keys</dd></div>
         <div><dt>Lock on (arena)</dt><dd><kbd>Tab</kbd></dd></div>
         <div><dt>Attack</dt><dd>Left click or <kbd>J</kbd></dd></div>
-        <div><dt>Ability</dt><dd>Right click or <kbd>C</kbd> <kbd>K</kbd></dd></div>
+        <div><dt>Ability</dt><dd>Right click or <kbd>C</kbd> <kbd>K</kbd>, hold it for a scope</dd></div>
         <div><dt>Ultimate</dt><dd><kbd>F</kbd> <kbd>R</kbd> <kbd>L</kbd></dd></div>
+        <div><dt>Fly a Paper Plane</dt><dd>Look to steer, <kbd>C</kbd> hover, <kbd>Space</kbd> go back</dd></div>
+        <div><dt>Shake loose from a jumbo</dt><dd>Press <kbd>Space</kbd> again and again</dd></div>
+        <div><dt>Glide as Nutmeg</dt><dd>Hold <kbd>Space</kbd> in the air</dd></div>
         <div><dt>Taunt</dt><dd><kbd>G</kbd></dd></div>
         <div><dt>Next life</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dd></div>
         <div><dt>Training weapons</dt><dd>Scroll or <kbd>V</kbd> <kbd>B</kbd></dd></div>
@@ -329,8 +406,12 @@
         <div><dt>Lock on (arena)</dt><dd>Tap Target</dd></div>
         <div><dt>Attack and aim</dt><dd>Hold Attack and drag</dd></div>
         <div><dt>Dodge</dt><dd>Tap Roll while moving sideways</dd></div>
-        <div><dt>Ability</dt><dd>Tap when the timer clears</dd></div>
+        <div><dt>Royale: dodge</dt><dd>Tap Roll, you go where the stick points</dd></div>
+        <div><dt>Ability</dt><dd>Tap when the timer clears. A scope turns on and off with a tap</dd></div>
         <div><dt>Ultimate</dt><dd>Tap the gold lightning bolt</dd></div>
+        <div><dt>Fly a Paper Plane</dt><dd>Swipe to steer, Ability hovers, Jump goes back</dd></div>
+        <div><dt>Shake loose from a jumbo</dt><dd>Tap Jump again and again</dd></div>
+        <div><dt>Glide as Nutmeg</dt><dd>Hold Jump in the air</dd></div>
         <div><dt>Next life</dt><dd>Tap a weapon after a KO</dd></div>
         <div><dt>Training gear</dt><dd>Tap pause to change gear</dd></div>
         <div><dt>Royale: loot</dt><dd>Tap Open or Take</dd></div>
@@ -348,6 +429,10 @@
       <p>Hits and time charge your ultimate. Kills restore health. Lose an arm and you swing slower. Lose both and you fight with your teeth. You get your limbs back when you respawn.</p>
       <h3><svg aria-hidden="true"><use href="assets/icons.svg#coin"/></svg>Spend your winnings</h3>
       <p>Earn a coin for each kill and a bonus for finishing in the top three. Spin for weapons or perks. Each weapon holds one perk. Duplicates can upgrade a perk to level three.</p>
+      <h3><svg aria-hidden="true"><use href="assets/icons.svg#trophy"/></svg>Climb the trophy road</h3>
+      <p>Online quick matches give or take trophies for your place. Leaving early counts as last. Every step of the road has a reward, and there is a gift every day.</p>
+      <h3><svg aria-hidden="true"><use href="assets/icons.svg#shield"/></svg>On the island</h3>
+      <p>A cross on the crosshair is a hit, a big red one is a kill. If the screen turns purple, you are outside the zone: run. Your start weapon and your perks work here too. If the game stutters, set <b>Island graphics</b> to Low in Settings.</p>
     </section>
   </div>
   <button class="btn yellow wide" data-close>Got it</button>
@@ -375,7 +460,7 @@
   </div>
 </dialog>
 <dialog id="end" class="roomy" aria-labelledby="endTitle">
-  <h2 id="endTitle"></h2><p id="endText"></p><p id="prize" hidden><svg><use href="assets/icons.svg#coin"/></svg><b>+<span id="prizeSum"></span></b><span id="prizeNote"></span></p><ul id="endQuests" hidden aria-label="Quests this round"></ul><div id="endCards"></div><p id="endNote" role="status"></p>
+  <h2 id="endTitle"></h2><p id="endText"></p><p id="prize" hidden><svg><use href="assets/icons.svg#coin"/></svg><b>+<span id="prizeSum"></span></b><span id="prizeNote"></span></p><div id="endRoad" hidden><svg><use href="assets/icons.svg#trophy"/></svg><b id="endTrophies"></b><span id="endRoadText"></span><div class="questBar"><i id="endRoadBar"></i></div></div><ul id="endQuests" hidden aria-label="Quests this round"></ul><div id="endCards"></div><p id="endNote" role="status"></p>
   <button id="again" class="btn yellow wide">Play again</button>
   <button id="toMenu" class="btn wide">Main menu</button>
 </dialog>

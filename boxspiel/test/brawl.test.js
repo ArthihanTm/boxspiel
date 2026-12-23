@@ -3,7 +3,7 @@ import { pathAssist } from '../js/brawl/input.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { placement, createBrawl, step, snapshot, cleanInput, reskin, sever, hurt, INTRO, R, MOVE, PART, BLOCKS } from '../js/brawl/sim.js';
-import { WEAPONS, MODES, RARITY, indexOf, worth } from '../js/brawl/weapons.js';
+import { WEAPONS, MODES, MODE_POWER, RARITY, indexOf, worth } from '../js/brawl/weapons.js';
 import { FIGHTERS, BASE } from '../js/brawl/fighters.js';
 import { EVENTS, WARN } from '../js/brawl/events.js';
 import { createBot, LEVELS } from '../js/brawl/bots.js';
@@ -35,13 +35,15 @@ test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
     // Nahkämpfer laufen nach, alle anderen bleiben stehen, sonst laufen sie am weggestoßenen Gegner vorbei
     let m = duel(w), ev = run(m, 9, () => [{ ...look, move: [0, def.atk.kind === 'melee' ? 1 : 0], attack: true }]);
     assert.ok(ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Angriff');
+    if (['cement', 'washer', 'bungee', 'paint', 'plane', 'remote', 'cuckoo'].includes(def.id)) continue; // steuern den Kampf, statt zu schaden, siehe gadgets.test.js
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); ev = run(m, 3, k => [{ ...look, ability: k === 0 }]);
-    if (!['shield', 'baguette', 'roo'].includes(def.id) && !def.abi.passive) assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
-    assert.equal(ev.filter(e => e.type === 'ability').length, def.abi.passive ? 0 : 1);
-    if (!def.abi.passive) assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
+    if (!['shield', 'baguette', 'roo', 'pogo', 'piggy'].includes(def.id) && !def.abi.passive && !def.abi.hold) assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
+    assert.equal(ev.filter(e => e.type === 'ability').length, def.abi.passive || def.abi.hold ? 0 : 1);
+    if (!def.abi.passive && !def.abi.hold) assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); m.fighters[0].ult = 100;
     ev = run(m, 5, k => [{ ...look, ult: k === 0, attack: ['hammer', 'wood'].includes(def.id) }]);
     const dmg = ev.reduce((n, e) => n + (e.type === 'hit' && e.by === 0 ? e.dmg : 0), 0);
+    if (['giraffe', 'pogo', 'piggy'].includes(def.id)) continue; // helfen, statt selbst zu treffen, siehe circus.test.js
     assert.ok(dmg >= ({ voodoo: 79, blowgun: 40 }[def.id] ?? 90) || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
   }
 });
@@ -57,7 +59,7 @@ test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => 
 });
 test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die beste muss töten', () => {
   const tiers = Object.keys(RARITY);
-  for (const goal of [10, 20, 30, 40]) {
+  for (const goal of [10, 20, 30, 40, 50]) {
     const m = createBrawl({ players: players(), mode: 'ladder', goal, events: false }), a = m.fighters[0];
     assert.equal(new Set(m.ladder).size, goal); assert.ok(m.fighters.every(f => WEAPONS[f.weapon].id === 'wood'));
     m.ladder.forEach((w, i) => i && assert.ok(tiers.indexOf(WEAPONS[w].rarity) >= tiers.indexOf(WEAPONS[m.ladder[i - 1]].rarity)));
@@ -123,8 +125,8 @@ test('Eigene Regeln: Leben, Wiederkehr, Ultimates und Zufallswaffen', () => {
 });
 test('Figuren unterscheiden sich in Leben, Tempo, Sprung und Schaden', () => {
   const fight = (a, b, weapon = 0, o = {}) => { const m = createBrawl({ players: [a, b].map(skin => ({ name: '', skin, weapon })), events: false, ...o }); run(m, INTRO + .05); m.fighters.forEach((f, i) => Object.assign(f, still, { x: i ? 12 : -15 })); return m; };
-  const hp = health => [0, 1, 2, 3].map(s => fight(s, 0, 0, { health }).fighters[0].hp); assert.deepEqual(hp(1), FIGHTERS.map(f => Math.round(BASE * f.hp))); assert.deepEqual(hp(1.5), hp(1).map(h => Math.round(h * 1.5)));
-  for (const s of [0, 1, 2, 3]) { // Einmarsch gleich schnell, danach nach Figur
+  const hp = health => [...FIGHTERS.keys()].map(s => fight(s, 0, 0, { health }).fighters[0].hp); assert.deepEqual(hp(1), FIGHTERS.map(f => Math.round(BASE * f.hp))); assert.deepEqual(hp(1.5), hp(1).map(h => Math.round(h * 1.5)));
+  for (const s of [...FIGHTERS.keys()]) { // Einmarsch gleich schnell, danach nach Figur
     const m = fight(s, 0), f = m.fighters[0]; run(m, 1, () => [{ move: [0, 1], yaw: Math.PI / 2 }]); assert.ok(Math.abs((f.x + 15) / (fight0 ??= f.x + 15) - FIGHTERS[s].speed) < .02);
     let top = 0; run(m, 1, k => { top = Math.max(top, f.y); return [{ ...look, jump: k === 0 }]; }); assert.ok(Math.abs(top / (jump0 ??= top) - FIGHTERS[s].jump) < .05, 'Sprung ' + top / jump0);
   }
@@ -133,7 +135,7 @@ test('Figuren unterscheiden sich in Leben, Tempo, Sprung und Schaden', () => {
 });
 let fight0, jump0;
 test('Keine Figur stirbt an einem Treffer, den das Grundleben aushält', () => {
-  for (const health of [.5, 1, 1.5]) for (const by of [0, 1, 2, 3]) for (const to of [0, 1, 2, 3]) {
+  for (const health of [.5, 1, 1.5]) for (const by of [...FIGHTERS.keys()]) for (const to of [...FIGHTERS.keys()]) {
     const make = () => { const m = createBrawl({ players: [by, to].map(skin => ({ name: '', skin, weapon: 0 })), events: false, health }); run(m, INTRO + .05); m.fighters[1].safe = 0; return m; };
     let m = make(); hurt(m, m.fighters[1], (BASE - 1) * health, 0, { gore: 0 }, none); assert.ok(m.fighters[1].alive, `${by} gegen ${to}`);
     m = make(); hurt(m, m.fighters[1], 1.3 * BASE * health, 0, { gore: 0 }, none); assert.ok(!m.fighters[1].alive);
@@ -187,6 +189,17 @@ test('Alle Modi enden über das Ziel, die Zeit beendet jeden Kampf', () => {
   assert.deepEqual(c.result.winners, [2]);
   const t = createBrawl({ players: players(), end: 'time', time: 5, events: false }); run(t, 70);
   assert.deepEqual(t.result, { how: 'time', winners: [] });
+});
+test('Wer den König tötet, bekommt die Krone, und im Beutel zählt keine Sekunde', () => {
+  const m = createBrawl({ players: players(), mode: 'crown', events: false }); run(m, INTRO + .1);
+  m.crown.by = 2; run(m, .5); assert.ok(m.fighters[2].score > .3);
+  m.fighters[2].safe = 0; hurt(m, m.fighters[2], 999, 1, { weapon: 0 }, none); assert.equal(m.crown.by, 1, 'auch aus der Ferne');
+  const king = m.fighters[1], before = king.score; king.ch = { kind: 'pouch', t: 0, time: 9, next: 0, hit: {} }; run(m, .5); assert.equal(king.score, before);
+  king.ch = null; king.safe = 0; hurt(m, king, 999, -1, {}, none); assert.equal(m.crown.by, -1, 'ohne Täter bleibt sie liegen');
+});
+test('Stärke je Modus: nur bekannte Waffen, nichts Extremes, Free for all bleibt unberührt', () => {
+  assert.equal(MODE_POWER.ffa, undefined); assert.equal(MODE_POWER.ladder, undefined);
+  for (const [mode, t] of Object.entries(MODE_POWER)) for (const [id, k] of Object.entries(t)) { const w = WEAPONS.find(w => w.id === id); assert.ok(w && k >= .4 && k <= 2.5, `${mode} ${id}`); assert.ok(w.atk.dmg * w.power * k < 190, `${mode}: ${w.name} tötet mit einem Schlag`); }
 });
 test('Im Team gibt es keinen Eigenbeschuss', () => {
   const m = createBrawl({ players: players(), mode: 'team', events: false }); run(m, INTRO + 2);

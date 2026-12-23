@@ -1,3 +1,4 @@
+import { EXCLUSIVE } from '../js/brawl/economy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { collection, draw, loadout, owns, roll, reward, ownedList, rollPerk, wear, perkOn, fitsOf, COST, KIT } from '../js/brawl/collection.js';
@@ -18,7 +19,7 @@ test('Eine Runde kostet Geld, ohne Geld gibt es keine', () => {
 test('Doppelte kommen vor und ändern die Sammlung nicht, am Ende ist alles erreichbar', () => {
   const s = collection({ money: 999999 }), rng = makeRng(9); let doubles = 0;
   for (let i = 0; i < 4000; i++) { const n = s.owned.length, r = roll(s, rng); assert.equal(s.owned.length, n + (r.fresh ? 1 : 0)); if (!r.fresh) doubles++; }
-  assert.ok(doubles > 0); assert.equal(s.owned.length, WEAPONS.length);
+  assert.ok(doubles > 0); assert.deepEqual(WEAPONS.map(w => w.id).filter(id => !s.owned.includes(id)).sort(), [...EXCLUSIVE].sort(), 'nur die vier von der Trophäenstraße fehlen');
 });
 test('Chancen stimmen mit der Anzeige überein, seltener heißt auch je Waffe unwahrscheinlicher', () => {
   const rng = makeRng(2), hits = WEAPONS.map(() => 0), N = 200000;
@@ -39,6 +40,7 @@ test('Ein Online-Sieg zahlt nur einmal', () => {
 test('Kills und Plätze bringen Geld, der letzte Platz nur das für Kills', () => {
   const pay = (place, of, kills, won = false) => reward(collection(null), 'mittel', { won, place, of, kills }).total;
   assert.deepEqual([pay(1, 4, 12, true), pay(2, 4, 7), pay(3, 4, 5), pay(4, 4, 3), pay(2, 2, 6), pay(1, 4, 4)], [112, 27, 15, 3, 6, 24]);
+  assert.deepEqual([pay(2, 25, 0), pay(5, 25, 0), pay(10, 25, 0), pay(11, 25, 2)], [20, 8, 5, 2], 'unter 25 lohnen sich die besten zehn');
 });
 
 test('Drei Waffen kommen mit, immer eigene und nie doppelt', () => {

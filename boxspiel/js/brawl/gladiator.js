@@ -3,20 +3,22 @@ import { V, group, clamp, lerp } from '../art.js';
 import { makeBoxer, limb } from '../boxers.js';
 import { BOXERS } from '../roster.js';
 import { weapon, paw, stump } from './models.js';
-import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, swinging, present } from './grip.js';
-import { size } from './sim.js';
+import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, riding, stuffed, swinging, present } from './grip.js';
+import { size, rollWay } from './sim.js';
 import { WEAPONS } from './weapons.js';
+import { coatOf } from './economy.js';
 
-const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
+const Y = V(0, 1, 0), Z = V(0, 0, 1), axis = V(), ease = x => x * x * (3 - 2 * x);
 const ARM = { '1': 1, '-1': 2 }, LEG = { '1': 4, '-1': 8 }, EYE = { '1': 16, '-1': 32 }; // k = 1 ist die eigene linke Seite
 
 export function gladiator(scene) {
   const holder = group(scene), actors = new Map(), arms = new Map();
-  let actor, held, phase = 0, speed = 0, hurt = 0, yaw = null, lean = 0, side = 0, big = 1, crouch = 0, lastHp = 100;
+  let actor, held, phase = 0, speed = 0, hurt = 0, yaw = null, lean = 0, side = 0, big = 1, crouch = 0, lastHp = 100, ride = 0, fill = 1, sail = 0, bloat = 0, wag = 0;
   const muzzle = V(), chest = V();
 
-  function outfit(skin, w) {
-    if (actor && actor === actors.get(skin) && held === arms.get(w)) return;
+  function outfit(skin, w, coats) {
+    const coat = coatOf(coats, w), gun = coat < 0 ? w : w + '/' + coat;
+    if (actor && actor === actors.get(skin) && held === arms.get(gun)) return;
     if (!actors.has(skin)) {
       const a = makeBoxer(holder, skin, paw);
       a.stumps = {};
@@ -34,8 +36,8 @@ export function gladiator(scene) {
     actor?.root.removeFromParent();
     actor = actors.get(skin);
     if (!actor.root.parent) holder.add(actor.root);
-    if (!arms.has(w)) arms.set(w, weapon(holder, w));
-    held = arms.get(w);
+    if (!arms.has(gun)) arms.set(gun, weapon(holder, w, coat));
+    held = arms.get(gun);
     actor.body.add(held);
   }
 
@@ -54,9 +56,10 @@ export function gladiator(scene) {
       const s = Math.sin(phase + (k > 0 ? 0 : Math.PI)), c = Math.cos(phase + (k > 0 ? 0 : Math.PI));
       const lift = air ? .2 + k * .06 : Math.max(0, c) * stride * .7 + hop;
       const foot = V(k * .2 + side * s * .1, .215 + lift, (air ? -.12 + k * .16 : s * stride * 1.3) + k * .04);
+      if (sail > .02) { foot.z -= sail * .42; foot.x += k * sail * .12; } // beim Segeln schleppen die Beine nach
       if (preview && !air) { foot.x += k * .049; foot.z += k * .055; }
       boot.position.set(foot.x, lift, foot.z);
-      boot.rotation.set(air ? .4 : -s * stride * .9, k * (preview ? .29 : .16), 0);
+      boot.rotation.set(air ? .4 + sail * .7 : -s * stride * .9, k * (preview ? .29 : .16), 0);
       const knee = V(k * .17, .56 + hop, foot.z * .4 + .05);
       shin.position.copy(foot).lerp(knee, .5);
       shin.scale.y = knee.distanceTo(foot) / .271;
@@ -156,7 +159,7 @@ export function gladiator(scene) {
     holder.visible = f.alive || !!dead;
     if (!holder.visible) { yaw = null; return; }
     if (dead) f = { ...f, ...dead.f, vx: 0, vz: 0, air: false, act: null, ch: null, stun: 0, alive: true, safe: 0, lost: dead.lost };
-    outfit(f.skin, f.weapon);
+    outfit(f.skin, f.weapon, f.coats);
     const { root, body, head, pivot, eyes, smile, surprised } = actor;
     if (f.hp < lastHp - 2) hurt = 1;
     lastHp = f.hp; hurt *= Math.exp(-5 * dt);
@@ -169,10 +172,12 @@ export function gladiator(scene) {
     side += (clamp((-f.vx * c + f.vz * s) / 8, -1, 1) - side) * k6;
     const bob = legs(f, dt, time, o.preview), act = f.act, ch = f.ch?.kind, k0 = f.lost & 2 ? 1 : -1;
 
-    // Rolle um die Körpermitte
-    const roll = act?.kind === 'dodge' ? ease(clamp(act.t / act.time)) * Math.PI * 2 * act.dir : 0;
-    root.rotation.set(0, 0, roll);
-    root.position.set(.85 * Math.sin(roll), .85 - .85 * Math.cos(roll), 0);
+    // Rolle um die Körpermitte, quer zur Bewegung: seitwärts, vorwärts, rückwärts oder schräg
+    if (act?.kind === 'dodge') {
+      const way = rollWay(act, yaw), roll = ease(clamp(act.t / act.time)) * Math.PI * 2, back = -.85 * Math.sin(roll);
+      root.quaternion.setFromAxisAngle(axis.set(way.z, 0, -way.x).normalize(), roll);
+      root.position.set(way.x * back, .85 - .85 * Math.cos(roll), way.z * back);
+    } else { root.rotation.set(0, 0, 0); root.position.set(0, 0, 0); }
     const swirl = ch === 'spin' || ch === 'whirl' || ch === 'blades' || ch === 'staples' ? time * 19 : ch === 'harvest' ? -k0 * time * 14 : 0;
     body.rotation.set(lean * .24 + crouch * 1.2 + (f.ch ? .12 : 0), swirl, side * .16 + (f.stun ? Math.sin(time * 14) * .16 : 0) + hurt * Math.sin(time * 40) * .1);
     body.position.set(0, bob - crouch * .42, -crouch * .7);
@@ -186,6 +191,19 @@ export function gladiator(scene) {
       body.position.y += Math.sin(time * 2.6) * .014; body.rotation.y += Math.sin(time * 1.1) * .045; body.rotation.z += Math.sin(time * 1.3 + 1) * .016;
     }
     head.scale.set(1 + hurt * .12, 1 - hurt * .16, 1);
+    // Eigenarten: Nutmegs Flughaut, Puffs Stacheln, Schwänze
+    const ease1 = r => o.exact && !dt ? 1 : 1 - Math.exp(-r * dt);
+    sail += ((f.glide === 1 ? 1 : 0) - sail) * ease1(13); bloat += ((f.puff ? 1 : 0) - bloat) * ease1(16); wag += dt * (3 + speed * 1.6);
+    if (actor.tail) actor.tail.rotation.set(sail * .5 - lean * .15, Math.sin(wag) * (.16 + clamp(speed / 6) * .12), 0);
+    if (actor.flaps) actor.flaps.forEach((g, i) => { const j = i ? 1 : -1; g.visible = sail > .05; g.scale.set(Math.max(.05, sail), 1, 1); g.rotation.set(-.1 + Math.sin(time * 23 + i) * .05 * sail, j * .12, 0); });
+    if (sail > .02) { body.rotation.x += sail * .5; body.position.z -= sail * .32; pivot.rotation.x -= sail * .42; }
+    if (actor.quills) {
+      const puffed = bloat * (1 + .025 * Math.sin(time * 9)); // nur die Figur, die Trefferfläche bleibt gleich
+      actor.top.scale.set(1 + .42 * puffed, 1 + .16 * puffed, 1 + .5 * puffed); actor.top.position.y = -1.08 * .16 * puffed;
+      head.scale.multiplyScalar(1 + .2 * puffed); pivot.position.y += .1 * puffed;
+      for (const q of actor.quills) { q.visible = bloat > .04; q.scale.setScalar(.72 + .28 * bloat); }
+      actor.quills[1].position.y = 1.09 * .28 * (1 - bloat);
+    }
     const mad = !!(f.act?.kind === 'atk' || f.ch || f.cheer);
     smile.visible = !mad && wild < .3; surprised.visible = !smile.visible; surprised.scale.y = .9 + .25 * Math.sin(time * 20);
     for (const { k, eye, eyeball, cross, brow, pupil } of eyes) {
@@ -198,6 +216,9 @@ export function gladiator(scene) {
 
     // Arme und Waffe
     const teeth = (f.lost & 3) === 3, k = k0, g = grip(f, k, time, o.preview), id = WEAPONS[f.weapon].id;
+    ride = id === 'pogo' && !o.preview ? ride + ((f.air ? 1 : 0) - ride) * (o.exact && !dt ? 1 : 1 - Math.exp(-16 * dt)) : 0;
+    if (ride > .02) { riding(ride, g.hand, g.dir, 0, 1.12, .43); g.bar = ride > .5; }
+    if (id === 'piggy') { fill += (stuffed(f) - fill) * (1 - Math.exp(-9 * dt)); g.scale = 1.1 * fill; }
     if (o.preview) present(g, id, k, act, time);
     if (g.twist && !teeth) { body.rotation.y += g.twist; pivot.rotation.y -= g.twist * .85; } // der Blick bleibt vorne
     if (teeth) { // ohne Arme im Maul, geschlagen wird mit dem ganzen Körper
@@ -224,7 +245,7 @@ export function gladiator(scene) {
           if (g.jab !== undefined) at.x += j * .13 * (1 - g.jab);
         }
         else if (o.preview) at.set(j * .36, 1.14 + g.cheer * .73 + Math.sin(time * 2.6) * .014, .345);
-        else at.set(j * .4, 1.04 + (g.cheer ?? 0) * .78 + Math.sin(phase) * .05 * j, .28 + Math.sin(phase) * .2 * clamp(speed / 5));
+        else at.set(j * (.4 + sail * .3), 1.04 + sail * .22 + (g.cheer ?? 0) * .78 + Math.sin(phase) * .05 * j, .28 + Math.sin(phase) * .2 * clamp(speed / 5));
       }
       const shoulder = V(j * .284, 1.265, .039), d = Math.min(.74, shoulder.distanceTo(at)), axis = at.clone().sub(shoulder).normalize();
       const out = V(j * .66, -1, -.24); out.addScaledVector(axis, -out.dot(axis)).normalize();

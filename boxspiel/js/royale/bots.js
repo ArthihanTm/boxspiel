@@ -1,7 +1,11 @@
 // Bots für Battle Royale: landen, plündern, der Zone folgen. Im Nahkampf übernimmt der Arena-Bot.
 import { makeRng } from '../rng.js';
 import { createBot } from '../brawl/bots.js';
-import { full } from '../brawl/sim.js';
+import { sniper } from '../brawl/circus-bots.js';
+import { veiled } from '../brawl/gadget-skills.js';
+import { around } from '../brawl/walls.js';
+import { traitMind } from '../brawl/traits.js';
+import { full, nearOf } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { MAP, base } from './map.js';
 import { ROYALE_PLACE } from './place.js';
@@ -9,7 +13,8 @@ import { ARMS } from './arms.js';
 import { ITEMS, ARMOR, ROYALE, choice, outside } from './rules.js';
 
 // Wie weit ein Bot sich auf einen Kampf einlässt, hängt an seiner Waffe
-const startOf = f => Math.max(8, Math.min(24, ARMS[f.weapon].atk.range * .7)), fightOf = f => startOf(f) + 7;
+// Geübte Schützen nutzen die Reichweite des Giraffengewehrs, andere warten, bis der Gegner nah ist.
+const startOf = (f, sharp) => sharp && sniper(f) ? 60 : Math.max(8, Math.min(24, ARMS[f.weapon].atk.range * .7)), fightOf = (f, sharp) => startOf(f, sharp) + (sharp && sniper(f) ? 15 : 7);
 const ORDER = Object.keys(RARITY), worth = w => (w < 0 ? -1 : ORDER.indexOf(WEAPONS[w].rarity));
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -50,10 +55,10 @@ export function route(from, to) {
 }
 
 export function createRoyaleBot(level, seed) {
-  const rng = makeRng(seed), brawl = createBot(level, seed + 101);
+  const sharp = level !== 'leicht', rng = makeRng(seed), brawl = createBot(level, seed + 101);
   let plan = null, path = [], think = 0, stuck = 0, px = 0, pz = 0, hop = false, yaw = null, drop = null, engaged = false, avoid = null, calm = 0; // avoid: Ziel, an das wir gerade nicht herankommen
   // Kämpfer in der Nähe bleiben echt, alle anderen sind für den Arena-Bot nicht da
-  const local = (m, f) => ({ ...m, fighters: m.fighters.map(o => (o === f || (o.alive && !o.chute && Math.hypot(o.x - f.x, o.z - f.z) < fightOf(f)) ? o : { id: o.id, team: o.team, alive: false })) });
+  const local = (m, f) => ({ ...m, fighters: m.fighters.map(o => (o === f || (o.alive && !o.chute && Math.hypot(o.x - f.x, o.z - f.z) < fightOf(f, sharp)) ? o : { id: o.id, team: o.team, alive: false })) });
 
   function want(m, f) {
     const s = m.storm, hurt = f.hp < full(f) * .8, bare = f.armor < ARMOR - 20, open = f.bag.includes(-1), low = Math.min(...f.bag.map(worth));
@@ -90,8 +95,10 @@ export function createRoyaleBot(level, seed) {
   function bot(m, id, dt) {
     const f = m.fighters[id], input = { move: [0, 0], yaw: yaw ?? f.yaw, pitch: 0 };
     if (!f.alive || m.phase !== 'fight') { plan = null; path = []; drop = null; yaw = null; return input; }
+    if (f.fly || f.carry) return brawl(m, id, dt); // am Steuer oder unterm Jumbo
     yaw ??= f.yaw;
     const steer = (x, z, sprint) => {
+      const way = m.walls && around(m.walls, f, { x, z }); if (way) ({ x, z } = way);
       const to = Math.atan2(x - f.x, z - f.z), delta = turn(to - yaw);
       yaw += Math.sign(delta) * Math.min(Math.abs(delta), 6 * dt);
       const a = turn(to - yaw);
@@ -114,14 +121,18 @@ export function createRoyaleBot(level, seed) {
     const best = f.bag.reduce((b, w, i) => (worth(w) > worth(f.bag[b]) ? i : b), f.slot);
     if (best !== f.slot && !f.sip) input.slot = best;
     // Gegner nah: Arena-Bot kämpft
-    const gap = Math.min(Infinity, ...m.fighters.filter(o => o !== f && o.alive && !o.chute && Math.abs(o.y - f.y) < 4 && Math.hypot(o.x - f.x, o.z - f.z) < fightOf(f) && !ROYALE_PLACE.hidden(f, o)).map(o => Math.hypot(o.x - f.x, o.z - f.z)));
+    const gap = Math.min(Infinity, ...m.fighters.filter(o => o !== f && o.alive && !o.chute && Math.abs(o.y - f.y) < (sharp && sniper(f) ? 14 : 4) && Math.hypot(o.x - f.x, o.z - f.z) < fightOf(f, sharp) && !veiled(m, f, o) && !ROYALE_PLACE.hidden(f, o)).map(o => Math.hypot(o.x - f.x, o.z - f.z)));
     // Angeschlagen: nur kämpfen, wenn der Gegner schon dran ist, sonst Heilung suchen
     const late = m.t > ROYALE.reload, weak = f.hp < full(f) * (late ? .55 : .35) && f.armor < 10 && gap > (late ? 3 : 4);
     // Kampf beginnt erst aus der Nähe oder wenn man getroffen wird, endet erst mit Abstand
-    engaged = gap < (engaged || f.hitT > 0 ? fightOf(f) : startOf(f) * (late ? .75 : 1)) && !weak && !outside(m, f);
+    engaged = gap < (engaged || f.hitT > 0 ? fightOf(f, sharp) : startOf(f, sharp) * (late ? .75 : 1)) && !weak && !outside(m, f);
     if (engaged) {
       const out = brawl(local(m, f), id, dt);
       yaw = out.yaw; plan = null;
+      if (out.dodge) { // Schützen rollen weg oder zur Seite, Nahkämpfer zur Seite oder schräg auf den Gegner zu
+        const side = out.dodge, back = nearOf(f) > 5;
+        out.move = [[side, 0], back ? [side, -1] : [side, 1], back ? [0, -1] : [side, 0]][Math.floor(rng() * 3)];
+      }
       if (input.slot !== undefined) out.slot = input.slot;
       return out;
     }
@@ -145,6 +156,7 @@ export function createRoyaleBot(level, seed) {
       stuck = 0; px = f.x; pz = f.z;
     }
     if (hop) { input.jump = true; hop = false; }
+    traitMind(m, f, input, null, rng, 1, dt);
     return input;
   }
 }

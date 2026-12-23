@@ -79,7 +79,7 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
   font-size: clamp(11px,1vw,15px); white-space: nowrap; color: var(--paper);
   background: #251650bd; border-radius: 30px; pointer-events: none;
-  position: absolute; top: 0; left: 50%; opacity: 0; transform: translate(-50%,6px);
+  position: absolute; top: 4%; left: 50%; opacity: 0; transform: translate(-50%,6px);
   transition: opacity 180ms ease-out, transform 180ms var(--ease-out);
 }
 #stage:focus-visible span { opacity: 1; transform: translate(-50%,0); }
@@ -98,6 +98,15 @@ nav { display: grid; gap: clamp(14px,2.3dvh,23px); }
 }
 #fighterBio strong { font-weight: inherit; }
 #fighterBio svg { position: absolute; left: calc(100% + 7px); top: 21%; height: .67em; width: .67em; color: var(--ink); background: var(--paper); border-radius: 50%; }
+#fighterLock {
+  position: absolute; bottom: calc(100% + clamp(34px,min(6.6dvh,5.1vw),70px)); display: flex; align-items: center; gap: .4em; margin: 0; white-space: nowrap;
+  padding: .25em .8em .3em; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); color: #8a3055; font: 700 clamp(12px,min(1.9dvh,1.2vw),17px)/1.2 Fredoka,sans-serif;
+}
+#fighterLock[hidden] { display: none; }
+#fighterLock svg { width: 1em; height: 1em; }
+#choices .locked { background: #40366b; }
+#choices .locked img { opacity: .78; }
+#choices .locked svg { position: absolute; right: -4px; bottom: -4px; width: 42%; height: 42%; padding: 9%; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); color: #8a3055; }
 #choices { display: flex; gap: clamp(6px,.68vw,10px); }
 #choices button {
   position: relative; flex: none; width: var(--portraits); height: var(--portraits);
@@ -563,7 +572,8 @@ dialog p.modeHint { margin: 10px 0 0; color: #554067; font-size: .94rem; }
 .options input:disabled { cursor: default; }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-weight: 650; padding: 6px 4px; }
 .field input { min-width: 0; width: 58%; }
-.field input[type=text] { padding: 9px 13px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; user-select: text; }
+.field :is(input[type=text],#accountEmail,#accountOtp) { padding: 9px 13px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; user-select: text; }
+.field select { padding: 7px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: inherit; font: inherit; }
 .field input[type=range] { accent-color: #19bfa9; height: 30px; }
 #online[open]:has(#room:not([hidden])) {
   display: grid; grid-template-rows: minmax(0,1fr); padding-block: 16px 24px; overflow: hidden;
@@ -836,7 +846,9 @@ body[data-mode=play].captured #c { cursor: none; }
 .bar { width: 76px; height: 9px; margin: 2px auto 0; border: 2px solid var(--ink); border-radius: 6px; background: #51405f; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--c); }
 .dmg { opacity: 0; font: 400 21px Titan,sans-serif; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.noNumbers .dmg { display: none; }
 .dmg.huge { font-size: 36px; color: #ff5c6c; }
+.dmg.debt { font-size: 17px; color: #ffcb3d; }
 .dmg.venom { font-size: 17px; color: #8fe04a; }
 .dmg.thorn { font-size: 17px; color: #c9e27a; }
 #vitals { left: 18px; bottom: max(18px,var(--inset-bottom)); display: flex; align-items: flex-end; gap: 12px; }
@@ -1168,7 +1180,25 @@ body[data-mode=play].captured #c { cursor: none; }
 }
 /* Dritte Waffenlieferung: Wirkungen von selbst und was sie auf dem eigenen Bild machen */
 .passive #abi kbd { font-size: 0; } .passive #abi kbd::after { content: 'Passive'; font-size: 12px; }
-#frost, #haze, #pouch { position: absolute; inset: 0; pointer-events: none; } #frost[hidden], #haze[hidden], #pouch[hidden] { display: none; }
+#frost, #haze, #pouch, #bill, #scope, #foam, #camo { position: absolute; inset: 0; pointer-events: none; } #frost[hidden], #haze[hidden], #pouch[hidden], #bill[hidden], #scope[hidden], #foam[hidden], #camo[hidden], #beat[hidden], #flight[hidden] { display: none; }
+#foam { background: radial-gradient(circle at 50% 50%,#ffffff1f 0 20%,#eef9ff8c 70%,#fafdffe0 100%); }
+#camo { box-shadow: inset 0 0 60px 6px #ff6fd040; } #camo.on { box-shadow: inset 0 0 130px 30px #ff6fd08c; background: #ff6fd012; }
+#beat { --b: 1; position: absolute; left: 50%; top: calc(50% + 78px); width: 54px; aspect-ratio: 1; translate: -50% -50%; pointer-events: none; display: grid; place-items: center; }
+#beat::before { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 4px solid #fff6e3; background: #1b1f3b99; }
+#beat i { position: absolute; inset: 14px; border-radius: 50%; border: 3px solid #ffcb3d; scale: calc(1 + var(--b) * 1.5); opacity: calc(1 - var(--b) * .7); }
+#beat.now::before { background: #ffcb3d; border-color: #fff; } #beat.alarm::before { border-color: #f63c52; } #beat b { position: relative; font-size: 15px; color: #fff; } #beat.now b { color: #1b1f3b; }
+#flight { position: absolute; left: 50%; top: 21%; translate: -50% 0; pointer-events: none; display: grid; justify-items: center; gap: 2px; padding: 7px 18px 8px; border-radius: 14px; background: #1b1f3bb8; color: #fff6e3; font-size: 14px; } #flight b { font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+#flight.hit { background: #f63c52; color: #fff; }
+.touch #flight { top: calc(196px + var(--notch)); } @media (orientation: portrait) { .touch #flight { top: calc(290px + var(--notch)); } } @media (max-height: 520px) { .touch #flight { top: calc(136px + var(--notch)); padding: 4px 14px 5px; font-size: 12px; } .touch #flight b { font-size: 17px; } }
+:is(#abi,#ult).muted { filter: grayscale(1) brightness(.6); }
+#bill { box-shadow: inset 0 0 90px 12px #39b46c80; }
+#hpText.debt { color: #ffd2d8; }
+/* Zielfernrohr: runder Ausschnitt mit Giraffenmuster am Rand */
+#scope { --s: min(43vh, 43vw); background: radial-gradient(circle at 50% 50%,#0000 calc(var(--s) - 1px),#1b1f3b var(--s) calc(var(--s) + 5px),#f0b43c calc(var(--s) + 6px) calc(var(--s) + 20px),#7a4a1e calc(var(--s) + 21px) calc(var(--s) + 25px),#140f1df5 calc(var(--s) + 26px)); }
+#scope::before, #scope::after { content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%; background: #1b1f3bcc; }
+#scope::before { width: calc(var(--s) * 2); height: 2px; }
+#scope::after { width: 2px; height: calc(var(--s) * 2); }
+#scope i { position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 2 + 26px); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 15px dashed #7a4a1e; }
 #frost { background: radial-gradient(circle at 50% 50%,#c9efff33 0 30%,#bfe9ffaa 62%,#f4fbff 100%); }
 #haze { background: radial-gradient(circle at 42% 46%,#0000 0 8%,#b06ad94d 26%,#4c7a2ab3 60%,#2c1740e6 100%); backdrop-filter: blur(3px); }
 #pouch { background: radial-gradient(ellipse 60% 30% at 50% 42%,#0000 0 70%,#c27840 72% 78%,#8a4f26 80%); }
@@ -1227,3 +1257,87 @@ body:not(.touch) .touchOnly, .touch .keysOnly { display: none; }
   #royaleBox .btn.wide { width: 100%; min-height: 44px; margin: 0 !important; font-size: 1rem; padding-inline: 8px; }
 }
 body.royale #touchLock { display: none; } /* kein Anvisieren im Battle Royale */
+/* Acht Figuren passen im Querformat nur nebeneinander, wenn sie sich nach der Breite richten. In schmalen Fenstern entfallen die Pfeile. */
+@media (min-aspect-ratio: 1/1) {
+  #menu { --portraits: clamp(26px,min(6dvh,2.65vw),62px); }
+  .picker { gap: .7vw; }
+  #choices { gap: .42vw; }
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 1100px) {
+  #menu { --portraits: clamp(22px,min(9dvh,3.55vw),42px); }
+  .picker .round { display: none; }
+  #choices .locked svg { border-width: 1px; right: -2px; bottom: -2px; }
+}
+@media (max-aspect-ratio: 1/1) { #menu { --portraits: min(8.4vw,4.9dvh,52px); } #fighterLock { bottom: calc(100% + 5dvh); } #choices { gap: clamp(3px,1vw,10px); } .picker { gap: 6px; } #choices .locked svg { border-width: 1px; right: -2px; bottom: -2px; } }
+
+/* Konto: Hinweise im Menü und das Fenster aus den Einstellungen */
+#saveNote, #movedNote { position: fixed; z-index: 6; left: 50%; bottom: calc(12px + var(--inset-bottom, 0px)); translate: -50% 0; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); margin: 0; padding: 9px 16px; background: #ffd45e; color: #1b1f3b; border: 3px solid var(--ink); border-radius: 14px; font-weight: 650; font-size: .95rem; line-height: 1.3; }
+#movedNote { background: #a8ec9a; display: flex; align-items: center; gap: 12px; } #movedNote[hidden] { display: none; } #movedNote .btn { flex-shrink: 0; }
+#saveNote:not([hidden]) ~ #movedNote { bottom: calc(68px + var(--inset-bottom, 0px)); }
+#accountBox { max-width: 460px; } #accountBox p { margin: 0 0 12px; line-height: 1.4; overflow-wrap: anywhere; }
+#accountLink:not([hidden]), #accountTools:not([hidden]), #accountMail:not([hidden]), #accountCode:not([hidden]), #accountSure:not([hidden]) { display: grid; gap: 10px; }
+#accountBox .fine { font-size: .84rem; color: #58546c; } #accountTools { border-top: 2px solid #1b1f3b22; padding-top: 14px; }
+#accountNote:empty { display: none; } #accountNote { font-weight: 650; } #accountNote.bad { color: #b3152c; }
+#accountBox.busy button:not([data-close]) { opacity: .6; pointer-events: none; }
+#accountBox .danger { --fill: #ff8577; --shade: #c9463f; }
+#prize.lost > :is(svg, b) { display: none; }
+
+/* Trophäenstraße, Geschenke, Shop und Skins */
+#openRewards, #openShop { padding-inline: .85em; gap: .48em; }
+:is(#openRewards,#openShop) svg { width: 1.55em; height: 1.55em; } :is(#openRewards,#openShop) b { font: 400 1.05rem/1 Titan,sans-serif; }
+:is(#openRewards,#openShop) span { border-left: 2px solid #1b1f3b33; padding-left: .55em; }
+#openRewards.ready { --fill: #a8ec9a; --shade: #58b765; } #openShop { --fill: #cdeeff; --shade: #7dbbe0; }
+.gemBtn { --fill: #a9e4ff; --shade: #4fa9dc; }
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.tabs button { position: relative; flex: 1; min-width: 0; min-height: 40px; padding: 5px 6px 8px; border: 2px solid var(--ink); border-radius: 13px; background: #fff; color: var(--ink); font: 700 1rem/1.1 Fredoka,sans-serif; box-shadow: inset 0 -4px #e2d3e6; }
+.tabs button[aria-pressed=true] { background: #72e8d9; box-shadow: inset 0 -4px #23bba7; } .tabs button[aria-pressed=false]:hover { background: #ffe8b4; }
+.tabs .dot::after { content: ""; position: absolute; right: 7px; top: 6px; width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: #58d06b; }
+:is(#rewards,#shop)[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; width: min(760px,calc(100vw - 26px)); max-height: calc(100dvh - 24px); overflow: hidden; }
+#rewardsTitle { display: flex; align-items: center; gap: .4em; } #rewardsTitle svg { width: 1em; height: 1em; }
+#shopTitle { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .8em; } #shopPurse { display: flex; align-items: center; gap: 6px; font-size: 1.15rem; } #shopPurse svg { width: 1.25em; height: 1.25em; } #shopPurse b { font-weight: 400; margin-right: .4em; }
+dialog .fine { font-size: .9rem; color: #554067; line-height: 1.35; margin: 10px 0 0; }
+dialog .menuNote { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #dff6d8; font-weight: 650; line-height: 1.3; } .menuNote:empty { display: none; } dialog .menuNote.bad { background: #ffdcd8; color: #8c1228; }
+.busy :is(.btn:not(.close),.tabs button) { pointer-events: none; opacity: .75; }
+.goodsPic { display: grid; place-items: center; flex: none; align-self: center; width: 100%; aspect-ratio: 1; min-height: 0; padding: 6%; border: 2px solid var(--ink); border-radius: 22%; background: color-mix(in srgb,var(--r,#6fd3ff) 34%,white); box-shadow: inset 0 -4px color-mix(in srgb,var(--r,#6fd3ff) 80%,#1b1f3b22); color: var(--ink); }
+.goodsPic img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; } .goodsPic svg { width: 66%; height: auto; aspect-ratio: 1; }
+button.goodsPic { transition: transform 140ms var(--ease-out); } @media (hover: hover) { button.goodsPic:hover { transform: translateY(-2px); } }
+#roadHead { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-weight: 650; } #roadNow { display: flex; align-items: center; gap: 6px; } #roadNow svg { width: 1.7em; height: 1.7em; } #roadNow b { font: 400 1.5rem/1 Titan,sans-serif; }
+#road { overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -8px; padding: 4px 8px 10px; scrollbar-width: thin; }
+#roadTrack { position: relative; display: flex; width: max-content; margin: 0; padding: 0; list-style: none; }
+#roadTrack li { flex: none; width: 122px; padding: 0 5px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+#roadTrack li .goodsPic { width: 86px; } #roadTrack strong { margin-top: 6px; min-height: 2.3em; display: grid; place-items: center; font-size: .95rem; line-height: 1.12; } #roadTrack small { min-height: 1.2em; font-size: .74rem; white-space: nowrap; color: #5b4969; }
+#roadTrack .btn { margin: 4px 0 8px; min-height: 34px; padding: 3px 14px 7px; font-size: .95rem; border-width: 2px; --lift: 2px; } .roadState { display: flex; align-items: center; justify-content: center; gap: 4px; height: 38px; margin: 4px 0 5px; font-size: .82rem; font-weight: 700; color: #5b4969; } .roadState[hidden] { display: none; } .roadState svg { width: 1.2em; height: 1.2em; }
+.roadAt { position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 3px 9px 4px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); font: 700 .88rem/1 Fredoka,sans-serif; } .roadAt svg { width: 1.2em; height: 1.2em; }
+.roadLine { position: absolute; left: 0; right: 0; bottom: 5px; height: 15px; border: 2px solid var(--ink); border-radius: 9px; background: #e5d9ec; overflow: hidden; } .roadLine i { display: block; height: 100%; background: linear-gradient(#ffd95c,#f5a638); transform-origin: left; }
+:is(#roadTrack,#giftDays) .got .goodsPic { opacity: .5; } #roadTrack .got .roadState { color: #1f6b32; } #roadTrack .got .roadAt { background: #a8ec9a; } #roadTrack .can .roadAt { background: var(--yellow); }
+:is(#roadTrack,#giftDays) .can .goodsPic { outline: 4px solid #58d06b; outline-offset: 1px; } :is(#roadTrack,#giftDays) .next .goodsPic { outline: 3px solid #7848dd; outline-offset: 1px; }
+#giftDays { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 9px; margin: 4px 4px 16px; padding: 0; list-style: none; text-align: center; } #giftDays small { font-weight: 700; color: #5a3a94; } #giftDays strong { display: block; margin-top: 6px; font-size: .84rem; line-height: 1.12; } #giftTime { text-align: center; }
+#offers, #gemPacks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; margin: 0; padding: 0; list-style: none; } #offers[hidden], #gemPacks[hidden] { display: none; }
+:is(#offers,#gemPacks) li { display: grid; grid-template-columns: 74px minmax(0,1fr); gap: 7px 10px; align-items: center; padding: 10px; border: 3px solid var(--ink); border-radius: 18px; background: #fff; box-shadow: inset 0 -4px #ecdccb; }
+:is(#offers,#gemPacks) strong { display: block; font-size: 1.03rem; line-height: 1.13; text-wrap: balance; } #offers small { display: block; margin-top: 2px; font-size: .8rem; line-height: 1.18; color: #5b4969; } #offers .goodsNote { color: #8a3055; font-weight: 700; }
+:is(#offers,#gemPacks) .btn { grid-column: 1/-1; width: 100%; min-height: 42px; padding: 4px 8px 8px; border-width: 2px; --lift: 2px; font-size: 1.08rem; gap: .4em; } #offers .btn svg { width: 1.25em; height: 1.25em; } #offers .sure { --fill: #ffb0a2; --shade: #d9584c; } #offers .bought { background: #e3f8dc; } #offers .btn:disabled { --fill: #d6f0cd; --shade: #a5cf98; color: #1f6b32; opacity: 1; }
+#gemTab > p { margin: 12px 0; } #gemPacks .goodsPic { padding: 0; }
+dialog .testMark { padding: 7px 12px; border: 2px dashed #8a5a00; border-radius: 12px; background: #fff0b8; }
+.legalLinks { display: flex; flex-wrap: wrap; gap: 6px 16px; } .legalLinks button { padding: 6px 0; background: none; border: 0; color: #5a3a94; font: 650 .95rem/1.2 Fredoka,sans-serif; text-decoration: underline; } #legalText.missing { padding: 10px; border: 2px dashed #8c1228; border-radius: 12px; background: #ffdcd8; font-weight: 650; }
+#payPrice { font: 400 1.35rem/1.1 Titan,sans-serif; }
+#historyList { margin: 0; padding: 0; list-style: none; max-height: 46dvh; overflow-y: auto; } #historyList li { display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 2px 12px; padding: 8px 2px; border-bottom: 2px solid #1b1f3b1c; } #historyList small { grid-column: 1/-1; color: #5b4969; }
+#skinPair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 4px 0 12px; } #skinPair figure { margin: 0; padding: 8px; text-align: center; font-weight: 700; border: 2px solid var(--ink); border-radius: 18px; background: #f3e7f7; } #skinPair .on { background: var(--yellow); } #skinPair img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+#card { position: relative; }
+#skinSlot { position: absolute; z-index: 2; left: 1.2cqw; top: 1.2cqw; width: max(24px,7cqw); aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: #ffc2e2; color: var(--ink); } #skinSlot[hidden] { display: none; } #skinSlot svg { width: 66%; height: 66%; } #skinSlot.on { background: #58d06b; }
+#endRoad { display: grid; grid-template-columns: auto auto minmax(0,1fr); align-items: center; gap: 4px 9px; margin-top: 10px; padding: 7px 12px 9px; border-radius: 13px; background: #fff0b8; line-height: 1.25; } #endRoad[hidden] { display: none; } #endRoad svg { width: 1.6em; height: 1.6em; } #endRoad b { font: 400 1.35rem/1 Titan,sans-serif; } #endRoad .questBar { grid-column: 1/-1; } #endRoad.minus { background: #ffe0db; }
+#startTitle { margin: 0 0 7px; font-size: 1.05rem; } #startName { font-weight: 700; color: #5a3a94; }
+#startGrid { display: grid; grid-template-columns: repeat(auto-fill,minmax(50px,1fr)); gap: 7px; padding: 2px; } #startGrid button { min-width: 0; aspect-ratio: 1; padding: 1px 2px 5px; background: #fff; border: 2px solid var(--ink); border-radius: 21%; box-shadow: inset 0 -5px var(--r); } #startGrid button[hidden] { display: none; } #startGrid [aria-pressed=true] { background: var(--yellow); outline: 3px solid #7848dd; } #startGrid img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.royaleSmall { margin: 7px 0 12px !important; font-size: .9rem !important; color: #554067; }
+@media (max-width: 640px) and (min-height: 500px) { #offers, #gemPacks { grid-template-columns: repeat(2,minmax(0,1fr)); } :is(#offers,#gemPacks) li { grid-template-columns: 52px minmax(0,1fr); } #giftDays { grid-template-columns: repeat(4,minmax(0,1fr)); } .tabs button { font-size: .88rem; } }
+@media (max-width: 1240px) { :is(#openRewards,#openShop,#openQuests,#openSlots) span { display: none; } }
+@media (max-aspect-ratio: 11/10) and (min-height: 500px) { :is(#openRewards,#openShop) { flex-direction: column; order: 1; min-width: var(--tool); height: auto; gap: 1px; padding: 4px 6px 7px; border-width: 2px; border-radius: 14px; --lift: 2px; font-size: 13px; } :is(#openRewards,#openShop) b { font-size: clamp(10px,3.35vw,16px); } }
+@media (max-height: 655px) and (min-aspect-ratio: 11/10), (max-height: 499px) { :is(#openRewards,#openShop) { padding: 0 10px 3px; border-width: 2px; border-radius: 14px; font-size: 14px; --lift: 2px; } :is(#openRewards,#openShop) b { font-size: 14px; } }
+@media (max-height: 480px) { /* Handy quer */
+  :is(#rewards,#shop)[open] { padding-block: 10px 14px; } #rewardsTitle, #shopTitle { margin-bottom: 6px; font-size: 1.3rem; } .tabs { margin: 0 40px 7px 0; } .tabs button { min-height: 32px; padding: 2px 6px 5px; font-size: .92rem; }
+  #roadHead { margin-bottom: 3px; } #roadNow b { font-size: 1.15rem; } #roadTrack li { width: 104px; } #roadTrack li .goodsPic { width: 62px; } #roadTrack strong { margin-top: 3px; font-size: .84rem; } #roadTab .fine { display: none; } #roadTrack .btn { margin: 1px 0 5px; } .roadState { height: 34px; margin: 1px 0 5px; }
+  :is(#offers,#gemPacks) li { grid-template-columns: 50px minmax(0,1fr); padding: 7px 8px 8px; gap: 5px 8px; border-width: 2px; } :is(#offers,#gemPacks) strong { font-size: .92rem; } :is(#offers,#gemPacks) .btn { min-height: 34px; font-size: .98rem; } #offers small { font-size: .74rem; } dialog .menuNote { margin-top: 6px; padding: 5px 10px; font-size: .9rem; }
+  #giftDays { margin-bottom: 9px; gap: 8px; } #giftDays .goodsPic { max-width: 66px; margin: auto; } #giftDays strong { font-size: .78rem; } #claimGift { min-height: 40px; }
+  #skinBox[open], #payBox[open] { width: min(520px,calc(100vw - 26px)); padding-block: 12px 18px; } #skinBox h2, #payBox h2 { font-size: 1.35rem; margin-bottom: 2px; } #skinPair { margin: 2px auto 6px; max-width: 290px; } #skinPair figure { padding: 4px; font-size: .85rem; } #skinBox p, #payBox p { margin: 5px 0; font-size: .92rem; }
+  #startTitle { font-size: .98rem; margin-bottom: 4px; } #startGrid { grid-template-columns: repeat(auto-fill,minmax(44px,1fr)); gap: 5px; } .royaleSmall { margin: 5px 0 8px !important; font-size: .82rem !important; } #endRoad { margin-top: 5px; padding: 4px 9px 6px; font-size: .8rem; } #endRoad .questBar { height: 9px; } #endRoad b { font-size: 1.05rem; }
+}
+@media (max-width: 460px) and (min-height: 500px) { #shopTabs button { flex: auto; padding-inline: 4px; font-size: .8rem; } #offers strong { font-size: .84rem; } #offers li { padding: 7px; gap: 6px 7px; } #menu .big > svg { display: none; } #menu .big { justify-content: center; padding-inline: 6px; } }

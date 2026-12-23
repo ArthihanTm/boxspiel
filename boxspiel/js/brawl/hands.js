@@ -2,25 +2,31 @@
 // Koordinaten wie beim Kämpfer: Auge im Ursprung, +z nach vorne, k = 1 ist die eigene linke Seite (+x).
 import { T, V, C, group, add, oval, band, bake, clamp, lerp } from '../art.js';
 import { BOXERS } from '../roster.js';
+import { CREATURES, flap } from '../creatures.js';
 import { weapon, paw, stump } from './models.js';
-import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, swinging } from './grip.js';
+import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, riding, stuffed, swinging } from './grip.js';
 import { WEAPONS } from './weapons.js';
+import { coatOf } from './economy.js';
+import { rollWay } from './sim.js';
+import { here } from './place.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
-const FACING = new Set(['pizza', 'pan', 'baguette', 'cactus', 'moon', 'zombie', 'mirror']);
+const FACING = new Set(['pizza', 'pan', 'baguette', 'cactus', 'moon', 'zombie', 'mirror', 'piggy', 'paint', 'cuckoo']);
 // Breite Köpfe und weit nach hinten ragende Teile im Hochformat einpassen.
 const COMPACT = { axe: .84, shield: .79, cactus: .8, mirror: .78, magnet: .81, pizza: .77, moon: .84, pan: .92, voodoo: .88,
-  jack: .87, hammer: .93, icecream: .77, laser: .82, guitar: .82, roo: .89, lance: .81, snow: .9, duck: .83 };
+  jack: .87, hammer: .93, icecream: .77, laser: .82, guitar: .82, roo: .89, lance: .81, snow: .9, duck: .83, cement: .84, washer: .84, paint: .84, remote: .72 };
 const WIDE = new Set(['shield', 'pizza', 'pan', 'magnet', 'mirror']);
 // Große Waffen kleiner zeigen, sonst verdecken sie die Gegner
 const SIZE = { axe: .57, wood: .59, hammer: .52, pan: .49, machete: .47, hook: .47, pizza: .53, shield: .49, laser: .48, duck: .51, gnome: .53, bees: .55, bone: .6, saw: .51, flame: .58, lance: .62, guitar: .56, tesla: .64, nailer: .68,
   plunger: .62, stapler: .64, goose: .5, mower: .7, bowling: .6, shark: .48, trident: .6, voodoo: .68, scythe: .46, moon: .46,
-  baguette: .43, cactus: .48, blowgun: .6, jack: .56, snow: .58, roo: .56, magnet: .48, icecream: .42, zombie: .48, mirror: .47 };
+  baguette: .43, cactus: .48, blowgun: .6, jack: .56, snow: .58, roo: .56, magnet: .48, icecream: .42, zombie: .48, mirror: .47,
+  giraffe: .56, pogo: .5, piggy: .5, cement: .42, washer: .45, bungee: .47, paint: .42, plane: .62, remote: .8, cuckoo: .42 };
 
 // Ohne Arme steckt der Griff im eigenen Maul. Von oben sieht man davon nur die Schnauze.
 function snout(parent, skin, spec) {
   const g = group(parent); g.name = 'snout'; g.visible = false;
-  if (skin === 0) { // Schnabel
+  if (CREATURES[skin]) CREATURES[skin].nose(g, spec.fur);
+  else if (skin === 0) { // Schnabel
     oval(g, 0xffb32a, [0, .012, -.03], [.092, .04, .115], 2.5, 28); oval(g, 0xff8e25, [0, -.035, -.04], [.075, .035, .09], 2, 24);
     for (const k of [-1, 1]) oval(g, 0xba521d, [k * .044, .042, -.03], [.01, .007, .018], 0, 10);
     oval(g, 0xffed90, [-.05, .03, -.075], [.011, .007, .024], 0, 10);
@@ -38,7 +44,14 @@ export function makeHands() {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1.5, .03, 12), rig = group(scene);
   rig.rotation.y = Math.PI;
   const skins = new Map(), arms = new Map(), muzzle = V(), hand = V(), dir = V();
-  let held, last = -1, raise = 0, phase = 0, sway = 0, nod = 0, yaw = 0, pitch = 0, jolt = 0, fall = 0;
+  let held, last = -1, raise = 0, phase = 0, sway = 0, nod = 0, yaw = 0, pitch = 0, jolt = 0, fall = 0, dip = 0, drop = 0, since = 9, panel = null, low = 0, sail = 0, bloat = 0;
+  // Stützpunkte einer Waffe, um zu sehen, ob sie hinter einer Karte am Bildrand steckt
+  const samples = new Map(), spot = V();
+  function points(id) {
+    if (samples.has(id)) return samples.get(id); const w = held, list = [], back = w.matrixWorld.clone().invert();
+    w.traverse(o => { const p = o.isMesh && o.geometry.attributes.position; if (p) for (let i = 0, n = Math.max(1, Math.floor(p.count / 500)); i < p.count; i += n) list.push(V().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(back)); });
+    samples.set(id, list); return list;
+  }
 
   function limbs(skin) {
     if (!skins.has(skin)) {
@@ -48,7 +61,10 @@ export function makeHands() {
         gone.position.set(k * .5, -.5, .42); gone.rotation.set(-.5, k * -.5, 0);
         return { k, arm, tube, end, gone };
       });
-      skins.set(skin, { root, list, nose: snout(rig, skin, spec) });
+      // Nutmegs Flughaut spannt sich beim Segeln an beiden Bildrändern, Puffs Unterarme bekommen Stacheln
+      const wings = skin === 5 ? [-1, 1].map(k => { const w = group(root); flap(w, -k); bake(w); w.visible = false; return { k, w }; }) : [];
+      if (skin === 7) for (const q of list) { q.quills = group(q.arm); for (let i = 0; i < 9; i++) { const a = i * 2.4, o = add(q.quills, new T.ConeGeometry(.02, .1, 6), 0xfff2c4, [Math.cos(a) * .1, .12 + i * .035, Math.sin(a) * .1], undefined, 1); o.quaternion.setFromUnitVectors(Y, V(Math.cos(a), 0, Math.sin(a))); } bake(q.quills); q.quills.visible = false; }
+      skins.set(skin, { root, list, wings, nose: snout(rig, skin, spec) });
     }
     for (const [id, s] of skins) { s.root.visible = id === skin; s.nose.visible = false; }
     return skins.get(skin);
@@ -69,6 +85,7 @@ export function makeHands() {
       hand.set(k * .32, -.24, .74 + q); dir.set(k * -.14, .12, 1);
       return {};
     }
+    if (id === 'washer') { hand.set(k * .26, -.31, .66 - .1 * recoil(a)); dir.set(k * -.05, .05 + .3 * recoil(a), 1); return { both: true }; }
     if (id === 'bowling') {
       hand.set(k * .24, -.3, .66); dir.set(0, .04, 1); bowl(a, hand);
       return { both: true };
@@ -124,17 +141,21 @@ export function makeHands() {
     return {};
   }
 
+  let ride = 0, fill = 1;
   let free = 0; // wie weit der freie Arm im Bild ist
   function update(f, dt, time, aspect) {
     const id = WEAPONS[f.weapon].id, gun = GUNS.has(id), a = f.act;
     if (last !== f.weapon) {
       last = f.weapon; raise = 1;
       held?.removeFromParent();
-      if (!arms.has(last)) arms.set(last, weapon(rig, last));
-      held = arms.get(last);
+      const coat = coatOf(f.coats, last), gun = coat < 0 ? last : last + '/' + coat;
+      if (!arms.has(gun)) arms.set(gun, weapon(rig, last, coat));
+      held = arms.get(gun);
       if (!held.parent) rig.add(held);
     }
     raise *= Math.exp(-9 * dt);
+    // Auf der Insel fällt man tief: Aufkommen drückt die Waffe kurz nach unten
+    if (here.arena) dip = 0; else if (drop < -3 && !f.air) { dip = clamp(-drop * .011, .03, .16); since = 0; } drop = f.air ? f.vy : 0; since += dt; const sink = dip * Math.sin(Math.PI * Math.sqrt(clamp(since / .34)));
     held.visible = !f.unarmed;
     const teeth = (f.lost & 3) === 3, k = f.lost & 2 ? 1 : -1;
 
@@ -156,7 +177,7 @@ export function makeHands() {
       if (gun) dir.y += up * (both ? .24 : .54);
       else dir.x += k * up * .13 * Math.sin(time * 10);
     }
-    if (a?.kind === 'dodge') { hand.x -= a.dir * .12; hand.y -= .1; }
+    if (a?.kind === 'dodge') { const way = rollWay(a, f.yaw); hand.x += way.x * .12; hand.y -= .1; hand.z -= way.z * .1; } // vorwärts eng an den Körper, rückwärts nach vorn
     const thin = clamp(aspect / 1.44, .24, 1), narrow = clamp((1.14 - aspect) / .68), compact = clamp((.95 - aspect) / .49);
     const ready = !teeth && !f.ch ? 1 - swinging(a) : 0;
     if (id === 'wood') spin -= k * .29 * ready;
@@ -182,21 +203,28 @@ export function makeHands() {
     if (!WIDE.has(id)) hand.z -= narrow * .055;
     hand.y += narrow * (gun ? .008 : .063);
     if (id === 'pizza' || id === 'moon') hand.y -= compact * .039;
+    ride = id === 'pogo' && !teeth ? ride + ((f.air ? 1 : 0) - ride) * (1 - Math.exp(-14 * dt)) : 0;
+    if (ride > .02) { riding(ride, hand, dir, 0, -.38, .64); bar = ride > .5; }
+    fill = id === 'piggy' ? fill + (stuffed(f) - fill) * (1 - Math.exp(-9 * dt)) : 1;
     if (teeth) {
       const bite = a?.kind === 'atk' ? clamp(a.t / a.time) : 0;
       both = bar = false; hand.set(0, -.27, .52);
       if (gun) dir.set(0, .04, 1); else dir.set(1, .04 + .5 * Math.sin(bite * Math.PI * 2), .3 + 2 * Math.sin(bite * Math.PI));
     }
     hand.x += (Math.sin(phase) * .022 * walk + sway) * thin;
-    hand.y += Math.abs(Math.cos(phase)) * .03 * walk + Math.sin(time * 1.9) * .006 - raise * .7 - fall + nod - (f.stun ? .1 + .03 * Math.sin(time * 14) : 0);
-    const s = (SIZE[id] ?? .8) * (1 - .24 * narrow) * lerp(1, COMPACT[id] ?? 1, compact);
+    if (!here.arena && !teeth) { hand.x += k * raise * .16; dir.y += raise * (gun ? .95 : .2); if (!gun) dir.x += k * raise * .9; dir.y += sink * 1.2; } // Ziehen beim Waffenwechsel
+    hand.y += Math.abs(Math.cos(phase)) * .03 * walk + Math.sin(time * 1.9) * .006 - sink - raise * .7 - fall + nod - (f.stun ? .1 + .03 * Math.sin(time * 14) : 0);
+    const s = (SIZE[id] ?? .8) * (1 - .24 * narrow) * lerp(1, COMPACT[id] ?? 1, compact) * fill;
     if (FACING.has(id)) spin += Math.PI;
+    if (!panel) low = 0; hand.y -= low;
     hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge, k);
 
     // Der freie Arm fährt herein und heraus, statt zu erscheinen und zu verschwinden
     free += (Number(!!f.ch || a?.kind === 'cast' || !!f.sprint) - free) * (1 - Math.exp(-15 * dt));
     // Angenähte Arme kommen aus dem Satz der anderen Figur
-    const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose } = limbs(f.skin);
+    const others = [1, 2].map(b => f.graft?.[b]), sets = others.map(s => s === undefined || s === f.skin ? null : limbs(s)), { list, nose, wings } = limbs(f.skin);
+    sail += ((f.glide === 1 ? 1 : 0) - sail) * (1 - Math.exp(-12 * dt)); bloat += ((f.puff ? 1 : 0) - bloat) * (1 - Math.exp(-16 * dt));
+    for (const { k: j, w } of wings) { w.visible = sail > .03; w.position.set(j * (thin + .4 * (1 - sail)), -.95 + Math.sin(time * 21 + j) * .012 * sail, .95); w.scale.setScalar(.7); w.rotation.set(-.2, j * -.25, 0); }
     for (const s of sets) if (s) { s.root.visible = true; for (const q of s.list) q.arm.visible = q.gone.visible = false; }
     nose.visible = teeth; nose.position.copy(hand);
     for (const own of list) {
@@ -216,13 +244,20 @@ export function makeHands() {
       const size = .83 - narrow * .26;
       tube.position.copy(from).addScaledVector(d, len / 2 - .06); tube.scale.set(size, len, size); tube.quaternion.setFromUnitVectors(Y, d);
       end.scale.setScalar(size);
+      if (own.quills && !swap) { own.quills.visible = bloat > .05; own.quills.position.copy(from).addScaledVector(d, len - .52); own.quills.quaternion.setFromUnitVectors(Y, d); own.quills.scale.set(.4 + .6 * bloat, 1, .4 + .6 * bloat); }
       end.position.copy(at); end.quaternion.setFromUnitVectors(Z, d);
     }
     held.updateWorldMatrix(true, false);
     muzzlePoint(held, id, muzzle);
     cam.aspect = aspect; cam.fov = 58 + narrow * 14; cam.updateProjectionMatrix();
+    if (panel && ready > .99 && raise < .05) { // Ruhelage: so weit absenken, dass die Karte frei bleibt
+      let over = 0; for (const p of points(last)) { spot.copy(p).applyMatrix4(held.matrixWorld); const deep = -spot.z; spot.applyMatrix4(cam.projectionMatrix); if (spot.x > panel.left && spot.x < panel.right) over = Math.max(over, (spot.y - panel.bottom) * deep / cam.projectionMatrix.elements[5]); }
+      low += (clamp(low + over + (over ? .045 : -.004), 0, .34) - low) * (1 - Math.exp(-7 * dt));
+    }
   }
   return {
+    // Karte am Bildrand in Bildkoordinaten von -1 bis 1, oder nichts
+    setPanel(p) { panel = p; },
     scene, update, jolt() { jolt = 1; }, reset() { last = -1; sway = nod = jolt = fall = free = 0; },
     worldMuzzle(camera, out) {
       const ratio = cam.projectionMatrix.elements[5] / camera.projectionMatrix.elements[5];

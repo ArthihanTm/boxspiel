@@ -1,5 +1,5 @@
 // Arenaansicht: Kamera in den Augen des eigenen Kämpfers, Geschosse, Flächen und Effekte.
-import { T, V, C, add, oval, band, group, bake, clamp, lerp, res } from '../art.js';
+import { T, V, C, add, oval, band, group, bake, clamp, lerp, res, outdoor } from '../art.js';
 import { photos, fitIcon } from '../props.js';
 import { makeHead } from '../boxers.js';
 import { BOXERS } from '../roster.js';
@@ -14,11 +14,16 @@ import { makeStage } from './stage.js';
 import { WEAPONS, SORTED, indexOf } from './weapons.js';
 import { arsenalView } from './arsenal-view.js';
 import { larderView } from './larder-view.js';
+import { circusView } from './circus-view.js';
+import { lift } from './circus-skills.js';
+import { gadgetView } from './gadget-view.js';
 import { perkView } from './perk-view.js';
 import { PERKS } from './perks.js';
+import { SKINS, coatOf } from './economy.js';
 import { perkModel } from './perk-icons.js';
-import { BLOCKS, R, SEATS, attackOf, size } from './sim.js';
+import { BLOCKS, R, SEATS, attackOf, rollWay, size } from './sim.js';
 import { muzzle } from './skills.js';
+import { distant } from './distant.js';
 import { here } from './place.js';
 
 const TAU = Math.PI * 2, Y = V(0, 1, 0), rand = (a = 1) => (Math.random() - .5) * 2 * a;
@@ -37,13 +42,16 @@ function portrait(spec, id) {
 }
 
 // first: Waffen, deren Bilder zuerst gebraucht werden
+const PLAIN = 50; // Meter, ab hier zeigt die Insel die einfache Figur: klein gezeichnet ist sie besser zu erkennen als die ausführliche
 export function createView(canvas, first = []) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   const builders = [
     ...WEAPONS.map((_, i) => s => iconModel(s, i)),
     ...BOXERS.map(portrait),
     ...PERKS.map(p => s => perkModel(s, p.id)),
+    ...SKINS.map((k, n) => s => iconModel(s, indexOf(k.weapon), n)),
   ];
+  const PERK = WEAPONS.length + BOXERS.length, SKIN = PERK + PERKS.length;
   // Das Menü wartet nicht auf die 70 Vorschaubilder. Bis eines fertig ist, steht
   // ein leeres Bild mit eigener Nummer an seiner Stelle und wird dann ersetzt.
   const images = builders.map((_, i) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E#${i}`);
@@ -56,7 +64,9 @@ export function createView(canvas, first = []) {
   // Je Bild ein kleiner Schritt, auf schnellen Geräten mehrere
   function develop(budget = 5) {
     const end = performance.now() + budget;
+    if (!shots) return; const sunny = [outdoor.uShade.value.x, outdoor.uCloudy.value, outdoor.uNight.value]; outdoor.uShade.value.x = outdoor.uCloudy.value = outdoor.uNight.value = 0; // Bilder ohne Schatten und Nacht der Insel
     while (shots && performance.now() < end) if (shots.next().done) shots = null;
+    [outdoor.uShade.value.x, outdoor.uCloudy.value, outdoor.uNight.value] = sunny;
   }
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1.5, .08, 150), target = stains();
   // Die Arena ist der Standard. Ein anderer Ort (Battle Royale) bringt eine eigene Welt mit
@@ -67,7 +77,7 @@ export function createView(canvas, first = []) {
   const actors = Array.from({ length: SEATS }, () => gladiator(scene)), corpses = [];
   const hands = makeHands();
   const stage = makeStage();
-  let width = 0, height = 0, sharp = 1.6, calm = false, time = 0, shake = 0, fov = 62, kick = 0, own = -1, bob = 0, roll = 0;
+  let width = 0, height = 0, sharp = 1.6, calm = false, time = 0, shake = 0, fov = 62, kick = 0, own = -1, bob = 0, roll = 0, mag = 1, rise = 0; // mag: Vergrößerung des Zielfernrohrs, rise: Höhe über dem Körper mit langem Hals
   const eye = V(0, 3, 8), look = V(0, 1, 0), tmp = V(), tmp2 = V(), right = V(), shade = new T.Color();
 
   // Schatten und farbiger Ring unter jedem Kämpfer
@@ -76,9 +86,9 @@ export function createView(canvas, first = []) {
     for (const m of [s, ring]) { m.rotation.x = -Math.PI / 2; g.add(m); } ring.position.y = .004;
     return { g, ring };
   };
-  const marks = actors.map(mark);
+  const marks = actors.map(mark), dolls = actors.map(() => null);
   // Mehr Kämpfer als Plätze in der Arena: Figuren erst bei Bedarf bauen
-  function enough(n) { while (actors.length < n) { actors.push(gladiator(scene)); marks.push(mark()); } }
+  function enough(n) { while (actors.length < n) { actors.push(gladiator(scene)); dolls.push(null); marks.push(mark()); } }
   const prize = crown(scene); prize.visible = false;
 
   // Wiederverwendbare Objekte je Art
@@ -90,7 +100,7 @@ export function createView(canvas, first = []) {
     const o = p.list[p.used++]; o.visible = true; return o;
   }
   const models = {
-    pizza: () => weapon(scene, 7), duck: () => weapon(scene, 8), axe: () => weapon(scene, 1), hook: () => weapon(scene, 4), bone: () => boneShot(scene), shield: () => weapon(scene, indexOf('shield')),
+    pizza: () => weapon(scene, indexOf('pizza')), duck: () => weapon(scene, indexOf('duck')), axe: () => weapon(scene, indexOf('axe')), hook: () => weapon(scene, indexOf('hook')), bone: () => boneShot(scene), shield: () => weapon(scene, indexOf('shield')),
     ...Object.fromEntries(Object.entries(ammo).map(([k, make]) => [k, () => make(scene)])),
     blade: () => { const g = group(scene); for (let i = 0; i < 3; i++) add(g, new T.ConeGeometry(.12, .62, 4), 0xffb14d, [Math.sin(i / 3 * TAU) * .26, 0, Math.cos(i / 3 * TAU) * .26], [1, 1, .3], 2).rotation.set(Math.PI / 2, 0, -i / 3 * TAU); return bake(g); },
   };
@@ -105,7 +115,7 @@ export function createView(canvas, first = []) {
     return Object.assign(g, { core, arms });
   };
   const chain = () => { const m = new T.Mesh(new T.CylinderGeometry(.035, .035, 1, 6), new T.MeshBasicMaterial({ color: 0x8a95bd })); scene.add(m); return m; };
-  const BEAM = { laser: 0x35f0e4, pistol: 0xffc24a, nailer: 0xffe07a, tesla: 0x6ea8ff };
+  const BEAM = { giraffe: 0xffd98a, remote: 0xb7b4ff, laser: 0x35f0e4, pistol: 0xffc24a, nailer: 0xffe07a, tesla: 0x6ea8ff };
   const beam = (color = 0x35f0e4) => {
     const g = group(scene), a = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 12, 1, true), flat(color, .5, { blending: T.AdditiveBlending })), b = new T.Mesh(new T.CylinderGeometry(.45, .45, 1, 10, 1, true), flat(0xffffff, .95));
     g.add(a, b); return Object.assign(g, { glow: a });
@@ -153,10 +163,13 @@ export function createView(canvas, first = []) {
   const near = p => clamp(1 - eye.distanceTo(p) / 26);
   const bump = (x, p) => { if (!calm) shake = Math.min(1.1, shake + x * (p ? near(p) : 1)); };
 
-  const extra = arsenalView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }), larder = larderView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }), perks = perkView({ scene, gore, world, actors, pooled, ringWave, bump });
+  const extra = arsenalView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }), larder = larderView({ scene, gore, world, actors, pooled, effect, ringWave, bump, between }), circus = circusView({ scene, gore, actors, pooled, ringWave, bump, between, disc, rest, eye }), gadget = gadgetView({ scene, gore, actors, pooled, effect, ringWave, bump, between, eye }), perks = perkView({ scene, gore, world, actors, pooled, ringWave, bump });
 
+  // Ein anderer Ort kann eigene Effekte mitbringen, die Insel tut das
+  const sparks = () => (stage3d.sparks ??= stage3d.effects?.({ scene, gore, actors, pooled, effect, ringWave, between }) ?? null);
   function onEvent(e, m, me) {
-    if (larder.event(e, m, me) || extra.event(e, m, me) || perks.event(e, m, me)) return;
+    sparks()?.event(e, m, own);
+    if (larder.event(e, m, me) || extra.event(e, m, me) || circus.event(e, m, me) || gadget.event(e, m, me) || perks.event(e, m, me)) return;
     const f = m.fighters[e.who], at = f ? chestOf(e.who) : tmp.set(e.x ?? 0, e.y ?? 0, e.z ?? 0);
     switch (e.type) {
       case 'entrance':
@@ -167,7 +180,8 @@ export function createView(canvas, first = []) {
       case 'attack': {
         const w = WEAPONS[f.weapon]; if (!w.atk.loop && w.atk.kind === 'melee' && w.id !== 'jack' && w.id !== 'roo') gore.later(w.atk.wind * .75, () => slash(f, w.color, OVERHEAD.has(w.id), f.act?.n));
         if (e.who === me && w.atk.kind !== 'melee' && !w.atk.loop) hands.jolt();
-        if (w.id === 'pistol' || w.id === 'nailer') { gore.puff(actors[e.who].muzzle, 2, { ramp: FIRE.slice(0, 3), speed: 1, size: e.who === me ? .06 : .16, life: .07 }); if (e.who === me) kick = Math.max(kick, w.id === 'pistol' ? .35 : .08); }
+        if (w.id === 'giraffe') { const p = actors[e.who].muzzle; gore.later(w.atk.wind, () => gore.puff(p, 8, { ramp: FIRE.slice(0, 4), speed: 2.4, size: e.who === me ? .1 : .26, life: .15 })); if (e.who === me) kick = here.arena ? .8 : 1.3; }
+        else if (w.id === 'pistol' || w.id === 'nailer') { gore.puff(actors[e.who].muzzle, 2, { ramp: FIRE.slice(0, 3), speed: 1, size: e.who === me ? .06 : .16, life: .07 }); if (e.who === me) kick = Math.max(kick, w.id === 'pistol' ? .35 : .08); }
         else if (w.id === 'bone') { const p = actors[e.who].muzzle.clone(); gore.later(w.atk.wind, () => gore.puff(p, 7, { ramp: FIRE.slice(0, 4), speed: 2, size: .22, life: .16 })); if (e.who === me) kick = .5; }
         break;
       }
@@ -175,7 +189,7 @@ export function createView(canvas, first = []) {
         if (e.type === 'ult') { world.cheer(.9); ringWave(f.x, f.y, f.z, 3, WEAPONS[f.weapon].color, .5); gore.puff(at, 22, { ramp: [0xffffff, WEAPONS[f.weapon].color, C.yellow], speed: 6, size: .2, life: .5, drag: 4 }); bump(.35, at); }
         if (['laser', 'hammer'].includes(WEAPONS[f.weapon].id)) bump(.35, at);
         break;
-      case 'ray': { const a = actors[e.who], p = a.muzzle.clone(), q = V(f.x + e.x * e.d, f.y + muzzle(f) + e.y * e.d, f.z + e.z * e.d); const id = WEAPONS[f.weapon].id, c = BEAM[id] ?? 0x35f0e4, r = { laser: .13, tesla: .06 }[id] ?? .03; if (id === 'tesla') zap(p, q); effect(id === 'laser' ? .16 : .09, () => beam(c), (g, k) => between(g, p, q, r * (1 - k))); gore.puff(q, id === 'laser' ? 5 : 2, { ramp: [0xffffff, c, c], speed: 2.5, size: .14, life: .2 }); break; }
+      case 'ray': { const a = actors[e.who], p = lift(f) > 1 && e.who !== own ? V(f.x + e.x * .8, f.y + muzzle(f) - .1, f.z + e.z * .8) : a.muzzle.clone(), [ox, oy, oz] = e.from ?? [f.x, f.y + muzzle(f), f.z], q = V(ox + e.x * e.d, oy + e.y * e.d, oz + e.z * e.d); const id = WEAPONS[f.weapon].id, c = BEAM[id] ?? 0x35f0e4, wide = here.arena ? 0 : Math.min(.07, .0007 * Math.max(eye.distanceTo(p), eye.distanceTo(q))), r = Math.max({ laser: .13, tesla: .06 }[id] ?? .03, wide); if (dolls[e.who]?.on) gore.puff(p, 3, { ramp: FIRE.slice(0, 3), speed: 1.5, size: .45, life: .12 }); if (id === 'tesla') zap(p, q); effect(id === 'laser' ? .16 : wide > .03 ? .14 : .09, () => beam(c), (g, k) => between(g, p, q, r * (1 - k))); gore.puff(q, id === 'laser' ? 5 : 2, { ramp: [0xffffff, c, c], speed: 2.5, size: .14, life: .2 }); break; }
       case 'arc': zap(actors[e.from].chest, actors[e.to].chest); break;
       case 'block': { const p = at.clone().add(tmp2.set(Math.sin(f.yaw) * .9, .1, Math.cos(f.yaw) * .9)); gore.puff(p, 10, { ramp: [0xffffff, 0xffec9c, 0x5b9bff], speed: 4, size: .08, life: .3, grow: false }); if (e.who === me) bump(.25); break; }
       case 'dodge': case 'land': gore.puff(tmp2.set(f.x, f.y + .1, f.z), 6, { ramp: DUST, speed: 1.6, flat: .2, size: .2, life: .4 }); break;
@@ -207,6 +221,11 @@ export function createView(canvas, first = []) {
       }
       case 'event': case 'crown': world.cheer(.7); break;
       case 'taunt': world.cheer(.45); break;
+      case 'regrow': { const y = e.part & 48 ? 1.6 : e.part & 12 ? .4 : 1.15; gore.puff(tmp2.set(f.x, f.y + y, f.z), 16, { ramp: [0xffffff, 0xffb3d1, 0x8ff0c8], speed: 1.8, size: .2, life: .6, rise: 1.2 }); break; }
+      case 'puff': gore.puff(tmp2.set(f.x, f.y + 1.2, f.z), 12, { ramp: [0xffffff, 0xfff2c4, 0xffd257], speed: 3.2, size: .22, life: .35 }); break;
+      case 'sting': gore.puff(tmp2.set(f.x, f.y + 1.15, f.z), 7, { ramp: [0xffffff, 0xfff2c4, 0xff9d3c], speed: 2.4, size: .13, life: .3 }); break;
+      case 'glide': gore.puff(tmp2.set(f.x, f.y + .9, f.z), 5, { ramp: DUST, speed: 1.2, size: .18, life: .35 }); break;
+      case 'steal': { const v = m.fighters[e.from]; if (v) gore.puff(tmp2.set((f.x + v.x) / 2, f.y + 1.1, (f.z + v.z) / 2), 7, { ramp: [0xffffff, 0x8ff0ff, 0x44dcff], speed: 1.6, size: .13, life: .4, rise: .8 }); break; }
       case 'end': world.cheer(1);
     }
   }
@@ -222,10 +241,11 @@ export function createView(canvas, first = []) {
   function drawWorld(m, dt) {
     for (const p of pools.values()) p.used = 0;
     const out = new Set(), rate = n => Math.random() < n * dt;
+    gadget.walls(m, rate);
     for (const s of m.shots) {
       if (s.by === own && s.t < .06) { if (['axe', 'hook', 'shield', 'ball', 'bigball', 'plunger'].includes(s.kind)) out.add(s.by); continue; } // nicht direkt vor der Nase auftauchen
       if (s.kind === 'plunger' || (s.kind === 'ball' || s.kind === 'bigball') && s.t < .55) out.add(s.by);
-      if (extra.shot(s, time, rate) || larder.shot(s, time, rate) || perks.shot(s, time, rate)) continue;
+      if (gadget.shot(s, time, rate, own, m) || extra.shot(s, time, rate, m.fighters[s.by]?.coats) || larder.shot(s, time, rate) || perks.shot(s, time, rate)) continue;
       const o = pooled(s.kind, models[s.kind]), spin = time * 17 + s.id; o.position.set(s.x, s.y, s.z); const yaw = Math.atan2(s.vx, s.vz);
       if (s.kind === 'pizza') { o.position.y -= .25; o.rotation.set(.35, spin, 0); if (rate(20)) gore.puff(o.position, 1, { ramp: [0xffe9a0, 0xffc139, 0xff8b4d], speed: .4, size: .09, life: .3 }); }
       else if (s.kind === 'axe') { o.rotation.set(0, yaw, 0); o.rotateX(spin * 1.2); o.rotateY(-Math.PI / 2); out.add(s.by); }
@@ -251,7 +271,7 @@ export function createView(canvas, first = []) {
     }
     for (const s of m.saws) { const o = pooled('saw', () => sawblade(scene)); o.position.set(s.x, (s.y ?? 0) + .5, s.z); o.rotation.set(0, Math.atan2(-s.vz, s.vx), 0); o.rotateZ(-time * 14); if (rate(30)) gore.puff(tmp.set(s.x, (s.y ?? 0) + .1, s.z), 1, { ramp: [0xfff3a0, 0xffd45e, 0xffffff], x: -s.vx * .3, z: -s.vz * .3, y: 2.5, speed: 1.5, size: .07, life: .35, rise: -8, grow: false }); }
     for (const z of m.zones) {
-      if (extra.zone(z, time, rate) || larder.zone(z, time, rate) || perks.zone(z, time, rate, m.fighters[own])) continue;
+      if (extra.zone(z, time, rate) || larder.zone(z, time, rate) || circus.zone(z, time, rate) || gadget.zone(z, time, rate, own) || perks.zone(z, time, rate, m.fighters[own])) continue;
       if (z.kind === 'fire') {
         const o = pooled('fire', disc); rest(o, z, .01); o.scale.set(z.r, 1, z.r); o.fill.material.color.set(0xff7a1f); o.grow.material.color.set(0xffc22e); o.grow.scale.setScalar(.7 + .08 * Math.sin(time * 14 + z.id)); o.ring.material.opacity = 0;
         const n = z.r * 22 * dt; for (let i = 0; i < n || Math.random() < n - i; i++) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * z.r; gore.puff(tmp.set(z.x + Math.sin(a) * d, (z.y ?? 0) + .1, z.z + Math.cos(a) * d), 1, { ramp: FIRE, speed: .4, y: 2.2, size: .34, life: .5, rise: 2 }); if (i > 6) break; }
@@ -269,7 +289,10 @@ export function createView(canvas, first = []) {
     }
     m.fighters.forEach((f, i) => {
       const a = actors[i], w = WEAPONS[f.weapon].id, s = Math.sin(f.yaw), c = Math.cos(f.yaw);
-      if (!f.alive) return;
+      const veil = f.alive && own >= 0 ? gadget.veil(m, own, f) : '';
+      if (f.alive) gadget.fighter(f, i, own, time, rate, m, veil);
+      if (f.alive && !veil) circus.fighter(f, i, own, time, rate, dt, !!dolls[i]?.on);
+      if (!f.alive || veil || dolls[i]?.on && f.ch?.kind !== 'beam') return; // Kleinkram sieht man aus der Ferne nicht
       extra.fighter(f, i, own, time, rate, m); larder.fighter(f, i, own, time, rate); perks.fighter(f, i, own, time, rate);
       const mine = i === own;
       if (w === 'flame' && f.act?.kind === 'atk') for (let k = 0; k < (dt > .012 ? 3 : 2); k++) gore.puff(a.muzzle, 1, { ramp: FIRE, x: s * 10 + rand(1.8), z: c * 10 + rand(1.8), y: Math.sin(f.pitch ?? 0) * 7 + .4, speed: .6, size: mine ? .3 : .5, life: .52, rise: 2.4, drag: 1 });
@@ -280,10 +303,11 @@ export function createView(canvas, first = []) {
       if (f.hp < .35 * (f.max ?? 100) && !mine && rate(3)) gore.spray(a.chest, 1, .6);
       if (f.sprint && !f.air && rate(9)) gore.puff(tmp.set(f.x, f.y + .06, f.z), 1, { ramp: DUST, speed: .6, flat: .3, size: .16, life: .4 });
       if (f.ch?.kind === 'beam' && f.ch.d) {
-        const d = f.ch, q = tmp.set(f.x + d.x * d.d, f.y + 1.25 + d.y * d.d, f.z + d.z * d.d).clone(); const ray = pooled('beam', () => beam()); ray.glow.material.color.copy(d.rainbow ? shade.setHSL(time * 1.6 % 1, 1, .6) : shade.set(0x35f0e4)); between(ray, a.muzzle, q, (mine ? .16 : .34) + .05 * Math.sin(time * 50)); gore.puff(q, 1, { ramp: d.rainbow ? [0xffffff, 0xff81ad, 0xffe94a] : [0xffffff, 0x8ffff5, C.teal], speed: 4, size: .24, life: .25 }); if (rate(8)) gore.stamp(q.x, q.z, 1, 'burn');
+        const d = f.ch, q = tmp.set(f.x + d.x * d.d, f.y + muzzle(f) + d.y * d.d, f.z + d.z * d.d).clone(); const ray = pooled('beam', () => beam()); ray.glow.material.color.copy(d.rainbow ? shade.setHSL(time * 1.6 % 1, 1, .6) : shade.set(0x35f0e4)); between(ray, a.muzzle, q, (mine ? .16 : .34) + .05 * Math.sin(time * 50)); gore.puff(q, 1, { ramp: d.rainbow ? [0xffffff, 0xff81ad, 0xffe94a] : [0xffffff, 0x8ffff5, C.teal], speed: 4, size: .24, life: .25 }); if (rate(8)) gore.stamp(q.x, q.z, 1, 'burn');
       }
       if ((f.ch?.kind === 'spin' || f.ch?.kind === 'whirl') && rate(30)) { const q = Math.random() * TAU; gore.puff(tmp.set(f.x + Math.sin(q) * 2.5, f.y + 1, f.z + Math.cos(q) * 2.5), 1, { ramp: f.ch.kind === 'spin' ? DUST : [0xff4058, 0xd3122f, 0xffa0a8], x: Math.cos(q) * 6, z: -Math.sin(q) * 6, speed: .4, size: .2, life: .3, drag: 3 }); }
     });
+    sparks()?.shots(m.shots, own);
     for (const p of pools.values()) for (let i = p.used; i < p.list.length; i++) p.list[i].visible = false;
     return out;
   }
@@ -297,6 +321,7 @@ export function createView(canvas, first = []) {
     return c;
   }
 
+  let cabin = null; // das Flugzeug, in dem der Betrachter gerade sitzt
   let run = false; const steady = steadySprint();
   // Ego-Perspektive: Auge, Schrittwippen und Neigung
   function inside(f, aim, dt) {
@@ -304,8 +329,13 @@ export function createView(canvas, first = []) {
     const sy = Math.sin(aim.yaw), cy = Math.cos(aim.yaw), cp = Math.cos(aim.pitch), side = clamp((-f.vx * cy + f.vz * sy) / 8, -1, 1);
     bob += v * dt * 1.75;
     eye.set(f.x + sy * .12, f.y + (legs === 2 ? .75 : 1.62) * k + Math.abs(Math.cos(bob)) * .045 * clamp(v / 5) * soft * (legs === 1 ? 2.5 : 1), f.z + cy * .12);
+    if (cabin) eye.set(cabin.x, cabin.y + (cabin.kind === 'jumbo' ? .5 : .12), cabin.z); // am Steuer sitzt das Auge im Flugzeug
+    rise += (lift(f) - rise) * (1 - Math.exp(-12 * dt)); eye.y += rise; mag += ((f.scope ? attackOf(f).zoom : 1) - mag) * (1 - Math.exp(-16 * dt));
     look.set(eye.x + sy * cp, eye.y + Math.sin(aim.pitch), eye.z + cy * cp);
-    const lean = side * -.025 + (act?.kind === 'dodge' ? -act.dir * .3 * Math.sin(clamp(act.t / act.time) * Math.PI) : 0) + (f.stun ? Math.sin(time * 9) * .09 : 0);
+    // Rolle: seitwärts kippt das Bild, vor und zurück nickt es, dabei geht der Kopf kurz tiefer
+    const way = act?.kind === 'dodge' ? rollWay(act, aim.yaw) : null, tuck = way ? Math.sin(clamp(act.t / act.time) * Math.PI) : 0;
+    if (way && act.to !== undefined) { eye.y -= .3 * tuck * soft; look.y -= (.3 + way.z * .26) * tuck * soft; }
+    const lean = side * -.025 + (way ? way.x * .3 * tuck : 0) + (f.stun ? Math.sin(time * 9) * .09 : 0);
     roll = lerp(roll, lean * soft, 1 - Math.exp(-16 * dt));
     fov = lerp(fov, (run ? 80 : 72) + (f.ch?.kind === 'rush' ? 12 : 0), 1 - Math.exp(-8 * dt));
   }
@@ -361,28 +391,41 @@ export function createView(canvas, first = []) {
     if (shake > .005) { cam.position.x += rand(.11) * shake; cam.position.y += rand(.11) * shake; cam.rotateZ(rand(.035) * shake); }
     if (first && Math.abs(roll) > .001) cam.rotateZ(roll);
     if (kick > .01) cam.rotateX(kick * .04);
-    cam.fov = cam.aspect < 1 ? fov + (first ? 10 : 16) : fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.fov = cam.aspect < 1 ? fov + (first ? 10 : 16) : fov; if (mag > 1.001) cam.fov = 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) / mag) * 180 / Math.PI; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     if (first) hands.worldMuzzle(cam, actors[own].muzzle);
     for (let i = fx.length; i--;) { const e = fx[i]; e.t += dt; const k = e.t / e.life; if (k >= 1) { scene.remove(e.o); e.o.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); fx.splice(i, 1); } else e.step(e.o, k); }
     if (here.arena) for (const b of BLOCKS) if (b.h > 2 && Math.random() < dt * 22) gore.puff(tmp.set(b.x + rand(.3), b.h + .4, b.z + rand(.3)), 1, { ramp: FIRE, speed: .3, y: 1.6, size: .42, life: .6, rise: 2 });
-    world.update(dt, time, kind, dir, intro, eye, calm); gore.update(dt); gore.flush(renderer, dt);
-    renderer.render(scene, cam); if (first) hands.render(renderer); prepare();
+    world.update(dt, time, kind, dir, intro, eye, calm); sparks()?.update(dt, eye, !!stage3d.outside, calm); gore.update(dt); gore.flush(renderer, dt);
+    stage3d.shadows?.(renderer, eye, actors.filter((a, i) => (a.holder.visible || i === own) && a.holder.position.distanceTo(eye) < 48).map(a => a.holder));
+    renderer.render(scene, cam); scene.matrixWorldAutoUpdate = true; if (first) { outdoor.uHand.value.x = here.arena ? 0 : 1; if (mag < 1.25) hands.render(renderer); /* am Auge verdeckt das Fernrohr die eigenen Pfoten */ outdoor.uHand.value.x = 0; } prepare();
   }
 
   function draw(m, dt, me, aim, o = {}) {
     if (lobby || needsResize()) resize();
     time += dt;
-    const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1;
+    const ended = m.phase === 'end', first = !o.film && !ended && m.fighters[me].alive; own = first ? me : -1; if (!first) { mag = 1; rise = 0; }
     enough(m.fighters.length); run = steady(m.fighters[me].alive && m.fighters[me].sprint, dt);
+    cabin = first ? gadget.seat(m, m.fighters[me], dt) : null;
     const thrown = drawWorld(m, dt);
     actors.forEach((a, i) => {
-      const f = m.fighters[i], k = marks[i]; if (!f || f.far) { a.holder.visible = k.g.visible = false; return; }
+      let f = m.fighters[i]; const k = marks[i]; if (!f) { a.holder.visible = k.g.visible = false; dolls[i]?.hide(); return; }
+      const veil = first ? gadget.veil(m, me, f) : '', mate = m.mode === 'team' && f.team === m.fighters[me].team; if (f.mask && i !== me) f = { ...f, skin: f.mask.skin };
+      // Weit weg genügt die einfache Figur, vor allem übers Netz, wo dort nur das Nötigste ankommt
+      const gap = here.arena || i === me ? 0 : Math.hypot(f.x - eye.x, f.y - eye.y, f.z - eye.z), on = i !== me && (f.far || gap > (dolls[i]?.on ? PLAIN - 4 : PLAIN));
+      if (on) {
+        const doll = dolls[i] ??= distant(scene), dead = corpses[i]; doll.on = true; a.holder.visible = k.g.visible = false;
+        if (f.alive) corpses[i] = null; else if (dead && (dead.t += dt) > 2.3) corpses[i] = null;
+        if (!f.alive && !corpses[i]) doll.hide(); else doll.update(f.alive ? f : { ...f, ...dead.f, alive: false }, dt, f.alive ? null : dead, a.muzzle, a.chest);
+        if (veil) doll.hide();
+        return;
+      }
+      if (dolls[i]?.on) { dolls[i].on = false; dolls[i].hide(); }
       const c = f.alive ? (corpses[i] && gore.remains(corpses[i].f, corpses[i].how, corpses[i].lost, V(corpses[i].f.x, here.arena ? .4 : corpses[i].f.y + .4, corpses[i].f.z)), corpses[i] = null) : corpse(i, dt);
       const cheer = ended && m.result?.winners.includes(i);
-      a.update(i === me && f.alive ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: f.dummy || thrown.has(i) }); if (i === own || f.alive && (f.ch?.kind === 'pouch' || f.ch?.truck)) a.holder.visible = false;
+      a.update(i === me && f.alive && !cabin ? { ...f, yaw: aim.face ?? f.yaw, pitch: aim.pitch, cheer } : { ...f, cheer }, dt, time, { exact: i === me, blink: true, corpse: c, unarmed: f.dummy || thrown.has(i) }); if (veil || i === own && rise < 2.5 && !cabin || f.alive && (f.ch?.kind === 'pouch' || f.ch?.truck)) a.holder.visible = false;
       k.g.visible = f.alive; k.g.position.set(f.x, (f.ground ?? 0) + .02, f.z);
       const under = here.ground(f.x, f.z, f.y); k.g.position.y = under + .02; if (!here.arena) rest(k.g, { x: f.x, y: under, z: f.z }, .02);
-      k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i % SEAT.length]); k.ring.visible = i !== me;
+      k.g.scale.setScalar(size(f) * clamp(1.1 - (f.y - under) * .16, .5, 1)); k.ring.material.color.set(m.mode === 'team' ? TEAM[f.team] : SEAT[i % SEAT.length]); k.ring.visible = i !== me; if (veil) k.g.visible = false; if (f.mask && i !== me && !mate) k.ring.material.color.set(0xffffff); // die Farbe verriete sonst, wer es ist
     });
     prize.visible = !!m.crown && m.phase !== 'intro';
     if (prize.visible) {
@@ -402,7 +445,7 @@ export function createView(canvas, first = []) {
       hands.update({ ...m.fighters[me], sprint: run, yaw: aim.yaw, pitch: aim.pitch, unarmed: thrown.has(me) }, dt, time, cam.aspect);
     }
     const e = m.event, felt = e?.t >= 0 && (!e.area || Math.hypot(eye.x - e.area.x, eye.z - e.area.z) < e.area.r); // Battle Royale: Events haben ein Gebiet
-    present(dt, felt ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first);
+    present(dt, felt ? e.kind : null, e?.dir ?? 0, m.phase === 'intro', first && !cabin);
   }
 
   let still = null;
@@ -410,14 +453,18 @@ export function createView(canvas, first = []) {
     if (!lobby || needsResize()) { resize(true); still = null; }
     prepare();
     // Bei reduzierter Bewegung bleibt die Bühne zwischen zwei Eingaben stehen.
-    if (calm && still && still.skin === pick.skin && still.weapon === pick.weapon &&
+    if (calm && still && still.skin === pick.skin && still.weapon === pick.weapon && String(still.coats) === String(pick.coats) &&
         still.turn === pose.turn && still.x === pose.x && still.y === pose.y && still.w === pose.w && still.h === pose.h) return;
     still = stage.draw(renderer, dt, pick, pose, cam.aspect, calm) ? { ...pick, ...pose } : null;
   }
 
+  // Grafikstufe der Insel. Auto beginnt am Rechner mit mittel und auf Touchgeräten mit niedrig.
+  let wish = 'auto', level = 'medium', touch = false;
+  function applyQuality(next = wish === 'auto' ? (touch ? 'low' : 'medium') : wish) { level = next; stage3d.quality?.(level); }
   let mean = 1 / 60, slow = 0, fast = 0, full = null;
   function watchSpeed(dt) { // anhaltend niedrige Bildraten senken die Auflösung
     mean += (dt - mean) * .05; slow = mean > .023 ? slow + dt : 0; fast = mean < .0178 ? fast + dt : 0; const r = renderer.getPixelRatio();
+    if (slow > 1.6 && r <= 1.01 && wish === 'auto' && level !== 'low' && stage3d.quality) { slow = 0; applyQuality('low'); return; } // erst einfachere Grafik, dann weniger Auflösung
     if (slow > 1.6 && r > .7 && full?.fixed !== true) {
       full ??= { mean, r }; slow = 0;
       // Handys im Stromsparmodus zeichnen fest mit 30 Bildern. Hilft weniger
@@ -435,14 +482,18 @@ export function createView(canvas, first = []) {
     setStage(other = null, distance = 150) {
       const next = other ?? arena; if (next === stage3d) return;
       stage3d.root.visible = false; next.root.visible = true; stage3d = next;
-      far = distance; cam.far = far; cam.updateProjectionMatrix();
+      far = distance; cam.far = far; cam.updateProjectionMatrix(); stage3d.quality?.(level);
     },
     taunt() { still = null; stage.taunt(); }, swing: i => stage.swing(i, calm), whenHit: stage.whenHit,
-    reset() { hands.reset(); gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
+    setPanel: hands.setPanel, setQuality(v, onTouch = touch) { wish = v; touch = onTouch; applyQuality(); }, get level() { return level; }, get zoom() { return mag; },
+    reset() { stage3d.sparks?.clear(); hands.reset(); circus.reset(); gadget.reset(); mag = 1; rise = 0; gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
-    weapon: id => images[id],
+    // coats: angelegte Skins, damit das Bild zur Waffe in der Hand passt
+    weapon(id, coats) { const n = coatOf(coats, id); return images[n < 0 ? id : SKIN + n]; },
+    skin: n => images[SKIN + n],
     face: id => images[WEAPONS.length + id],
-    perk: i => images[WEAPONS.length + BOXERS.length + i],
+    perk: i => images[PERK + i],
+    veiled: (m, me, i) => !!gadget.veil(m, me, m.fighters[i]), soaked: m => gadget.soaked(m),
     setShake(on) { calm = !on; }, setBlood(on) { gore.set(on); stage.setBlood(on); },
   };
   function project(p) {

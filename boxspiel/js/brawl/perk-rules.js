@@ -2,11 +2,14 @@
 // Am Kämpfer stehen perk (Kennung) und lv (Stufe) für die Waffe, die er gerade hält.
 import { here } from './place.js';
 import { PERKS } from './perks.js';
-import { ARMS, PART, R, SPIN, blast, enemies, full, hurt, put } from './sim.js';
+import { ARMS, PART, SPIN, above, blast, enemies, full, hurt, put } from './sim.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Punkt bis kurz vor den Rand des Kampfplatzes zurückholen
-const inside = (x, z, margin = 1) => here.clamp(x, z, margin);
+const inside = (x, z, margin = 1, y) => here.clamp(x, z, margin, y);
+// Boden unter dieser Stelle, auf der Höhe von f. Die Arena ist flach, dort fehlt die Angabe.
+const floor = (f, x = f.x, z = f.z) => here.arena ? {} : { y: here.ground(x, z, f.y + .6) };
+const nearby = (f, x, z, margin) => { const p = inside(x, z, margin, here.arena ? undefined : f.y); return { x: p.x, z: p.z, ...floor(f, p.x, p.z) }; };
 const AT = Object.fromEntries(PERKS.map(p => [p.id, p.at]));
 export const has = (f, id) => f.perk === id;
 const value = f => AT[f.perk][f.lv - 1];
@@ -68,7 +71,7 @@ export function struck(m, a, f, dmg, emit) {
   if (has(a, 'slip') && !a.itch) {
     a.itch = .8; const mine = m.zones.filter(z => z.kind === 'blood' && z.by === a.id);
     if (mine.length >= 5) m.zones.splice(m.zones.indexOf(mine[0]), 1);
-    put(m, 'zones', { kind: 'blood', by: a.id, x: f.x, z: f.z, r: 1.7, t: 0, time: value(a) });
+    put(m, 'zones', { kind: 'blood', by: a.id, x: f.x, z: f.z, ...floor(f), r: 1.7, t: 0, time: value(a) });
   }
 }
 
@@ -79,7 +82,8 @@ export function lost(m, f, part, by, emit) {
   const a = m.fighters[by];
   if (has(f, 'sender') && part & ARMS && a?.alive && a !== f) {
     const dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || 1;
-    put(m, 'shots', { kind: 'slap', by: f.id, weapon: 'sender', skin: f.skin, aim: a.id, x: f.x, y: f.y + 1.4, z: f.z, vx: dx / d * 9, vy: 5, vz: dz / d * 9, t: 0, life: 3, r: .45, dmg: value(f), gore: .2, knock: 9, home: 17, hit: {} });
+    put(m, 'shots', { kind: 'slap', by: f.id, weapon: 'sender', skin: f.skin, aim: a.id, x: f.x, y: f.y + 1.4, z: f.z, vx: dx / d * 9, vy: 5, vz: dz / d * 9, t: 0, life: 3, r: .45, dmg: value(f), gore: .2, knock: 9, home: 17, hit: {},
+      ...(here.royale && { life: 4, home: 28 }) }); // auf der Insel steht der Schütze oft weit weg
     emit('perk', { who: f.id, id: 'sender', by }); return;
   }
   drop(m, f, part);
@@ -88,8 +92,8 @@ export function lost(m, f, part, by, emit) {
 function drop(m, f, part) {
   if (!m.fighters.some(o => Object.values(m.fits[o.id] ?? {}).some(p => PERKS[p[0]].id === 'parts')) || m.mode === 'ladder' || m.perks === false) return;
   const a = m.rng() * SPIN, r = .8 + m.rng() * 1.2, all = m.zones.filter(z => z.kind === 'limb');
-  if (all.length >= 8) m.zones.splice(m.zones.indexOf(all[0]), 1);
-  put(m, 'zones', { kind: 'limb', by: -1, part: part & ARMS ? 'arm' : 'leg', skin: f.skin, ...inside(f.x + Math.sin(a) * r, f.z + Math.cos(a) * r), r: .9, t: 0, time: 25 });
+  if (all.length >= (here.royale ? 40 : 8)) m.zones.splice(m.zones.indexOf(all[0]), 1);
+  put(m, 'zones', { kind: 'limb', by: -1, part: part & ARMS ? 'arm' : 'leg', skin: f.skin, ...nearby(f, f.x + Math.sin(a) * r, f.z + Math.cos(a) * r), r: .9, t: 0, time: 25 });
 }
 function attach(f, z) {
   const bits = z.part === 'arm' ? [PART.armR, PART.armL] : [PART.legL, PART.legR], bit = bits.find(b => f.lost & b);
@@ -116,21 +120,21 @@ export function cheat(m, f, by, weapon, emit) {
 export function died(m, f, a, emit) {
   f.dry = (f.dry ?? 0) + 1;
   if (a) { f.foe = a.id; a.dry = 0; }
-  if (has(f, 'laugh')) { put(m, 'zones', { kind: 'grenade', by: f.id, weapon: 'laugh', x: f.x, z: f.z, r: 3.2, t: 0, time: 1.1, dmg: value(f) }); emit('perk', { who: f.id, id: 'laugh' }); }
+  if (has(f, 'laugh')) { put(m, 'zones', { kind: 'grenade', by: f.id, weapon: 'laugh', x: f.x, z: f.z, ...floor(f), r: 3.2, t: 0, time: 1.1, dmg: value(f) }); emit('perk', { who: f.id, id: 'laugh' }); }
   drop(m, f, m.rng() < .5 ? 1 : 4);
   if (!a) return;
   if (has(a, 'adrenaline')) a.rush = 3;
   // Kurz verzögert, damit man den Knall kommen sieht
-  if (has(a, 'corpse')) put(m, 'zones', { kind: 'corpse', by: a.id, weapon: 'corpse', x: f.x, z: f.z, r: 3, t: 0, time: .35, dmg: value(a) });
+  if (has(a, 'corpse')) put(m, 'zones', { kind: 'corpse', by: a.id, weapon: 'corpse', x: f.x, z: f.z, ...floor(f), r: 3, t: 0, time: .35, dmg: value(a) });
   if (has(a, 'pinata')) for (let i = 0; i < 3; i++) {
-    const q = (i + m.rng() * .6) / 3 * SPIN; put(m, 'zones', { kind: 'candy', by: a.id, what: 'hp', n: value(a), skin: i, ...inside(f.x + Math.sin(q) * 1.6, f.z + Math.cos(q) * 1.6), r: .8, t: 0, time: 9 });
+    const q = (i + m.rng() * .6) / 3 * SPIN; put(m, 'zones', { kind: 'candy', by: a.id, what: 'hp', n: value(a), skin: i, ...nearby(f, f.x + Math.sin(q) * 1.6, f.z + Math.cos(q) * 1.6), r: .8, t: 0, time: 9 });
   }
   if (has(a, 'rope')) { // quer zur Schlagrichtung gespannt
-    const q = Math.atan2(f.x - a.x, f.z - a.z) + Math.PI / 2, p = inside(f.x + Math.sin(q) * 2, f.z + Math.cos(q) * 2, .6), o = inside(f.x - Math.sin(q) * 2, f.z - Math.cos(q) * 2, .6);
-    put(m, 'zones', { kind: 'rope', by: a.id, x: p.x, z: p.z, x2: o.x, z2: o.z, r: .4, t: 0, time: value(a), hit: {} });
+    const q = Math.atan2(f.x - a.x, f.z - a.z) + Math.PI / 2, p = nearby(f, f.x + Math.sin(q) * 2, f.z + Math.cos(q) * 2, .6), o = nearby(f, f.x - Math.sin(q) * 2, f.z - Math.cos(q) * 2, .6);
+    put(m, 'zones', { kind: 'rope', by: a.id, ...p, x2: o.x, z2: o.z, ...(o.y !== undefined && { y2: o.y }), r: .4, t: 0, time: value(a), hit: {} });
   }
   if (has(a, 'crowd') && a.alive && a.multi >= 2) {
-    const what = ['hp', 'ult', 'bomb'][Math.floor(m.rng() * 3)], spot = inside(a.x + Math.sin(a.yaw) * 2.4, a.z + Math.cos(a.yaw) * 2.4);
+    const what = ['hp', 'ult', 'bomb'][Math.floor(m.rng() * 3)], spot = nearby(a, a.x + Math.sin(a.yaw) * 2.4, a.z + Math.cos(a.yaw) * 2.4);
     if (what === 'bomb') put(m, 'zones', { kind: 'grenade', by: a.id, weapon: 'crowd', ...spot, r: 3, t: -.5, time: 1.3, dmg: 45 });
     else put(m, 'zones', { kind: 'candy', by: a.id, what, n: what === 'hp' ? value(a) * 2 : value(a), skin: 3, ...spot, r: 1, t: -.5, time: 10 });
     emit('perk', { who: a.id, id: 'crowd', what });
@@ -144,19 +148,20 @@ export function stepPerkZone(m, z, dt, emit) {
   z.t += dt;
   if (z.kind === 'grenade' || z.kind === 'corpse') {
     if (z.t < z.time) return true;
-    emit('boom', { kind: z.kind, x: z.x, y: .4, z: z.z, r: z.r });
+    emit('boom', { kind: z.kind, x: z.x, y: (z.y ?? 0) + .4, z: z.z, r: z.r });
     blast(m, z, z.r, z.dmg, 8, z.by, { weapon: z.weapon, gore: 1.2, from: z }, emit);
     return false;
   }
   if (z.t >= z.time) return false;
   if (z.t < 0) return true; // noch in der Luft
   for (const f of z.kind === 'blood' || z.kind === 'rope' ? enemies(m, m.fighters[z.by]) : m.fighters) {
-    if (!f.alive || f.y > 1.1) continue;
+    if (!f.alive || f.chute || z.kind !== 'rope' && Math.abs(above(f, z)) > 1.1) continue;
     const d = gap(f, z);
     if (z.kind === 'blood') { if (d < z.r && !f.giant) f.slick = .2; }
     else if (z.kind === 'rope') {
-      if (z.hit[f.id] > z.t || f.y > .35 || f.giant) continue;
-      const dx = z.x2 - z.x, dz = z.z2 - z.z, k = Math.max(0, Math.min(1, ((f.x - z.x) * dx + (f.z - z.z) * dz) / (dx * dx + dz * dz || 1)));
+      if (z.hit[f.id] > z.t || f.giant) continue;
+      const dx = z.x2 - z.x, dz = z.z2 - z.z, k = Math.max(0, Math.min(1, ((f.x - z.x) * dx + (f.z - z.z) * dz) / (dx * dx + dz * dz || 1))), up = f.y - (z.y ?? 0) - ((z.y2 ?? 0) - (z.y ?? 0)) * k;
+      if (Math.abs(up) > .35) continue;
       if (Math.hypot(f.x - z.x - dx * k, f.z - z.z - dz * k) > z.r || Math.hypot(f.vx, f.vz) < 1.5) continue;
       z.hit[f.id] = z.t + 3;
       if (hurt(m, f, 6, z.by, { weapon: 'rope', gore: 0, stun: .7, from: f }, emit)) { f.slide = Math.max(f.slide, .6); emit('perk', { who: f.id, id: 'rope', by: z.by }); }

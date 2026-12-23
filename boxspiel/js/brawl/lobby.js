@@ -2,9 +2,10 @@
 // weder den Besitz noch die drei Plätze für die nächste Runde.
 import { $, showDialog, tileKeys } from '../menu.js';
 import { BOXERS } from '../roster.js';
-import { FIGHTERS, bars } from './fighters.js';
+import { FIGHTERS, bars, unlocked } from './fighters.js';
 import { WEAPONS, RARITY, SORTED } from './weapons.js';
 import { owns, ownedList, COST } from './collection.js';
+import { exclusive } from './economy.js';
 
 function node(parent, tag, text) {
   const el = document.createElement(tag);
@@ -21,7 +22,7 @@ function pop(el) {
   el.animate([{ transform: 'scale(.8) rotate(-9deg)' }, { transform: 'scale(1.05)', offset: .65 }, { transform: 'none' }],
     { duration: 225, easing: 'cubic-bezier(.23,1,.32,1)' });
 }
-function inspect(name, src, kind, color, tag, entries, weapon) {
+export function inspect(name, src, kind, color, tag, entries, test) {
   $('detailsName').textContent = name;
   $('detailsKind').textContent = kind;
   $('detailsTag').textContent = tag;
@@ -32,7 +33,7 @@ function inspect(name, src, kind, color, tag, entries, weapon) {
     const row = node(list, 'div');
     node(row, 'dt', title); node(row, 'dd', text);
   }
-  $('detailsTry').hidden = !weapon;
+  $('detailsTry').hidden = !test; $('detailsTry').onclick = test ?? null;
   showDialog('details');
 }
 
@@ -166,7 +167,8 @@ function collectionGrid(view, stash, select) {
   };
 }
 
-export function lobby({ view, pick, kit, stash, perks, select, choose, slot, practice, slots }) {
+const road = i => `Trophy road: ${FIGHTERS[i].road.toLocaleString('en')} trophies`;
+export function lobby({ view, pick, look, kit, stash, perks, skins, select, choose, slot, practice, slots }) {
   const places = kit.map((_, n) => {
     const b = node($('kit'), 'button');
     b.innerHTML = `<img alt=""><kbd>${n + 1}</kbd>`;
@@ -179,6 +181,7 @@ export function lobby({ view, pick, kit, stash, perks, select, choose, slot, pra
     b.title = name; b.setAttribute('aria-label', name);
     b.style.setProperty('--accent', color);
     const img = node(b, 'img'); img.src = view.face(i); img.alt = '';
+    b.insertAdjacentHTML('beforeend', '<svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg>');
     b.onclick = () => choose(i);
     return b;
   });
@@ -189,9 +192,13 @@ export function lobby({ view, pick, kit, stash, perks, select, choose, slot, pra
     return { d, fill: node(track, 'i') };
   });
   let skin = -1, selected = -1;
+  let known = '';
   function fighter() {
-    if (skin === pick.skin) return;
-    skin = pick.skin;
+    if (skin === look.skin && known === String(stash.fighters)) return;
+    known = String(stash.fighters);
+    faces.forEach((b, i) => { const open = unlocked(i, stash.fighters); b.classList.toggle('locked', !open); b.lastElementChild.style.display = open ? 'none' : ''; b.setAttribute('aria-label', open ? BOXERS[i].name : `${BOXERS[i].name}, locked, ${road(i)}`); });
+    skin = look.skin; // auch gesperrte Figuren lassen sich ansehen
+    const open = unlocked(skin, stash.fighters); $('fighterLock').hidden = open; if (!open) $('fighterLock').lastElementChild.textContent = road(skin);
     const spec = BOXERS[skin], me = FIGHTERS[skin], stats = [];
     $('fighterName').textContent = spec.name;
     $('fighterBio').setAttribute('aria-label', `${spec.name}, fighter stats`);
@@ -206,11 +213,10 @@ export function lobby({ view, pick, kit, stash, perks, select, choose, slot, pra
       d.setAttribute('aria-label', name + ' ' + label);
       stats.push([name, label]);
     });
-    $('fighterBio').onclick = () => inspect(spec.name, view.face(skin), me.kind, spec.color, me.trait, stats, false);
+    $('fighterBio').onclick = () => inspect(spec.name, view.face(skin), me.kind, spec.color, me.trait, unlocked(skin, stash.fighters) ? stats : [...stats, ['How to get', `${FIGHTERS[skin].road.toLocaleString('en')} trophies on the trophy road, or in the shop`]]);
   }
-  $('prev').onclick = () => choose((pick.skin + BOXERS.length - 1) % BOXERS.length);
-  $('next').onclick = () => choose((pick.skin + 1) % BOXERS.length);
-  $('detailsTry').onclick = practice;
+  $('prev').onclick = () => choose((look.skin + BOXERS.length - 1) % BOXERS.length);
+  $('next').onclick = () => choose((look.skin + 1) % BOXERS.length);
   $('findWeapon').onclick = slots;
 
   function show(seen, place) {
@@ -218,25 +224,24 @@ export function lobby({ view, pick, kit, stash, perks, select, choose, slot, pra
     grid(seen, kit);
     const w = WEAPONS[seen], tier = RARITY[w.rarity], has = owns(stash, seen), slot = kit.indexOf(seen);
     const icon = $('inspectWeapon');
-    image(icon.firstElementChild, view.weapon(seen));
+    image(icon.firstElementChild, view.weapon(seen, stash.coats));
     if (selected !== -1 && selected !== seen) pop(icon.firstElementChild);
     selected = seen;
     icon.setAttribute('aria-label', w.name + ', weapon details');
-    icon.onclick = () => inspect(w.name, view.weapon(seen), tier.name, tier.color, w.tag, [
+    icon.onclick = () => inspect(w.name, view.weapon(seen, stash.coats), tier.name, tier.color, w.tag, [
       [(w.abi.passive ? 'Passive' : 'Ability') + ' · ' + w.abi.name, w.abi.text],
       ['Ultimate · ' + w.ult.name, w.ult.text],
-    ], true);
+      ...(!has && exclusive(seen) ? [['How to get', 'Only on the trophy road. You can still find it in Battle Royale chests.']] : []),
+    ], practice);
     $('cardTier').textContent = tier.name; $('card').style.setProperty('--r', tier.color);
-    $('cardLock').hidden = $('findWeapon').hidden = has;
+    $('cardLock').hidden = has; $('findWeapon').hidden = has || exclusive(seen); skins.show(seen);
     $('equipped').hidden = slot < 0;
     $('equippedText').textContent = slot === 0 ? 'Starter' : `Slot ${slot + 1}`;
     $('nextSlot').textContent = `Next pick → ${place + 1}`;
     places.forEach((b, n) => {
       const w = WEAPONS[kit[n]];
-      if (b.title !== w.name) {
-        if (b.title) pop(b.firstChild);
-        image(b.firstChild, view.weapon(kit[n])); b.title = w.name;
-      }
+      image(b.firstChild, view.weapon(kit[n], stash.coats));
+      if (b.title !== w.name) { if (b.title) pop(b.firstChild); b.title = w.name; }
       b.classList.toggle('next', n === place);
       b.setAttribute('aria-pressed', n === place);
       b.setAttribute('aria-label', `Slot ${n + 1}, ${w.name}${n === place ? ', replaced by your next pick' : ''}`);

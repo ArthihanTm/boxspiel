@@ -1,5 +1,6 @@
 import { T, C, V, group, oval, add, band, rbox, profile, starShape, line, bake } from './art.js';
 import { BOXERS } from './roster.js';
+import { CREATURES, flap } from './creatures.js';
 
 const sides = [-1, 1], up = V(0, 1, 0);
 const capsule = (p, c, xyz, size, rot, line = 0) => {
@@ -40,6 +41,7 @@ function crown(parent) {
 function hair(parent, id, spec) {
   if (id === 0) return makeComb(parent);
   if (id === 3) return crown(parent);
+  if (CREATURES[id]) { const g = group(parent); CREATURES[id].tuft(g, spec); return bake(g); }
   const tuft = group(parent, [0,.235,-.06]);
   if (id === 1) {
     for (const k of [-1,0,1]) capsule(tuft, 0x9a492e, [k*.063,.043-Math.abs(k)*.025,0],[.055,.106,.058],[-.14,0,.45],2.4);
@@ -58,6 +60,7 @@ function hair(parent, id, spec) {
 function faceBase(parent, id, spec) {
   const g = group(parent);
   const {fur} = spec;
+  if (CREATURES[id]) { CREATURES[id].face(g, fur); bake(g); return; }
   const wide = id === 3;
   oval(g,fur,[0,0,0],wide ? [.38,.255,.29] : [.327,.314,.292],3.6,38);
   for (const k of sides) {
@@ -97,9 +100,9 @@ function faceBase(parent, id, spec) {
 }
 
 function eyes(parent, id) {
-  const frog = id === 3;
+  const frog = id === 3, at = CREATURES[id]?.eyes ?? (frog ? {x:.153,y:.154,z:.234} : {x:.108,y:.025,z:.258});
   return sides.map(k => {
-    const eye = group(parent,[k*(frog?.153:.108),frog?.154:.025,frog?.234:.258]);
+    const eye = group(parent,[k*at.x,at.y,at.z]);
     eye.rotation.y = k*.26;
     const eyeball = group(eye);
     oval(eyeball,C.white,[0,0,0],[.094,.107,.052],2.35);
@@ -119,10 +122,11 @@ function eyes(parent, id) {
 
 function mouth(parent, id) {
   const upper = group(parent);
-  const jaw = group(parent,[0,id === 3 ? -.078 : -.115,id === 1 ? .321 : .277]);
+  const jaw = group(parent,CREATURES[id]?.jaw ?? [0,id === 3 ? -.078 : -.115,id === 1 ? .321 : .277]);
   const smile = group(jaw);
   const surprised = group(jaw);
-  if (id === 0) {
+  if (CREATURES[id]) CREATURES[id].mouth(upper,smile);
+  else if (id === 0) {
     oval(upper,0xffb32a,[0,-.066,.303],[.127,.058,.111],2.5,32);
     for (const k of sides) oval(upper,0xba521d,[k*.043,-.048,.399],[.012,.007,.009],0,12);
     capsule(upper,0xffed90,[-.061,-.028,.365],[.025,.009,.01],[0,-.5,.32]);
@@ -211,7 +215,7 @@ export function makeBoxer(parent,id,hand) {
   const top = group(body);
   const torso = profile([[0,.762],[.215,.787],[.247,.904],[.271,1.022],[.318,1.174],[.307,1.274],[.218,1.37],[0,1.409]]);
   add(top,torso,fur,undefined,[1,1,.773],3.3);
-  if (id !== 0) oval(top,id===1?0xffcf87:C.cream,[0,1.098,.129],[.214,.274,.122],0);
+  if (id !== 0) oval(top,CREATURES[id]?.belly ?? (id===1?0xffcf87:C.cream),[0,1.098,.129],[.214,.274,.122],0);
   else {
     for (const k of sides) line(top,[[k*.009,1.233,.249],[k*.071,1.192,.24],[k*.139,1.205,.219],[k*.179,1.236,.197]],.0063,0xba7353);
     line(top,[[-.074,1.078,.206],[-.04,1.054,.218],[0,1.078,.222],[.049,1.062,.217],[.076,1.09,.208]],.006,0xc68a6b);
@@ -231,5 +235,10 @@ export function makeBoxer(parent,id,hand) {
     bake(shin);
     return {k, boot, shin};
   });
-  return { id, root, body, ...head, arms, legs };
+  // Schwanz, Flughaut und Stacheln der neuen Figuren bewegen sich für sich
+  const own = CREATURES[id], extra = {};
+  if (own) { extra.tail = group(body,[0,.86,-.17]); own.tail(extra.tail,fur); bake(extra.tail); }
+  if (id === 5) extra.flaps = sides.map(k => { const g = group(body); flap(g,k); bake(g); g.visible = false; return g; });
+  if (own?.headSpikes) { extra.quills = [group(head.head),group(top)]; own.headSpikes(extra.quills[0]); own.bodySpikes(extra.quills[1]); extra.quills.forEach(bake); }
+  return { id, root, body, top, ...head, arms, legs, ...extra };
 }

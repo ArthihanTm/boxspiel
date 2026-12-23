@@ -68,13 +68,14 @@ function sculpture(name) {
 
 export class Batch {
   constructor() { this.parts = []; this.count = 0; this.total = 0; }
-  push(s, m, c, width, inner) { this.parts.push([s, m, c, width, inner]); this.count += s.count; this.total += s.index.length; }
-  // Farbfläche und Kontur als zwei Netze
-  build() {
+  // glow leuchtet nachts: bis 1 von innen beleuchtet, 2 Fensterscheibe, 2.5 Lampe. Mit inner gilt es nur für die Rückseite.
+  push(s, m, c, width, inner, glow = 0) { this.parts.push([s, m, c, width, inner, glow]); this.count += s.count; this.total += s.index.length; }
+  // Farbfläche und Kontur als zwei Netze. Entfernungen für das Ausblenden wie in batched.
+  build(range, fading) {
     if (!this.count) return null;
-    const n = this.count, pos = new Float32Array(n * 3), normal = new Float32Array(n * 3), edge = new Float32Array(n * 3), tint = new Float32Array(n * 3), width = new Float32Array(n), index = new Uint32Array(this.total), lines = new Uint32Array(this.total);
+    const n = this.count, pos = new Float32Array(n * 3), normal = new Float32Array(n * 3), edge = new Float32Array(n * 3), tint = new Float32Array(n * 3), width = new Float32Array(n), shine = new Float32Array(n), index = new Uint32Array(this.total), lines = new Uint32Array(this.total);
     let v = 0, k = 0, used = 0;
-    for (const [s, m, c, w, inner] of this.parts) {
+    for (const [s, m, c, w, inner, glow] of this.parts) {
       // m: a b c / d e f / g h i als Spalten, dann Verschiebung. Normalen brauchen die Kehrwerte der Skalierung.
       const sx = m[0] * m[0] + m[1] * m[1] + m[2] * m[2] || 1, sy = m[3] * m[3] + m[4] * m[4] + m[5] * m[5] || 1, sz = m[6] * m[6] + m[7] * m[7] + m[8] * m[8] || 1, col = color(c), other = inner === undefined ? null : color(inner);
       for (let i = 0; i < s.count; i++) {
@@ -84,15 +85,15 @@ export class Batch {
           const a = from[j] / sx, b = from[j + 1] / sy, e = from[j + 2] / sz, X = m[0] * a + m[3] * b + m[6] * e, Y = m[1] * a + m[4] * b + m[7] * e, Z = m[2] * a + m[5] * b + m[8] * e, l = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
           to[o] = X / l; to[o + 1] = Y / l; to[o + 2] = Z / l;
         }
-        const q = other && s.n[j + 2] < -.5 ? other : col; tint[o] = q[0]; tint[o + 1] = q[1]; tint[o + 2] = q[2]; width[v + i] = w;
+        const q = other && s.n[j + 2] < -.5 ? other : col; tint[o] = q[0]; tint[o + 1] = q[1]; tint[o + 2] = q[2]; width[v + i] = w; shine[v + i] = other && q === col ? 0 : glow;
       }
       for (let i = 0; i < s.index.length; i++) { index[k++] = v + s.index[i]; if (w) lines[used++] = v + s.index[i]; }
       v += s.count;
     }
     const geo = (nrm, idx) => { const g = new T.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('normal', new T.BufferAttribute(nrm, 3)); g.setIndex(new T.BufferAttribute(idx, 1)); return g; };
-    const at = new T.BufferAttribute(pos, 3), fill = geo(normal, index); fill.setAttribute('tint', new T.BufferAttribute(tint, 3));
-    const out = { fill: new T.Mesh(fill, batched.paint()), ink: null };
-    if (used) { const g = geo(edge, lines.slice(0, used)); g.setAttribute('lineWidth', new T.BufferAttribute(width, 1)); out.ink = new T.Mesh(g, batched.ink()); }
+    const at = new T.BufferAttribute(pos, 3), fill = geo(normal, index); fill.setAttribute('tint', new T.BufferAttribute(tint, 3)); if (shine.some(Boolean)) fill.setAttribute('glow', new T.BufferAttribute(shine, 1));
+    const out = { fill: new T.Mesh(fill, batched.paint(fading)), ink: null };
+    if (used) { const g = geo(edge, lines.slice(0, used)); g.setAttribute('lineWidth', new T.BufferAttribute(width, 1)); out.ink = new T.Mesh(g, batched.ink(range)); }
     this.parts.length = 0; return out;
   }
 }
@@ -100,11 +101,12 @@ export class Batch {
 // Stift mit eigenem Koordinatensystem. m sind drei Achsen und die Verschiebung.
 export class Pen {
   // hard: scharfe Kanten, für Wände und Böden, die lückenlos aneinanderstoßen
-  constructor(batch, m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], hard = false) { this.batch = batch; this.m = m; this.hard = hard; }
-  into(batch) { return new Pen(batch, this.m, this.hard); }
-  crisp() { return new Pen(this.batch, this.m, true); }
+  constructor(batch, m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], hard = false, glow = 0) { this.batch = batch; this.m = m; this.hard = hard; this.glow = glow; }
+  into(batch) { return new Pen(batch, this.m, this.hard, this.glow); }
+  crisp() { return new Pen(this.batch, this.m, true, this.glow); }
+  lit(glow = 1) { return new Pen(this.batch, this.m, this.hard, glow); }
   // Ein in Blender gebautes Modell. tone färbt die Teile, deren Farbe offen ist.
-  sculpt(name, tone, s = 1, high = s) { const m = this.place(0, 0, 0, 0, 0, 0, s, high, s); for (const [c, line, g] of sculpture(name)) this.batch.push(g, m, c < 0 ? tone : c, line); return this; }
+  sculpt(name, tone, s = 1, high = s) { const m = this.place(0, 0, 0, 0, 0, 0, s, high, s); for (const [c, line, g] of sculpture(name)) this.batch.push(g, m, c < 0 ? tone : c, line, undefined, this.glow); return this; }
   place(x, y, z, rx, ry, rz, sx, sy, sz) { // erst skalieren, dann um x, z, y drehen, dann verschieben
     const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), m = this.m;
     // R = Ry * Rz * Rx
@@ -113,26 +115,26 @@ export class Pen {
     for (let i = 0; i < 3; i++) out[9 + i] = m[i] * x + m[3 + i] * y + m[6 + i] * z + m[9 + i];
     return out;
   }
-  at(x, y, z, ry = 0, s = 1, rx = 0, rz = 0) { return new Pen(this.batch, this.place(x, y, z, rx, ry, rz, s, s, s), this.hard); }
+  at(x, y, z, ry = 0, s = 1, rx = 0, rz = 0) { return new Pen(this.batch, this.place(x, y, z, rx, ry, rz, s, s, s), this.hard, this.glow); }
   // Alle Teile nennen ihre Mitte. w, h, d sind volle Maße.
   box(c, x, y, z, w, h, d, line = 0, ry = 0, rx = 0, rz = 0) {
     const r = this.hard ? 0 : Math.min(.2, Math.min(w, h, d) * .24);
-    this.batch.push(r > .012 ? roundBox(w, h, d, r) : shape('box', () => new T.BoxGeometry(1, 1, 1)), this.place(x, y, z, rx, ry, rz, w, h, d), c, line); return this; }
+    this.batch.push(r > .012 ? roundBox(w, h, d, r) : shape('box', () => new T.BoxGeometry(1, 1, 1)), this.place(x, y, z, rx, ry, rz, w, h, d), c, line, undefined, this.glow); return this; }
   // Kasten von Unterkante bis Oberkante
   slab(c, x, z, w, d, y0, y1, line = 0) { return this.box(c, x, (y0 + y1) / 2, z, w, y1 - y0, d, line); }
-  cyl(c, x, y, z, r, h, line = 0, o = {}) { const n = Math.max(o.n ?? 10, r > .35 ? r > 1.5 ? 28 : 16 : 0), k = o.top ?? 1, soft = !this.hard && line && r > .25 && h > .15; if (soft) { const q = Math.min(.25, r * .25, h * .3); this.batch.push(roundCyl(n, k, Math.round(q / r * 20) / 20 || .05, Math.round(q / h * 40) / 40 || .025), this.place(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, r, h, o.rd ?? r), c, line); return this; }
-    this.batch.push(shape('cyl' + n + '/' + k, () => new T.CylinderGeometry(k, 1, 1, n)), this.place(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, r, h, o.rd ?? r), c, line); return this; }
-  cone(c, x, y, z, r, h, line = 0, n = 8, ry = 0) { if (n > 4 && r > .5) n = 14; this.batch.push(shape('cone' + n, () => new T.ConeGeometry(1, 1, n)), this.place(x, y, z, 0, ry, 0, r, h, r), c, line); return this; }
-  orb(c, x, y, z, w, h = w, d = w, line = 0, ry = 0) { const big = Math.max(w, h, d), n = big > 1 ? 24 : big > .4 ? 15 : 10; this.batch.push(shape('orb' + n, () => new T.SphereGeometry(1, n, Math.round(n * .65))), this.place(x, y, z, 0, ry, 0, w, h, d), c, line); return this; }
-  gem(c, x, y, z, w, h = w, d = w, line = 0, ry = 0, rx = 0) { this.batch.push(shape('gem', () => new T.IcosahedronGeometry(1, 0)), this.place(x, y, z, rx, ry, 0, w, h, d), c, line); return this; }
-  leaf(c, x, y, z, long, wide, line = 0, ry = 0, rx = 0) { this.batch.push(frond(), this.place(x, y, z, rx, ry, 0, wide, long, long), c, line); return this; }
-  ring(c, x, y, z, r, t, line = 0, rx = 0, ry = 0) { this.batch.push(shape('ring' + Math.round(t / r * 50), () => new T.TorusGeometry(1, t / r, 8, 32)), this.place(x, y, z, rx, ry, 0, r, r, r), c, line); return this; }
+  cyl(c, x, y, z, r, h, line = 0, o = {}) { const n = Math.max(o.n ?? 10, r > .35 ? r > 1.5 ? 28 : 16 : 0), k = o.top ?? 1, soft = !this.hard && line && r > .25 && h > .15; if (soft) { const q = Math.min(.25, r * .25, h * .3); this.batch.push(roundCyl(n, k, Math.round(q / r * 20) / 20 || .05, Math.round(q / h * 40) / 40 || .025), this.place(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, r, h, o.rd ?? r), c, line, undefined, this.glow); return this; }
+    this.batch.push(shape('cyl' + n + '/' + k, () => new T.CylinderGeometry(k, 1, 1, n)), this.place(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, r, h, o.rd ?? r), c, line, undefined, this.glow); return this; }
+  cone(c, x, y, z, r, h, line = 0, n = 8, ry = 0) { if (n > 4 && r > .5) n = 14; this.batch.push(shape('cone' + n, () => new T.ConeGeometry(1, 1, n)), this.place(x, y, z, 0, ry, 0, r, h, r), c, line, undefined, this.glow); return this; }
+  orb(c, x, y, z, w, h = w, d = w, line = 0, ry = 0) { const big = Math.max(w, h, d), n = big > 1 ? 24 : big > .4 ? 15 : 10; this.batch.push(shape('orb' + n, () => new T.SphereGeometry(1, n, Math.round(n * .65))), this.place(x, y, z, 0, ry, 0, w, h, d), c, line, undefined, this.glow); return this; }
+  gem(c, x, y, z, w, h = w, d = w, line = 0, ry = 0, rx = 0) { this.batch.push(shape('gem', () => new T.IcosahedronGeometry(1, 0)), this.place(x, y, z, rx, ry, 0, w, h, d), c, line, undefined, this.glow); return this; }
+  leaf(c, x, y, z, long, wide, line = 0, ry = 0, rx = 0) { this.batch.push(frond(), this.place(x, y, z, rx, ry, 0, wide, long, long), c, line, undefined, this.glow); return this; }
+  ring(c, x, y, z, r, t, line = 0, rx = 0, ry = 0) { this.batch.push(shape('ring' + Math.round(t / r * 50), () => new T.TorusGeometry(1, t / r, 8, 32)), this.place(x, y, z, rx, ry, 0, r, r, r), c, line, undefined, this.glow); return this; }
   rod(c, a, b, r, line = 0, n = 6) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], flat = Math.hypot(dx, dz), l = Math.hypot(flat, dy);
     this.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(dx, dz), 1, Math.atan2(flat, dy)).cyl(c, 0, 0, 0, r, l, line, { n }); return this;
   }
   // Eigene Form, einmalig. inner: andere Farbe für die Rückseite (Tapete)
-  form(geometry, c, x = 0, y = 0, z = 0, ry = 0, line = 0, inner) { this.batch.push(prepare(geometry), this.place(x, y, z, 0, ry, 0, 1, 1, 1), c, line, inner); return this; }
+  form(geometry, c, x = 0, y = 0, z = 0, ry = 0, line = 0, inner) { this.batch.push(prepare(geometry), this.place(x, y, z, 0, ry, 0, 1, 1, 1), c, line, inner, this.glow); return this; }
   // Flächen aus Eckpunkten, gegen den Uhrzeigersinn von außen gesehen
   faces(c, list, line = 0) {
     const a = []; for (const f of list) for (let i = 2; i < f.length; i++) a.push(...f[0], ...f[i - 1], ...f[i]);

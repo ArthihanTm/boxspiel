@@ -5,6 +5,7 @@ const errors = {
   missing: 'This room no longer exists. Is the code right?',
   taken: 'This room is full.',
   full: 'All arenas are taken. Try again in a moment.',
+  elsewhere: 'You joined this room in another tab.',
   expired: 'Your spot is no longer available.',
   offline: 'The game server can’t be reached. You can still play against bots.',
 };
@@ -34,6 +35,7 @@ export function network(on) {
       if (msg.type === 'error') { fail(msg.reason); return; }
       if (msg.type === 'seat') { active = true; retries = 0; remember(msg.token); on.seat(msg.seat); }
       else if (msg.type === 'room') on.room(msg);
+      else if (msg.type === 'paid') on.paid(msg);
       else if (msg.type === 'start') on.start(msg.state, !!msg.late);
       else if (msg.type === 'state') on.state(msg.state, msg.events);
     };
@@ -59,8 +61,8 @@ export function ahead(m, elapsed) {
   const dt = Math.min(.1, Math.max(0, elapsed));
   if (m.phase === 'end') return m;
   const go = o => ({ ...o, x: o.x + o.vx * dt, z: o.z + o.vz * dt, t: (o.t ?? 0) + dt });
-  return { ...m,
-    fighters: m.fighters.map(f => f.alive && !f.far ? { ...f, x: f.x + f.vx * dt, z: f.z + f.vz * dt, y: f.air ? Math.max(0, f.y + f.vy * dt) : f.y,
+  return { ...m, t: m.t + dt, ...(m.walls && { walls: m.walls.map(w => ({ ...w, t: w.t + dt })) }),
+    fighters: m.fighters.map(f => f.alive ? { ...f, x: f.x + f.vx * dt, z: f.z + f.vz * dt, y: f.air ? Math.max(0, f.y + f.vy * dt) : f.y,
       act: f.act && { ...f.act, t: f.act.t + dt }, ch: f.ch && { ...f.ch, t: f.ch.t + dt } } : f),
     shots: m.shots.map(s => ({ ...go(s), y: s.y + s.vy * dt })), saws: m.saws.map(go),
     strikes: m.strikes.map(s => ({ ...s, t: s.t + dt })), zones: m.zones.map(s => ({ ...s, t: s.t + dt })) };

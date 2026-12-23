@@ -8,12 +8,12 @@ import { DRAW } from '../js/royale/things.js';
 import { VIEW } from '../js/royale/map-data.js';
 import { Batch, Pen } from '../js/royale/pen.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
-import { forPlayer, spot, NEAR } from '../js/royale/wire.js';
+import { forPlayer, spot, unpack, NEAR } from '../js/royale/wire.js';
 import { WEAPONS } from '../js/brawl/weapons.js';
 import { makeRng } from '../js/rng.js';
 
 const DT = 1 / 60, none = () => {};
-const crowd = n => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, skin: i % 4, weapon: 5, bot: true }));
+const crowd = n => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, skin: i % 4, bot: true }));
 const run = (m, seconds, input = () => ({ move: [0, 0] })) => {
   const all = [];
   for (let t = 0; t < seconds; t += DT) all.push(...step(m, m.fighters.map((f, i) => input(f, i)), DT));
@@ -210,7 +210,7 @@ test('Ferne Ausgeschiedene behalten im Netz ihren Platz', () => {
   for (const id of [2, 1, 3]) { const f = m.fighters[id]; f.safe = 0; hurt(m, f, 9999, 0, { weapon: 0 }, none); run(m, .1); }
   const state = snapshot(m), at = { id: 0, x: 0, z: 0 };
   for (const f of state.fighters) if (f.id) Object.assign(f, { x: NEAR * 3, z: 0 }); // alle anderen weit weg
-  const seen = forPlayer(state, at);
+  const seen = unpack(JSON.parse(JSON.stringify(forPlayer(state, at))));
   assert.ok(seen.fighters[2].far);
   assert.deepEqual([0, 3, 1, 2].map(id => placement(seen, id).place), [1, 2, 3, 4]);
 });
@@ -273,7 +273,7 @@ test('Jede Waffe aus Truhen trifft auf ihrem üblichen Abstand', () => {
     const ev = run(m, 4, (f, i) => {
       if (i) return { move: [0, 0] };
       const d = Math.hypot(b.x - a.x, b.z - a.z); // hinschauen und im Nahkampf nachrücken
-      return { move: [0, d > Math.max(1.6, gap) ? 1 : 0], yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y - a.y, d), attack: true };
+      return { move: [0, d > Math.max(1.6, gap) ? 1 : 0], yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y - a.y, d), attack: true, scope: true }; // scope: nur das Giraffengewehr kennt es, ohne streut es absichtlich
     });
     assert.ok(ev.some(e => e.type === 'hit' && e.who === b.id), `${WEAPONS[id].name} trifft auf ${gap} m`);
   }
@@ -320,4 +320,28 @@ test('Sprungpilze sind so hoch gezeichnet, wie sie abspringen lassen', () => {
     const pad = MAP.pads.find(p => Math.hypot(p.x - o.x, p.z - o.z) < .1), top = o.y + geometry.boundingBox.max.y;
     assert.ok(Math.abs(top - pad.y) < .15, `Pilz ${top.toFixed(2)}, Absprung ${pad.y}`);
   }
+});
+test('Im Vorbeigehen Aufgesammeltes nimmt einem die bessere Waffe nicht aus der Hand', () => {
+  const m = createRoyale({ players: crowd(2), seed: 7 }); landed(m); stand(m); m.loot.length = 0;
+  const [f] = m.fighters, id = k => WEAPONS.findIndex(w => w.id === k), lay = (weapon, n) => { m.loot.push({ id: 7000 + n, kind: 'gun', weapon, x: f.x, z: f.z, y: f.y }); run(m, .1); };
+  lay(id('laser'), 1); assert.equal(f.weapon, id('laser'), 'besser als die Startwaffe');
+  lay(id('pistol'), 2); assert.equal(f.weapon, id('laser')); assert.ok(f.bag.includes(id('pistol')), 'liegt trotzdem in der Tasche');
+});
+
+test('Suchende Geschosse fliegen auf der Insel nicht durch Häuser', () => {
+  const m = createRoyale({ players: crowd(2), seed: 7 }); landed(m); m.events = false;
+  const [a, b] = m.fighters, box = MAP.boxes.find(o => !o.slab && o.w > 2 && o.d > 2 && o.h - o.y > 4 && !o.rot), x = box.x, y = box.y + .4;
+  Object.assign(a, { x: x - box.w / 2 - 3, z: box.z, y }); Object.assign(b, { x: x + box.w / 2 + 3, z: box.z, y, safe: 0 });
+  m.shots = [{ id: 1, kind: 'bee', by: 0, weapon: 5, x: a.x, y: y + 1, z: a.z, vx: 10, vy: 0, vz: 0, t: 0, life: 9, r: .22, home: 12, dmg: 10, hit: {} }];
+  const far = [], hold = [{ ...a }, { ...b }];
+  for (let i = 0; i < 200 && m.shots.length; i++) { m.fighters.forEach((f, k) => Object.assign(f, { x: hold[k].x, y: hold[k].y, z: hold[k].z, vx: 0, vy: 0, vz: 0 })); step(m, [], DT); if (m.shots[0]) far.push(m.shots[0].x); }
+  assert.equal(m.shots.length, 0); assert.ok(Math.max(...far) < x, 'an der Wand zu Ende');
+});
+
+test('Eigene Werte auf der Insel, die Arena behält ihre. Nichts tötet mit einem Treffer aus vollem Leben.', () => {
+  const i = WEAPONS.findIndex(w => w.id === 'pistol'), dealt = make => { const m = make(), [a, b] = m.fighters; m.phase = 'fight'; Object.assign(b, { safe: 0, chute: false, weapon: i }); Object.assign(a, { weapon: i }); const ev = []; hurt(m, b, 10, a.id, { weapon: i }, (type, d) => ev.push({ type, ...d })); return ev.find(e => e.type === 'hit').dmg / (WEAPONS[i].power * 10); };
+  const arena = dealt(() => createBrawl({ players: crowd(4), events: false })), island = dealt(() => createRoyale({ players: crowd(4), seed: 1 }));
+  assert.ok(Math.abs(island / arena - ARMS[i].power / WEAPONS[i].power) < .02);
+  assert.ok(ARMS[ROYALE.start].power < WEAPONS[ROYALE.start].power, 'die Startaxt ist auf der Insel schwächer');
+  for (const k of chestWeapons()) assert.ok(ARMS[k].atk.dmg * ARMS[k].power < 190, `${WEAPONS[k].name}: ${ARMS[k].atk.dmg * ARMS[k].power}`);
 });

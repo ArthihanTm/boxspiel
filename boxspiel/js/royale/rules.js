@@ -5,7 +5,7 @@ import { createBrawl, wound, hurt, full, groundAt } from '../brawl/sim.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { makeRng } from '../rng.js';
 import { ROYALE_PLACE } from './place.js';
-import { inChests } from './arms.js';
+import { canStart, inChests } from './arms.js';
 import { pushOut } from './map.js';
 
 const MAP = ROYALE_PLACE.map, TAU = Math.PI * 2;
@@ -18,7 +18,7 @@ export const ROYALE = {
   glide: 23,       // Fluggeschwindigkeit am Schirm
   fall: 10,        // Sinkgeschwindigkeit am Schirm
   reach: 2.4,      // so nah muss man an Truhe oder Beute stehen
-  start: WEAPONS.findIndex(w => w.id === 'wood'),
+  start: WEAPONS.findIndex(w => w.id === 'wood'), // ohne eigene Startwaffe
 };
 // Zone: Wartezeit, dann Schrumpfen auf Radius r. dps ist der Schaden außerhalb.
 export const STAGES = [ // bis 6:00 bleibt Platz für Respawns, danach wird es Schritt für Schritt eng
@@ -64,7 +64,8 @@ export const hotspot = roll => MAP.pois[roll % MAP.pois.length];
 export const skyOf = roll => ['day', 'sunset', 'day', 'toxic', 'night', 'candy'][Math.floor(roll / 7) % 6];
 
 export function createRoyale({ players, seed = 1 }) {
-  const m = createBrawl({ players, mode: 'ffa', end: 'goal', goal: 100, seed, perks: false, events: true, respawn: ROYALE.back, seats: ROYALE.seats, place: ROYALE_PLACE });
+  players = players.map(p => ({ ...p, weapon: canStart(p.weapon) ? p.weapon : ROYALE.start })); // damit fängt jedes Leben an
+  const m = createBrawl({ players, mode: 'ffa', end: 'goal', goal: 100, seed, events: true, respawn: ROYALE.back, seats: ROYALE.seats, place: ROYALE_PLACE });
   const rng = m.rng, line = rng() * TAU, side = (rng() - .5) * 160;
   m.phase = 'fight'; m.royale = true; m.rules = RULES; m.wait = 50 + rng() * 20;
   m.loot = []; m.roll = 1 + Math.floor(rng() * 1e6); m.opened = [...missing(m.roll)]; m.lootId = 1; m.drops = []; m.supply = SUPPLY.first + rng() * 15;
@@ -77,13 +78,14 @@ export function createRoyale({ players, seed = 1 }) {
     const k = (i / Math.max(1, n - 1) - .5) * 400, cx = Math.cos(line) * side, cz = -Math.sin(line) * side;
     Object.assign(f, { x: cx + Math.sin(line) * k, z: cz + Math.cos(line) * k, y: ROYALE.height + (i % 3) * 1.5, vx: 0, vy: 0, vz: 0, air: true, yaw: 0 });
     f.yaw = Math.atan2(-f.x, -f.z); // Blick zur Mitte der Insel
-    arm(f); f.chute = true; f.safe = 0;
+    f.start = f.weapon; arm(f); f.chute = true; f.safe = 0;
   });
   return m;
 }
 // Wegpunkte unter freiem Himmel
 const OPEN = MAP.nav.nodes.filter(n => Math.abs(n[2] - ROYALE_PLACE.base(n[0], n[1])) < .1 && ROYALE_PLACE.ground(n[0], n[1], 999) - n[2] < .1);
-const arm = f => { f.bag = [ROYALE.start, -1, -1]; f.slot = 0; f.weapon = ROYALE.start; f.armor = 0; f.home = null; f.pick = null; f.kit = { snack: 0, feast: 0, shard: 0, plate: 0 }; f.sip = f.want = null; };
+// own: Platz der Startwaffe. Sie bleibt beim Tod in der Tasche, solange man sie nicht selbst weggelegt hat.
+const arm = f => { f.bag = [f.start, -1, -1]; f.own = f.slot = 0; f.weapon = f.start; f.armor = 0; f.home = null; f.pick = null; f.kit = { snack: 0, feast: 0, shard: 0, plate: 0 }; f.sip = f.want = null; };
 
 // Nächstes Ziel der Zone: kleiner Kreis ganz im aktuellen, auf dem Weg zum letzten Kreis
 function aim(m, stage) {
@@ -127,14 +129,24 @@ function openSupply(m, f, d, emit) {
   drop(m, 'feast', d.x, d.z, d.y); drop(m, 'plate', d.x, d.z, d.y); drop(m, 'shard', d.x, d.z, d.y, { n: 2 });
   emit('crate', { who: f.id, x: d.x, y: d.y, z: d.z });
 }
-const near = (f, p, reach = ROYALE.reach) => Math.hypot(p.x - f.x, p.z - f.z) < reach && Math.abs((p.y ?? 0) - f.y) < 1.6;
+// Läuft je Kämpfer und Bild über die ganze Beute, darum erst der billige Vergleich
+const near = (f, p, reach = ROYALE.reach) => { const x = p.x - f.x, z = p.z - f.z; return x < reach && x > -reach && z < reach && z > -reach && Math.hypot(x, z) < reach && Math.abs((p.y ?? 0) - f.y) < 1.6; };
 
+// Ein Nachzügler übernimmt einen Bot. Seine Startwaffe liegt da, wo die des Bots war, und kommt nach jedem Tod wieder.
+export function adoptStart(f, weapon) {
+  f.start = canStart(weapon) ? weapon : ROYALE.start;
+  if (f.own < 0 || !f.alive || f.bag.includes(f.start)) return;
+  if (f.weapon === f.bag[f.own] && f.slot === f.own) Object.assign(f, { weapon: f.start, act: null, ch: null });
+  f.bag[f.own] = f.start;
+}
+const tierOf = i => i === ROYALE.start ? -1 : Object.keys(RARITY).indexOf(WEAPONS[i].rarity);
 // Waffe in einen Platz legen. Ist keiner frei, fliegt die aktuelle raus.
-function take(m, f, item, emit) {
+// auto: im Vorbeigehen aufgesammelt, dann bleibt eine bessere Waffe in der Hand
+function take(m, f, item, emit, auto = false) {
   let slot = f.bag.indexOf(-1);
-  if (slot < 0) { slot = f.slot; drop(m, 'gun', f.x, f.z, f.y, { weapon: f.bag[slot] }); }
+  if (slot < 0) { slot = f.slot; if (slot === f.own) f.own = -1; drop(m, 'gun', f.x, f.z, f.y, { weapon: f.bag[slot] }); }
   f.bag[slot] = item.weapon; m.loot = m.loot.filter(l => l !== item);
-  switchTo(f, slot);
+  if (!auto || tierOf(item.weapon) > tierOf(f.weapon)) switchTo(f, slot);
   emit('loot', { who: f.id, kind: 'gun', weapon: item.weapon });
 }
 function switchTo(f, slot) {
@@ -168,8 +180,9 @@ function glide(m, f, input, dt, emit) {
   const speed = (dive ? ROYALE.glide * .6 : ROYALE.glide) / n, s = Math.sin(f.yaw), c = Math.cos(f.yaw);
   const tx = (-c * side + s * ahead) * speed, tz = (s * side + c * ahead) * speed, k = 1 - Math.exp(-2.5 * dt);
   f.vx += (tx - f.vx) * k; f.vz += (tz - f.vz) * k; f.vy = -(dive ? ROYALE.fall * 2.4 : ROYALE.fall);
-  f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.air = true;
-  ROYALE_PLACE.push(f);
+  const from = f.y; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.air = true;
+  // Von der alten Höhe aus: im Sturzflug fällt man in einem Schritt tiefer, als ein schräges Dach dick ist
+  f.y = Math.max(f.y, groundAt(f.x, f.z, from)); ROYALE_PLACE.push(f);
   const ground = groundAt(f.x, f.z, f.y);
   if (f.y <= ground) {
     Object.assign(f, { y: ground, vy: 0, air: false, chute: false, safe: Math.max(f.safe, 2.5) }); // kurz geschützt nach der Landung
@@ -202,12 +215,13 @@ export const RULES = {
   // true heißt: der Kämpfer schwebt noch und tut sonst nichts
   act(m, f, input, dt, emit) {
     f.useCd = Math.max(0, (f.useCd ?? 0) - dt);
+    if (f.chute && f.giant) f.giant += dt; // Final Form zählt erst ab der Landung
     if (f.chute) { glide(m, f, input, dt, emit); return true; }
     // Sprungpilze und Trampoline schleudern hoch
     if (f.vy <= .5) for (const p of MAP.pads) if (Math.abs(p.x - f.x) < 5 && Math.hypot(p.x - f.x, p.z - f.z) < p.r + .5 && f.y > p.y - 1.1 && f.y < p.y + .4) { f.y = Math.max(f.y, p.y + .05); f.vy = p.power; f.air = true; f.jumped = .2; emit('bounce', { who: f.id, x: p.x, y: p.y, z: p.z }); break; }
     if (input.slot < 3) switchTo(f, input.slot);
     consume(m, f, input, dt, emit);
-    for (const l of [...m.loot]) {
+    for (const l of m.loot) { // Aufheben ersetzt die Liste, ändert sie nicht
       if (!near(f, l, 1.4)) continue;
       const it = ITEMS[l.kind];
       if (it) { // so viel einstecken, wie noch in die Tasche passt
@@ -215,7 +229,7 @@ export const RULES = {
         f.kit[l.kind] += n; l.n = (l.n ?? 1) - n; if (!l.n) m.loot = m.loot.filter(o => o !== l);
         emit('loot', { who: f.id, kind: l.kind, n });
       }
-      else if (l.kind === 'gun' && f.bag.includes(-1) && !f.bag.includes(l.weapon)) take(m, f, l, emit);
+      else if (l.kind === 'gun' && f.bag.includes(-1) && !f.bag.includes(l.weapon)) take(m, f, l, emit, true);
     }
     if (!input.use || f.useCd) return false;
     f.useCd = .35;
@@ -227,7 +241,7 @@ export const RULES = {
     return false;
   },
   died(m, f, a, e) {
-    for (const w of f.bag ?? []) if (w >= 0 && w !== ROYALE.start) drop(m, 'gun', f.x, f.z, f.y, { weapon: w });
+    for (const [i, w] of (f.bag ?? []).entries()) if (w >= 0 && i !== f.own) drop(m, 'gun', f.x, f.z, f.y, { weapon: w });
     if (f.armor > 0) drop(m, 'shard', f.x, f.z, f.y);
     for (const [kind, n] of Object.entries(f.kit ?? {})) if (n) drop(m, kind, f.x, f.z, f.y, { n });
     f.chute = false; f.armor = 0; f.kit = { snack: 0, feast: 0, shard: 0, plate: 0 }; f.sip = f.want = null;

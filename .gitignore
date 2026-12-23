@@ -5,3 +5,7 @@ Thumbs.db
 .vercel/
 boxspiel/dist/
 boxspiel/debug.log
+boxspiel/.data/
+.env
+.env.*
+!.env.example

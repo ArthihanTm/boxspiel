@@ -1,0 +1,302 @@
+{
+ "ffa 0": {
+  "hash": "26e8adf327c1e756ff2434df",
+  "kills": [
+   5,
+   13,
+   4,
+   1
+  ],
+  "hits": 169,
+  "abilities": 13,
+  "ults": 18
+ },
+ "ffa 1": {
+  "hash": "3958541fc43e2cdf22b268bb",
+  "kills": [
+   2,
+   11,
+   2,
+   5
+  ],
+  "hits": 201,
+  "abilities": 10,
+  "ults": 15
+ },
+ "ffa 2": {
+  "hash": "4227d75997abf181efdd9bfb",
+  "kills": [
+   9,
+   6,
+   3,
+   5
+  ],
+  "hits": 156,
+  "abilities": 8,
+  "ults": 17
+ },
+ "ffa 3": {
+  "hash": "e8ea8cd3d0ac1c50ea403266",
+  "kills": [
+   1,
+   9,
+   7,
+   3
+  ],
+  "hits": 161,
+  "abilities": 14,
+  "ults": 17
+ },
+ "ffa 4": {
+  "hash": "be6d7279fdb2b4b799457c67",
+  "kills": [
+   5,
+   6,
+   8,
+   2
+  ],
+  "hits": 214,
+  "abilities": 7,
+  "ults": 18
+ },
+ "ffa 5": {
+  "hash": "b8c1899c5dcee2ee4bc8bdce",
+  "kills": [
+   6,
+   2,
+   8,
+   5
+  ],
+  "hits": 229,
+  "abilities": 14,
+  "ults": 15
+ },
+ "ffa 6": {
+  "hash": "98c30bdcd07aa199d97977af",
+  "kills": [
+   3,
+   4,
+   11,
+   3
+  ],
+  "hits": 115,
+  "abilities": 13,
+  "ults": 16
+ },
+ "ffa 7": {
+  "hash": "b9f2f70c9d5bc373df6e345a",
+  "kills": [
+   0,
+   13,
+   3,
+   5
+  ],
+  "hits": 145,
+  "abilities": 11,
+  "ults": 14
+ },
+ "ffa 8": {
+  "hash": "9751d5c68681f8d91397cda7",
+  "kills": [
+   5,
+   3,
+   7,
+   4
+  ],
+  "hits": 143,
+  "abilities": 9,
+  "ults": 17
+ },
+ "ffa 9": {
+  "hash": "947da76ae0173838b0e1c79b",
+  "kills": [
+   2,
+   6,
+   10,
+   4
+  ],
+  "hits": 179,
+  "abilities": 9,
+  "ults": 16
+ },
+ "team 0": {
+  "hash": "e5a047ce6fb49aabd64afa98",
+  "kills": [
+   9,
+   5,
+   1,
+   4
+  ],
+  "hits": 133,
+  "abilities": 13,
+  "ults": 12
+ },
+ "team 1": {
+  "hash": "f06b2dff62830c7d4725f3b3",
+  "kills": [
+   3,
+   3,
+   4,
+   7
+  ],
+  "hits": 86,
+  "abilities": 13,
+  "ults": 8
+ },
+ "team 2": {
+  "hash": "8b352a12ba951441e24e6fcb",
+  "kills": [
+   3,
+   1,
+   7,
+   5
+  ],
+  "hits": 93,
+  "abilities": 8,
+  "ults": 7
+ },
+ "crown 0": {
+  "hash": "2d1e85f9f85839ea78515057",
+  "kills": [
+   8,
+   6,
+   1,
+   6
+  ],
+  "hits": 182,
+  "abilities": 15,
+  "ults": 9
+ },
+ "crown 1": {
+  "hash": "5cbc06cb2ff7e8ac1eef652d",
+  "kills": [
+   6,
+   2,
+   11,
+   1
+  ],
+  "hits": 167,
+  "abilities": 11,
+  "ults": 9
+ },
+ "crown 2": {
+  "hash": "1ca9ac3cd20da0c154a321a8",
+  "kills": [
+   3,
+   7,
+   11,
+   1
+  ],
+  "hits": 169,
+  "abilities": 8,
+  "ults": 11
+ },
+ "lives 0": {
+  "hash": "c1ae6e5b24fbf0b80189bc78",
+  "kills": [
+   1,
+   3,
+   4,
+   3
+  ],
+  "hits": 68,
+  "abilities": 7,
+  "ults": 3
+ },
+ "lives 1": {
+  "hash": "c11a849834529d312dc0b110",
+  "kills": [
+   3,
+   0,
+   5,
+   3
+  ],
+  "hits": 90,
+  "abilities": 10,
+  "ults": 3
+ },
+ "lives 2": {
+  "hash": "28331a60ebfbed7df51a8057",
+  "kills": [
+   0,
+   2,
+   7,
+   2
+  ],
+  "hits": 60,
+  "abilities": 3,
+  "ults": 6
+ },
+ "ladder": {
+  "hash": "7726c22393bef35ace1f9944",
+  "kills": [
+   6,
+   7,
+   5,
+   3
+  ],
+  "hits": 124,
+  "abilities": 21,
+  "ults": 10
+ },
+ "perks 0": {
+  "hash": "67fd300a1e420b5ba88e7916",
+  "kills": [
+   5,
+   1,
+   8,
+   3
+  ],
+  "hits": 201,
+  "abilities": 14,
+  "ults": 17
+ },
+ "perks 1": {
+  "hash": "2a7be6b806879bcaa47a4d0a",
+  "kills": [
+   1,
+   12,
+   2,
+   7
+  ],
+  "hits": 122,
+  "abilities": 12,
+  "ults": 20
+ },
+ "perks 2": {
+  "hash": "d3fdc0d70ae4a1c896ac59c2",
+  "kills": [
+   4,
+   4,
+   7,
+   6
+  ],
+  "hits": 266,
+  "abilities": 11,
+  "ults": 18
+ },
+ "perks 3": {
+  "hash": "6d93d6a870754ed3d98afeee",
+  "kills": [
+   9,
+   4,
+   8,
+   3
+  ],
+  "hits": 171,
+  "abilities": 9,
+  "ults": 17
+ },
+ "leben und respawn": {
+  "hash": "e66c95fdb7d127e2da5d69f1",
+  "kills": [
+   5,
+   8,
+   13,
+   5
+  ],
+  "hits": 216,
+  "abilities": 19,
+  "ults": 9
+ }
+}

@@ -4,6 +4,9 @@
 // node tools/arena.js [Kämpfe] --fighters -> Siege und Kills je Figur, jede mit zufälligen Waffen
 // node tools/arena.js [Kämpfe] --perks [Stufe] -> was ein Perk dem bringt, der ihn als Einziger trägt
 import { readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { fileURLToPath } from 'node:url';
 import { createBrawl, step } from '../js/brawl/sim.js';
 import { createBot } from '../js/brawl/bots.js';
 import { makeRng } from '../js/rng.js';
@@ -29,19 +32,25 @@ function measure(offset) {
   }
   return { mean: kills / N / 4, stat, line: `${(kills / time * 60).toFixed(1)} Tode/min, ${(env / kills * 100).toFixed(0)}% durch Umgebung, ${(parts / kills).toFixed(2)} Teile je Tod` };
 }
-// Alle vier Figuren gegeneinander. Jede Waffengruppe wird viermal gespielt, reihum verteilt, damit nur die Figur zählt.
-function fighters(offset) {
+// Alle Figuren gegeneinander. Jede Waffengruppe wird achtmal gespielt, reihum verteilt, damit nur die Figur zählt.
+function fighters(offset, N) {
   const stat = BOXERS.map(() => ({ k: 0, d: 0, win: 0 })), rng = makeRng(offset); let n = 0;
   for (let s = 0; s < N; s++) {
-    const guns = [...WEAPONS.keys()].sort(() => rng() - .5).slice(0, 4);
-    for (let turn = 0; turn < 4; turn++) {
-      const m = createBrawl({ players: guns.map((weapon, i) => ({ name: '', weapon, skin: (i + turn) % 4 })), end: 'time', time: 120, seed: offset + s }), bots = guns.map((_, i) => createBot(s % 2 ? 'schwer' : 'mittel', offset + s * 7 + i)); n++;
+    const guns = [...WEAPONS.keys()].sort(() => rng() - .5).slice(0, 4), all = [...BOXERS.keys()].sort(() => rng() - .5);
+    for (let turn = 0; turn < all.length; turn++) {
+      const m = createBrawl({ players: guns.map((weapon, i) => ({ name: '', weapon, skin: all[(i + turn) % all.length] })), end: 'time', time: 120, seed: offset + s }), bots = guns.map((_, i) => createBot(s % 2 ? 'schwer' : 'mittel', offset + s * 7 + i)); n++;
       while (m.phase !== 'end') step(m, bots.map((b, i) => b(m, i, DT)), DT);
       for (const f of m.fighters) { const t = stat[f.skin]; t.k += f.kills; t.d += f.deaths; if (m.result.winners.includes(f.id)) t.win += 1 / m.result.winners.length; }
     }
   }
-  const mean = stat.reduce((a, t) => a + t.k, 0) / 4;
-  stat.forEach((t, i) => console.log(BOXERS[i].name.padEnd(6), `Siege ${(t.win / n * 100).toFixed(1)}%  Kills ${(t.k / mean * 100).toFixed(0)}%  Kills je Tod ${(t.k / t.d).toFixed(2)}`));
+  return { stat, n };
+}
+async function fighterTable() { // auf mehrere Kerne verteilt
+  const cores = Math.max(1, Math.min(8, availableParallelism() - 2)), size = Math.ceil(N / cores);
+  const all = await Promise.all(Array.from({ length: cores }, (_, i) => new Promise((done, fail) => new Worker(fileURLToPath(import.meta.url), { workerData: { offset: 7e5 + i * size, size } }).once('message', done).once('error', fail))));
+  const n = all.reduce((a, p) => a + p.n, 0), stat = BOXERS.map((_, i) => all.reduce((a, { stat: [...s] }) => ({ k: a.k + s[i].k, d: a.d + s[i].d, win: a.win + s[i].win }), { k: 0, d: 0, win: 0 }));
+  const mean = stat.reduce((a, t) => a + t.k, 0) / stat.length, games = n * 4 / stat.length;
+  stat.forEach((t, i) => console.log(BOXERS[i].name.padEnd(7), `Siege ${(t.win / games * 100).toFixed(1)}%  Kills ${(t.k / mean * 100).toFixed(0)}%  Kills je Tod ${(t.k / t.d).toFixed(2)}`));
 }
 // Derselbe Kampf mit und ohne Perk. 25% Siege sind ausgeglichen.
 function perks(offset) {
@@ -59,8 +68,9 @@ function perks(offset) {
     console.log(spec.rarity.padEnd(10), spec.name.padEnd(18), `Siege ${(win / N * 100).toFixed(1)}%  Kills ${(k / all * 100).toFixed(0)}%  Kills je Tod ${(k / d).toFixed(2)}`);
   }
 }
+if (!isMainThread) { parentPort.postMessage(fighters(workerData.offset, workerData.size)); process.exit(); }
 if (process.argv.includes('--perks')) { perks(9e5); process.exit(); }
-if (process.argv.includes('--fighters')) { fighters(7e5); process.exit(); }
+if (process.argv.includes('--fighters')) { await fighterTable(); process.exit(); }
 if (tune) for (let r = 0; r < 7; r++) {
   const { stat } = measure(r * N + 1e5);
   WEAPONS.forEach((w, i) => { if (process.env.ONLY && !process.env.ONLY.split(',').includes(w.id)) return; w.power *= Math.exp(.06 * (logit(AIM[w.rarity]) - logit(Math.min(.9, Math.max(.02, stat[i].win / stat[i].n))))); });

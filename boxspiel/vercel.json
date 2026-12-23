@@ -4,5 +4,6 @@
   "outputDirectory": "dist",
   "regions": ["fra1"],
   "redirects": [{ "source": "/boxen.html", "destination": "/", "permanent": false }],
-  "functions": { "api/arena.js": { "maxDuration": 300 } }
+  "rewrites": [{ "source": "/api/:area(auth|game|pay)/:path*", "destination": "/api/web" }],
+  "functions": { "api/arena.js": { "maxDuration": 300 }, "api/web.js": { "maxDuration": 30 } }
 }

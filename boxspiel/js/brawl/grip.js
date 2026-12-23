@@ -5,7 +5,7 @@ import { V, clamp, lerp } from '../art.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), offset = V(), side = V(), cross = V();
 const ease = x => x * x * (3 - 2 * x);
-export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan', 'goose', 'moon', 'cactus', 'magnet', 'zombie']);
+export const OVERHEAD = new Set(['axe', 'hammer', 'hook', 'wood', 'pan', 'goose', 'moon', 'cactus', 'magnet', 'zombie', 'cuckoo', 'paint']);
 export const THRUST = new Set(['lance', 'plunger', 'shark', 'trident', 'jack', 'roo']); // werden nach vorne gestoßen
 export const LONG = new Set(['axe', 'wood', 'hammer']);
 const grips = {
@@ -44,6 +44,16 @@ const grips = {
   snow:    { palm: [0, -.2, .02], brace: [0, -.15, .42], tip: [0, .02, .7] },
   icecream: { palm: [0, -.18, .055], brace: [0, -.18, .54], tip: [0, .08, .82] },
   scythe:  { palm: [.02, .3, 0], brace: [0, -.16, 0] },
+  giraffe: { palm: [0, -.15, -.09], brace: [0, -.15, .3], tip: [0, .03, 1.19] },
+  pogo:    { palm: [0, .02, 0], bar: [.2, -.04, 0] }, // bar: beide Enden des Lenkers
+  piggy:   { palm: [0, .02, 0] },
+  cement:  { palm: [0, -.19, -.07], brace: [0, -.21, .38], tip: [0, .1, .6] },
+  washer:  { palm: [-.16, -.19, .1], brace: [.16, -.19, .22], tip: [0, .02, .42] },
+  bungee:  { palm: [0, .02, 0] },
+  paint:   { palm: [0, .02, 0] },
+  plane:   { palm: [0, 0, 0], tip: [0, .16, .62] },
+  remote:  { palm: [0, -.09, .01], tip: [0, .035, .37] },
+  cuckoo:  { palm: [0, 0, 0] },
 };
 export const GUNS = new Set(Object.keys(grips).filter(id => grips[id].tip));
 export const braced = id => !!grips[id]?.brace;
@@ -65,6 +75,11 @@ const upright = {
   pan:     [.475, 1.08, .39, 1.04, .3],
   cactus:  [.55, 1.04, .39, .94, .24],
   mirror:  [.51, 1.02, .39, .99, .32],
+  pogo:    [.53, .98, .39, .96, .3],
+  piggy:   [.53, 1.02, .39, 1, .3],
+  bungee:  [.5, 1, .39, 1, .2],
+  paint:   [.55, 1, .39, 1, .25],
+  cuckoo:  [.54, 1, .39, 1, .3],
 };
 // Zweihändig vor der Brust oder mit dem Lauf nach oben neben der Schulter.
 //                     Seite  Höhe  Vorne  Größe  Richtung (horizontal, vertikal)
@@ -90,11 +105,16 @@ const carry = {
   gnome:   [.3, .91, .43, .98, 1.02, .1],
   flame:   [.31, .93, .43, 1, 1.23, .19],
   saw:     [.32, .94, .41, .9, .83, .5],
+  giraffe: [.3, .92, .43, .92, 1.15, .22],
+  cement:  [.3, .95, .46, .95, 1.1, .1],
+  washer:  [.19, .97, .43, 1, .3, .03],
+  plane:   [.46, 1.12, .42, 1.05, -.2, .25],
+  remote:  [.43, 1.12, .43, 1.2, -.3, .42],
 };
 export function restingAngle(id) {
   if (id === 'mower') return .69;
   if (id === 'scythe') return -.36;
-  if (id === 'voodoo' || id === 'bowling') return .18;
+  if (id === 'voodoo' || id === 'bowling' || id === 'washer') return .18;
   if (id === 'axe' || id === 'hammer' || id === 'moon') return -.75;
   if (GUNS.has(id) && braced(id)) return id === 'saw' ? .22 : .38;
   if (id === 'shield' || id === 'pizza') return -.44;
@@ -207,6 +227,13 @@ export function reap(k, u, hand, dir, on) {
   return { angle: k * angle, twist: k * lerp(.45, -.95, u) * on };
 }
 
+// Pogostab in der Luft: Lenker vor der Brust, der Stab zeigt nach unten. ride läuft von 0 (am Boden) bis 1.
+export function riding(ride, hand, dir, x, y, z) {
+  hand.lerp(offset.set(x, y, z), ride); dir.normalize().lerp(offset.set(0, -1, .07), ride); if (dir.lengthSq() < .04) dir.z += .3;
+}
+// Das Sparschwein wächst mit jedem Treffer
+export const stuffed = f => 1 + .055 * (f.pig ?? 0);
+
 // Die Fläche am Hammer und beide Axtschneiden sind entlang +X modelliert.
 // Erst um den Stiel drehen, dann mit dem Stiel durch den Schlagbogen führen.
 export function hold(model, id, hand, dir, scale, tilt = 0, turn = 0, edge = null, paw = -1) {
@@ -229,7 +256,7 @@ export function hold(model, id, hand, dir, scale, tilt = 0, turn = 0, edge = nul
 }
 
 export function support(model, id, out, side) {
-  out.fromArray(grips[id].brace);
+  out.fromArray(grips[id].bar ?? grips[id].brace);
   out.x *= side;
   return out.multiply(model.scale).applyQuaternion(model.quaternion).add(model.position);
 }
