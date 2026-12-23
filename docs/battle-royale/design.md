@@ -9,7 +9,7 @@ Rampaws soll neben der Arena einen großen Modus bekommen: viele Spieler, eine I
 - 25 Spieler pro Runde. Die Schnellsuche funktioniert wie in der Arena; nach etwa 30 Sekunden füllen Bots die leeren Plätze.
 - Solo-Runde gegen 24 Bots.
 - Absprung mit Gleiten; mit Sprint stürzt man schneller.
-- Alle starten mit der Holzaxt. Truhen geben eine von 33 Waffen (seltener Stufe für Stufe), dazu Snacks (Heilung) und Schildstücke. Es gibt 3 Waffenplätze.
+- Alle starten mit der Holzaxt. Truhen geben eine von 36 Waffen (seltener Stufe für Stufe), dazu Snacks (Heilung) und Schildstücke. Es gibt 3 Waffenplätze.
 - 200 HP plus bis zu 100 Schild.
 - Bis 6:00 kommt man nach dem Tod nach 5 Sekunden aus der Luft zurück, ohne Beute. Danach ist jeder Tod endgültig, und Ausgeschiedene schauen anderen zu.
 - Die Zone schrumpft in 6 Stufen; eine Runde dauert etwa 8 bis 10 Minuten.
@@ -57,6 +57,13 @@ Die erste Map, Knockout Cay von ChatGPT (nach `map-prompt.md`), ist damit abgel�
 
 - Schusswaffen reichen weiter (Pistole 46 m, Laser 72 m) und verlieren ab halber Reichweite Schaden. Geschosse fliegen schneller.
 - `power` ist die Stärke auf der Insel. Sie ist aus vollen Runden mit 25 Bots eingestellt: seltenere Waffen gewinnen etwas öfter, keine tötet mit einem Treffer aus vollem Leben.
+- `node tools/royale.js` misst das nach: jeder Bot behält eine feste Waffe, gezählt werden Siege und mittlerer Platz.
+- Das Giraffengewehr dreht die Abschwächung um: 49 Schaden aus der Nähe, 84 ab 60 m, Reichweite 150 m, ein Schuss alle 3 s. Mit den Startwerten 70 bis 120 und 1,8 s gewann es in Bot-Runden rund ein Viertel aller Spiele. Kein Schuss kostet mehr als 199 Leben. Auch Nahkämpfer bekommen den vollen Schaden ab. Das Zielfernrohr ist ein eigenes gehaltenes Eingabebit (512), der lange Hals hebt Blick und Schüsse um bis zu 15 m, unter einem Dach nur bis zur Decke.
+- Bots ab Mittel nutzen das Giraffengewehr bis 60 m, zielen mit Reaktionszeit und schießen auch daneben.
+- Mauern des Betonmischers liegen in `m.walls` und über der Karte (`js/brawl/walls.js`): Laufen, Schüsse, Sicht, Kamera und Bots fragen dieselbe Stelle. Vor dem Bauen prüft `works-skills.js`, dass niemand eingemauert, keine Truhe verdeckt und kein letzter Ausgang verbaut wird. Höchstens zwei je Spieler.
+- Den Papierflieger fliegt der Server, der Client schickt nur Blick und Knöpfe. Solange er fliegt, zählt sein Ort als Mitte der Sicht (`seatOf`), auch dafür, was in die Nachricht kommt. Über das Meer hinaus kann er niemanden tragen.
+- Schaum und Tarnung gelten auch für Bots: `noticed` in `gadget-skills.js` liefert nur, wen man sehen kann.
+- Der Takt der Kuckucksuhr wird mit der Verzögerung des Spielers (`m.delay`) zurückgerechnet.
 - Nahkämpfer schlagen etwas weiter, springen beim Schlag nach vorn, laufen schneller und halten Beschuss besser aus (`STRIDE`, `TOUGH`).
 - Pfanne, Pömpel, Schild, Kaktus und Magnet werfen etwas, statt zuzuschlagen.
 - Ultimates, die in der Arena alle treffen, wirken hier nur im Umkreis von 24 m.

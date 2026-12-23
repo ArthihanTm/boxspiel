@@ -273,7 +273,7 @@ test('Jede Waffe aus Truhen trifft auf ihrem üblichen Abstand', () => {
     const ev = run(m, 4, (f, i) => {
       if (i) return { move: [0, 0] };
       const d = Math.hypot(b.x - a.x, b.z - a.z); // hinschauen und im Nahkampf nachrücken
-      return { move: [0, d > Math.max(1.6, gap) ? 1 : 0], yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y - a.y, d), attack: true };
+      return { move: [0, d > Math.max(1.6, gap) ? 1 : 0], yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y - a.y, d), attack: true, scope: true }; // scope: nur das Giraffengewehr kennt es, ohne streut es absichtlich
     });
     assert.ok(ev.some(e => e.type === 'hit' && e.who === b.id), `${WEAPONS[id].name} trifft auf ${gap} m`);
   }

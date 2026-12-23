@@ -21,15 +21,23 @@ const BLANK = {
   act: null, ch: null, air: false, jumped: 0, sprint: false, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0, streak: 0, multi: 0, multiT: 0, hitBy: -1, hitT: 0, tauntCd: 0,
   slot: 0, armor: 0, want: null, sip: null, chute: false, useCd: 0, dry: 0,
 };
-const SELF = new Set(['bag', 'kit', 'slot', 'want', 'useCd', 'dry', 'foe', 'pick', 'home', 'st', 'cd', 'tauntCd', 'wait', 'jumped', 'multiT']); // geht nur einen selbst etwas an
+const SELF = new Set(['bag', 'kit', 'slot', 'want', 'useCd', 'dry', 'foe', 'pick', 'home', 'st', 'cd', 'tauntCd', 'wait', 'jumped', 'multiT', 'latch', 'spring', 'top', 'bouncy', 'pigT', 'cash', 'tab', 'seen', 'socks', 'sockT', 'fly']); // geht nur einen selbst etwas an
 const PLACE = new Set(['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'hp', 'ult']);
 
-const own = f => Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'team' && v !== BLANK[k]));
-const close = f => Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'team' && !SELF.has(k) && v !== BLANK[k]).map(([k, v]) => [k, PLACE.has(k) ? cents(v) : v]).filter(([k, v]) => v !== BLANK[k]));
-const FAR = ['id', 'name', 'skin', 'weapon', 'bot', 'alive', 'out', 'outAt', 'gone', 'chute', 'kills', 'score', 'air', 'sprint', 'lost', 'giant', 'tiny', 'stun', 'max'];
+const own = f => Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'team' && v !== BLANK[k]).map(([k, v]) => [k, MINE[k] ? MINE[k](v) : v]));
+const close = f => Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'team' && !SELF.has(k) && v !== BLANK[k]).map(([k, v]) => [k, PLACE.has(k) ? cents(v) : BRIEF[k] ? BRIEF[k](v) : v]).filter(([k, v]) => v !== BLANK[k] && v !== undefined));
+const FAR = ['id', 'name', 'skin', 'weapon', 'bot', 'alive', 'out', 'outAt', 'gone', 'chute', 'kills', 'score', 'air', 'sprint', 'lost', 'giant', 'tiny', 'stun', 'max', 'scope', 'small', 'mute'];
+const neck = n => ({ h: tenths(n.h) }); // vom langen Hals zählt für andere nur die Höhe
+// Was andere von einem Zustand sehen müssen, und mehr nicht
+const MINE = { alarm: a => ({ t: tenths(a.t) }), seen: s => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, tenths(v)])) }; // auch einem selbst genügt das
+const BRIEF = { neck, small: v => v && tenths(v) || v, mute: v => v && tenths(v) || v, stuck: v => v && tenths(v) || v, camo: c => c.on ? { on: true } : undefined, mask: k => ({ t: tenths(k.t), skin: k.skin }), alarm: a => ({ t: tenths(a.t) }), carry: c => ({ id: c.id, by: c.by }),
+  snap: s => ({ x: tenths(s.x), y: tenths(s.y), z: tenths(s.z), t: tenths(s.t) }), tow: w => ({ to: w.to, t: tenths(w.t), ...(w.to === undefined && { x: tenths(w.x), y: tenths(w.y), z: tenths(w.z) }) }) };
 function far(f) {
   const o = { far: 1, x: tenths(f.x), y: cents(f.y), z: tenths(f.z), yaw: tenths(f.yaw) };
   for (const k of FAR) if (f[k] !== undefined && f[k] !== BLANK[k]) o[k] = f[k];
+  if (f.neck) o.neck = neck(f.neck);
+  if (f.mask) o.mask = BRIEF.mask(f.mask);
+  if (f.camo?.on) o.camo = { on: true };
   if (!f.alive) return o;
   for (const k of ['vx', 'vy', 'vz', 'pitch']) if (tenths(f[k])) o[k] = tenths(f[k]);
   o.hp = Math.ceil(f.hp / (f.max ?? 200) * 4) / 4 * (f.max ?? 200); // nur in Vierteln
@@ -48,8 +56,10 @@ const listed = text => [...text].flatMap((c, i) => { const n = parseInt(c, 16); 
 let known = { roll: null, list: [] };
 const absent = roll => { if (known.roll !== roll) known = { roll, list: [...missing(roll)] }; return known.list; };
 
-const UNSEEN = new Set(['hit', 'dmg', 'gore', 'knock', 'boom', 'pierce', 'burn', 'curse', 'dps', 'weapon', 'again', 'bounce', 'grav', 'plow']); // Trefferregeln braucht nur der Server
-const thing = o => Object.fromEntries(Object.entries(o).filter(([k]) => !UNSEEN.has(k)).map(([k, v]) => [k, typeof v === 'number' ? cents(v) : v]));
+const UNSEEN = new Set(['hit', 'dmg', 'gore', 'knock', 'boom', 'pierce', 'burn', 'curse', 'dps', 'weapon', 'again', 'bounce', 'grav', 'plow', 'plane']); // Trefferregeln braucht nur der Server
+const sock = o => ({ id: o.id, kind: o.kind, by: o.by, x: tenths(o.x), y: tenths(o.y), z: tenths(o.z), t: tenths(o.t) }); // davon liegen viele herum
+const brick = w => ({ ...thing(w), by: undefined, hp: Math.ceil(w.hp) });
+const thing = o => o.kind === 'sock' && o.by !== undefined && o.vx === undefined ? sock(o) : Object.fromEntries(Object.entries(o).filter(([k]) => !UNSEEN.has(k)).map(([k, v]) => [k, typeof v === 'number' ? cents(v) : v]));
 const LISTS = { shots: SEE, strikes: SEE, zones: SEE, saws: LOOT };
 
 // Gepackt wird jeder Eintrag nur einmal je Schnappschuss, egal wie viele Spieler ihn bekommen
@@ -67,6 +77,7 @@ export function forPlayer(state, at) {
     const mine = state[k].filter(o => o.by === at.id && away(o, at) >= r);
     out[k] = [...nearest(state[k], at, r, FLYING), ...mine].map(o => once(thing, o));
   }
+  if (state.walls) out.walls = nearest(state.walls, at, SEE, 12).map(w => once(brick, w));
   return out;
 }
 
@@ -89,7 +100,7 @@ export function passing(e, p) {
   return Math.hypot(x + e.x * t - p.x, z + e.z * t - p.z);
 }
 const SHARED = new Set(['kill', 'left', 'end', 'spawn', 'warning', 'event', 'calm', 'zone', 'final', 'supply', 'thud', 'crate']);
-const LOUD = new Set(['attack', 'ray', 'arc', 'hit', 'boom', 'ability', 'ult', 'block', 'evade', 'sever']); // sieht oder hört man auch von weitem
+const LOUD = new Set(['attack', 'ray', 'arc', 'hit', 'boom', 'ability', 'ult', 'block', 'evade', 'sever', 'wall', 'rubble', 'ring', 'flip']); // sieht oder hört man auch von weitem
 // Erfährt der Spieler an der Stelle at von diesem Ereignis? Wer schießt oder getroffen wird, immer.
 export function concerns(e, m, at) {
   if (SHARED.has(e.type) || e.who === at.id || e.by === at.id) return true;

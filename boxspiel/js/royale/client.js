@@ -1,5 +1,6 @@
 // Battle Royale im Browser: Welt einhängen, Anzeigen, Zuschauen, Spiel gegen Bots.
 // Wird erst geladen, wenn jemand Battle Royale wählt, die Map kostet beim Laden etwas Zeit.
+import { socksOf } from '../brawl/gadget-skills.js';
 import { use } from '../brawl/place.js';
 import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { full } from '../brawl/sim.js';
@@ -145,7 +146,7 @@ export function royaleClient({ view, hud, choose, grab }) {
         c.d.classList.toggle('empty', !n); c.d.classList.toggle('need', !!use && (gives === 'heal' ? f.hp < full(f) * .5 : f.armor < 26)); c.d.classList.toggle('on', !!f.sip && kinds.includes(f.sip.kind));
       });
       sip.hidden = !f.alive || !f.sip; if (f.sip) { set(sipText, `${ITEMS[f.sip.kind].name} ${GIVES(f.sip.kind)}`); sipBar.style.transform = `scaleX(${Math.min(1, f.sip.t / f.sip.time).toFixed(3)})`; }
-      name.hidden = slots.hidden; set(name, WEAPONS[f.weapon].name);
+      name.hidden = slots.hidden; set(name, WEAPONS[f.weapon].name + (f.pig ? ` +${f.pig * 10}%` : '') + (WEAPONS[f.weapon].id === 'washer' ? ` ${socksOf(f)}/6` : ''));
       const item = near(m, f); prompt.hidden = useKey.hidden = !item || !big.hidden; set(jumpText, f.chute ? 'Dive' : 'Jump');
       if (item) { set(what, item.text); set(detail, item.detail); picture.hidden = !item.image; if (item.image) { if (picture.src !== item.image) picture.src = item.image; prompt.style.setProperty('--r', item.tone); } usePic.hidden = !item.gun; if (item.gun && usePic.src !== item.image) usePic.src = item.image; set(useText, item.gun ? 'Take' : 'Open'); }
       watching.hidden = !f.out || m.phase === 'end';

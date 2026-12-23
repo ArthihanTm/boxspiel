@@ -7,12 +7,17 @@ import { EVENTS, active } from './events.js';
 import { ranking, placement, INTRO } from './sim.js';
 import { SEAT, TEAM } from './view.js';
 import { hitDir } from './hit-dir.js';
+import { seatOf, onBeat, planeOf, CLOCK } from './works-skills.js';
+import { socksOf } from './gadget-skills.js';
+import { cut } from './walls.js';
 import { PERKS, PERK_KILL, perkIndex, perkText } from './perks.js';
 
 const HOW = { half: 'got cut in half', head: 'lost their head', boom: 'popped', melt: 'is well done', squash: 'is flat now', drop: 'bled out' };
 const HAZARD = { self: 'your own weapon', bolt: 'Lightning', meteor: 'Meteor', saws: 'Saw', bleed: 'Blood loss', flame: 'Fire', duck: 'Giant duck', zone: 'The zone', supply: 'Supply crate', ...PERK_KILL };
 const MULTI = { 2: 'Double kill!', 3: 'Triple butchery!', 4: 'Four-pack!' }, STREAK = { 3: 'Butcher!', 5: 'Slaughterfest!', 8: 'Meat God!' };
-const CURSE = { blind: 'You can’t see a thing!', root: 'Stapled to the floor!', fear: 'Run from the goose!', dizzy: 'Left is right!', float: 'No gravity for you!', drop: 'Wrong exit!', frozen: 'Brain freeze!', miss: 'You can’t hit a thing!', launch: 'Up you go!' };
+const CURSE = { blind: 'You can’t see a thing!', root: 'Stapled to the floor!', fear: 'Run from the goose!', dizzy: 'Left is right!', float: 'No gravity for you!', drop: 'Wrong exit!', frozen: 'Brain freeze!', miss: 'You can’t hit a thing!', launch: 'Up you go!',
+  small: 'You shrank in the wash!', mute: 'Muted! No ability, no ultimate!', stuck: 'Stuck in concrete!', snap: 'You’re on a bungee! Stay close!', tow: 'Tied up! You can’t get away!', carry: 'Now boarding! Shake yourself loose!' };
+const FIZZLE = { target: 'Nobody in reach', room: 'No room for a wall here', time: 'Nothing to rewind yet', plane: 'Hover works in flight. Throw a plane first!' };
 // Meldungen zu Perks: für einen selbst und, wo es alle angeht, für die anderen
 const PERK_SAY = { nine: ['Nine lives! Still standing!', 'good', 'refuses to die!'], headless: ['Headless! Keep swinging!', 'big', 'fights on without a head!'], final: ['FINAL FORM!', 'big', 'reached their final form!'], chicken: ['Chickening out!', 'mid'], rope: ['Tripped over guts!', 'bad'], parts: ['Spare part attached!', 'good'], potato: ['You’ve got the bomb!', 'bad'] };
 const clockText = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
@@ -24,7 +29,7 @@ function put(node, key, value) {
   if (c[key] === value) return; c[key] = value;
   if (key === 'text') node.textContent = value;
   else if (key === 'hidden' || key === 'disabled' || key === 'src' || key === 'title') node[key] = value;
-  else if (key === 'aria-pressed') node.setAttribute(key, value);
+  else if (key === 'aria-pressed') { if (value === null) node.removeAttribute(key); else node.setAttribute(key, value); }
   else if (key[0] === '.') node.classList.toggle(key.slice(1), value);
   else node.style.setProperty(key, value);
 }
@@ -46,7 +51,7 @@ export function makeHud(view, onPick, owned) {
   const leaf = dir => { page += dir; stock(); };
   $('pagePrev').onclick = () => leaf(-1); $('pageNext').onclick = () => leaf(1);
   const numbers = Array.from({ length: 22 }, () => ({ n: el('div', 'dmg', $('tags')), t: 0 }));
-  let sayT = 0, next = 0, splat = 0, pain = 0, mark = 0, done = 0, killer = null, feed = [], ready = true, test = null;
+  let sayT = 0, next = 0, splat = 0, pain = 0, mark = 0, done = 0, killer = null, feed = [], ready = true, test = null, body = 0;
 
   const from = hitDir($('hitDir'));
 
@@ -68,6 +73,15 @@ export function makeHud(view, onPick, owned) {
     const name = i => i === me ? 'You' : m.fighters[i]?.name, f = m.fighters[e.who]; from.onEvent(e, m, me);
     switch (e.type) {
       case 'count': say(String(e.n), 'big', .8); break;
+      case 'cash': if (e.who === me) say(e.n ? `+${e.n} on your next hit!` : 'No damage taken, nothing to cash out', e.n ? 'good' : 'mid', 1.3); break;
+      case 'paid': if (e.who === me) say('Debt cancelled!', 'good', 1.3); break;
+      case 'fizzle': if (e.who === me && FIZZLE[e.why]) say(FIZZLE[e.why], 'mid', 1); break;
+      case 'flip': if (e.to === me) say('Channel switched!', 'bad', 1.1); break;
+      case 'snapback': if (e.who === me) say('Snap!', 'bad', .8); break;
+      case 'rung': if (e.who === me) say('Wake up!', 'bad', 1.1); break;
+      case 'loose': if (e.who === me) say('Free!', 'good', .9); break;
+      case 'masks': if (e.who !== me && m.fighters[me].mask) say('Who is who?', 'mid', 1.3); break;
+      case 'stomp': if (e.by === me) say('Boing!', 'good', .7); break;
       case 'curse': if (e.who === me && CURSE[e.kind]) say(CURSE[e.kind], 'bad', 1.2); break;
       case 'perk': {
         const s = PERK_SAY[e.id], mine = e.who === me;
@@ -83,6 +97,7 @@ export function makeHud(view, onPick, owned) {
         }
         say('Tear them apart!', 'big', 1.2); break;
       case 'hit':
+        if (e.who === me && f.fly) body = 1.2; // im Flug sieht man den eigenen Körper nicht
         if (e.who === me) { pain = Math.min(1, pain + e.dmg / 60); splat = Math.min(1, splat + e.dmg / 90); }
         if (e.by === me && e.who !== me) {
           mark = .16; const d = numbers[next++ % 22], p = view.chest(e.who);
@@ -144,8 +159,8 @@ export function makeHud(view, onPick, owned) {
     tags.forEach((t, i) => {
       const a = m.fighters[i];
       // Auf der Insel verrät kein Name, wer hinter einer Wand oder weit weg steht. Die Prüfung reicht ein paar Mal je Sekunde.
-      if (m.royale && a) { if ((m.tick + i) % 8 === 0 || t.lost === undefined) { const v = m.fighters[o.eye ?? me]; t.lost = Math.hypot(a.x - v.x, a.z - v.z) > 45 || here.hidden(v, a); } if (t.lost) { put(t.t, 'hidden', true); return; } }
-      const p = a?.alive && !a.far && !a.chute && i !== me && m.phase !== 'end' ? view.tag(i) : null, ok = !!p?.ok && !(active(m, f) === 'dark' && p.d > 12);
+      if (m.royale && a) { if ((m.tick + i) % 8 === 0 || t.lost === undefined) { const v = seatOf(m, m.fighters[o.eye ?? me]); t.lost = Math.hypot(a.x - v.x, a.z - v.z) > 45 || here.hidden(v, a); } if (t.lost) { put(t.t, 'hidden', true); return; } }
+      const p = a?.alive && !a.far && !a.chute && i !== me && m.phase !== 'end' && !(a.mask && !(team && a.team === f.team)) && !view.veiled(m, o.eye ?? me, i) && !(m.walls && cut(m.walls, seatOf(m, m.fighters[o.eye ?? me]), a, 1.4)) ? view.tag(i) : null, ok = !!p?.ok && !(active(m, f) === 'dark' && p.d > 12);
       put(t.t, 'hidden', !ok); if (!ok) return;
       t.t.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.25 - p.d * .022, .62, 1.1).toFixed(2)})`;
       put(t.t, '--c', color(m, a)); put(t.t, '.target', o.target === i); put(t.name, 'text', (m.crown?.by === i ? '♛ ' : '') + (f.perk === 'grudge' && f.foe === i ? '☠ ' : '') + a.name + (a.dummy ? ` ${Math.ceil(a.hp)}` : a.streak > 2 ? ` ×${a.streak}` : '')); put(t.hp, 'width', Math.max(0, a.hp / (a.max ?? 100) * 100).toFixed(0) + '%');
@@ -154,7 +169,7 @@ export function makeHud(view, onPick, owned) {
 
     put($('vitals'), 'hidden', !f.alive || m.phase === 'end'); put($('arms'), 'hidden', !f.alive || m.phase === 'end'); put($('cross'), 'hidden', !f.alive || !fight); put($('cross'), '.hit', (mark -= dt) > 0); put($('cross'), '.kill', (done -= dt) > 0);
     from.update(f, o.yaw, dt, f.alive && fight);
-    put($('hp'), 'transform', `scaleX(${clamp(f.hp / (f.max ?? 100)).toFixed(3)})`); put($('hpText'), 'text', String(Math.max(0, Math.ceil(f.hp)))); put($('st'), 'transform', `scaleX(${clamp(f.st / 100).toFixed(3)})`); put($('vitals'), '.low', f.hp < .35 * (f.max ?? 100));
+    put($('hp'), 'transform', `scaleX(${clamp(f.hp / (f.max ?? 100)).toFixed(3)})`); const owed = f.tab ? Math.round(f.tab.owed.reduce((n, x) => n + x.n, 0)) : 0; put($('hpText'), 'text', String(Math.max(0, Math.ceil(f.hp))) + (owed ? ` − ${owed}` : '')); put($('hpText'), '.debt', !!owed); put($('st'), 'transform', `scaleX(${clamp(f.st / 100).toFixed(3)})`); put($('vitals'), '.low', f.hp < .35 * (f.max ?? 100));
     for (const p of $('body').querySelectorAll('[data-bit]')) put(p, '.lost', !!(f.lost & Number(p.dataset.bit)));
     put($('perkImg'), 'hidden', !f.perk);
     if (f.perk) {
@@ -162,27 +177,33 @@ export function makeHud(view, onPick, owned) {
       put($('perkImg'), 'src', view.perk(p));
       put($('perkImg'), 'title', `${PERKS[p].name} · ${perkText(p, f.lv)}`);
     }
-    put($('weaponImg'), 'src', view.weapon(f.weapon)); put($('weaponName'), 'text', w.name); put($('abiName'), 'text', w.abi.name); put($('ultName'), 'text', w.ult.name); put($('arms'), '--c', w.color);
+    put($('weaponImg'), 'src', view.weapon(f.weapon)); put($('weaponName'), 'text', w.name + (f.pig ? ` +${f.pig * 10}%` : '') + (w.id === 'washer' ? ` ${socksOf(f)}/6` : '')); put($('abiName'), 'text', w.abi.name); put($('ultName'), 'text', w.ult.name); put($('arms'), '--c', w.color);
     const auto = !!w.abi.passive, cd = auto ? 0 : f.cd; put(document.body, '.passive', auto); // wirkt von selbst, also keine Taste und keine Abklingzeit
-    put($('abi'), '--k', (1 - clamp(cd / (w.abi.cd || 1))).toFixed(2)); put($('abi'), '.ready', !cd); put($('abiTime'), 'text', cd ? String(Math.ceil(cd)) : auto && f.orbit ? String(f.orbit) : '');
-    const full = f.ult >= 100; put($('ult'), '--k', (f.ult / 100).toFixed(2)); put($('ult'), '.ready', full); put($('ultTime'), 'text', full ? '' : Math.floor(f.ult) + '%');
+    put($('abi'), '--k', (1 - clamp(cd / (w.abi.cd || 1))).toFixed(2)); put($('abi'), '.ready', !cd && !f.mute); put($('abi'), '.muted', !!f.mute); put($('ult'), '.muted', !!f.mute); put($('abiTime'), 'text', cd ? String(Math.ceil(cd)) : auto && f.orbit ? String(f.orbit) : '');
+    const full = f.ult >= 100; put($('ult'), '--k', (f.ult / 100).toFixed(2)); put($('ult'), '.ready', full && !f.mute); put($('ultTime'), 'text', full ? '' : Math.floor(f.ult) + '%');
     if (o.touch) {
       // Auf Touchgeräten sind die Anzeigen gleichzeitig die Tasten.
       const ability = $('touchAbility'), ult = $('touchUlt');
       put($('touchLock'), 'aria-pressed', o.target != null);
       put($('touchWeapon'), 'src', view.weapon(f.weapon));
       put(ability, 'disabled', auto);
-      put(ability.lastElementChild, 'text', auto ? 'Passive' : 'Ability');
+      put(ability.lastElementChild, 'text', auto ? 'Passive' : w.abi.hold ? 'Scope' : 'Ability');
       put(ability.firstElementChild, 'text', cd ? Math.ceil(cd) + 's' : auto && f.orbit ? String(f.orbit) : '');
-      put(ability, '.ready', !cd && !auto);
+      put(ability, '.ready', !cd && !auto); put(ability, 'aria-pressed', w.abi.hold ? !!f.scope : null);
       put(ult.firstElementChild, 'text', full ? '' : Math.floor(f.ult) + '%');
       put(ult, '.ready', full);
     }
     if (full && !ready && fight) say('Ultimate ready!', 'good', 1.1); ready = full;
 
+    const eye = m.fighters[o.eye ?? me]; put($('scope'), 'hidden', !eye?.scope || !eye.alive || m.phase === 'end'); // auch beim Zuschauen
+    // Fünfte Waffenlieferung: Schaum, Tarnung, Takt und Flug
+    const live = f.alive && m.phase !== 'end', craft = live ? planeOf(m, f) : null; body = craft ? body - dt : 0;
+    put($('foam'), 'hidden', !live || !view.soaked(m)); put($('camo'), 'hidden', !live || !f.camo); put($('camo'), '.on', !!f.camo?.on); put($('beat'), 'hidden', !live || w.id !== 'cuckoo' || !fight); put($('flight'), 'hidden', !craft);
+    if (w.id === 'cuckoo') { const p = 1 - (((m.t % CLOCK.beat) + CLOCK.beat) % CLOCK.beat) / CLOCK.beat; put($('beat'), '--b', p.toFixed(2)); put($('beat'), '.now', onBeat(m.t)); put($('beat'), '.alarm', !!f.alarm); put($('beatText'), 'text', f.alarm ? String(Math.ceil(f.alarm.t)) : ''); }
+    if (craft) { put($('flightTime'), 'text', craft.stop ? `Hovering ${craft.stop.toFixed(1)}` : Math.max(0, craft.left).toFixed(1)); put($('flight'), '.hit', body > 0); put($('flightBody'), 'text', body > 0 ? 'Your body is under attack!' : `Your body: ${Math.max(0, Math.ceil(f.hp))} health`); }
     const e = elsewhere(m, me) ? null : m.event; put($('event'), 'hidden', !e);
     if (e) { const d = EVENTS[e.kind], warn = e.t < 0; put($('event'), '.warning', warn); put($('eventName'), 'text', (warn ? 'Incoming: ' : '') + d.name); put($('eventHint'), 'text', d.hint); put($('eventBar'), 'transform', `scaleX(${clamp(warn ? -e.t / 3 : 1 - e.t / d.time).toFixed(3)})`); }
-    put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end'); for (const [box, k] of [['frost', f.frozen], ['haze', f.miss], ['pouch', f.ch?.kind === 'pouch']]) put($(box), 'hidden', !k || !f.alive || m.phase === 'end');
+    put($('suction'), 'hidden', !f.blind || !f.alive || m.phase === 'end'); for (const [box, k] of [['frost', f.frozen], ['haze', f.miss], ['pouch', f.ch?.kind === 'pouch'], ['bill', f.tab]]) put($(box), 'hidden', !k || !f.alive || m.phase === 'end');
     const dead = !f.alive && m.phase !== 'end', now = o.pick + (dead ? ' tot' : '');
     if (now !== last) { last = now; const n = owned().indexOf(o.pick); if (n >= 0) page = Math.floor(n / PAGE); stock(); } // Seite folgt der Auswahl
     put($('dead'), 'hidden', !dead || m.royale && f.out); // Battle Royale: Zuschauen ohne Tafel

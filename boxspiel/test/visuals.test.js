@@ -135,7 +135,7 @@ test('First-person hands and weapon stay finite through hand loss and mirrored g
   }
 });
 
-const NEW = ['plunger', 'stapler', 'goose', 'mower', 'bowling', 'shark', 'trident', 'voodoo', 'scythe', 'moon', 'baguette', 'cactus', 'blowgun', 'jack', 'snow', 'roo', 'magnet', 'icecream', 'zombie', 'mirror'];
+const NEW = ['plunger', 'stapler', 'goose', 'mower', 'bowling', 'shark', 'trident', 'voodoo', 'scythe', 'moon', 'baguette', 'cactus', 'blowgun', 'jack', 'snow', 'roo', 'magnet', 'icecream', 'zombie', 'mirror', 'giraffe', 'pogo', 'piggy', 'cement', 'washer', 'bungee', 'paint', 'plane', 'remote', 'cuckoo'];
 const PHASES = [null, .3, .7, 1, 1.5];
 test('New weapons keep their paw on the grip through every swing, in either paw', () => {
   const actor = gladiator(new T.Scene());
@@ -155,7 +155,7 @@ test('New weapons keep their paw on the grip through every swing, in either paw'
 test('Two-handed new weapons carry both paws, one-handed ones leave the other free', () => {
   const actor = gladiator(new T.Scene());
   for (const id of NEW) {
-    const both = ['mower', 'bowling', 'shark', 'voodoo', 'scythe', 'moon', 'blowgun', 'jack', 'snow', 'roo', 'icecream'].includes(id), gaps = [];
+    const both = ['mower', 'bowling', 'shark', 'voodoo', 'scythe', 'moon', 'blowgun', 'jack', 'snow', 'roo', 'icecream', 'giraffe', 'cement', 'washer'].includes(id), gaps = [];
     for (const p of [null, 1]) {
       const f = fighter(id); f.act = p === null ? null : attack(f, WEAPONS[f.weapon].atk.wind * p);
       actor.update(f, 1 / 60, .2, { exact: true });

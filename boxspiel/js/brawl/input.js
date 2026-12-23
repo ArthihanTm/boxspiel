@@ -6,7 +6,7 @@ import { BLOCKS } from './sim.js';
 
 const KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', ArrowUp: 'lookU', ArrowDown: 'lookD', ArrowLeft: 'lookL', ArrowRight: 'lookR', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyJ: 'attack' };
 const TAPS = { Space: 'jump', KeyQ: 'dodgeL', KeyE: 'dodgeR', KeyF: 'ult', KeyR: 'ult', KeyL: 'ult', KeyC: 'ability', KeyK: 'ability', KeyG: 'taunt' };
-const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128, use: 256 };
+const BIT = { attack: 1, sprint: 2, jump: 4, ability: 8, ult: 16, taunt: 32, dodgeL: 64, dodgeR: 128, use: 256, scope: 512 };
 const EYE = 1.62, HAND = 1.25, FAR = 14;
 
 // Ohne Maus führt der Weg immer gerade auf den Gegner zu: über Niedriges springen, um Säulen herum laufen
@@ -37,10 +37,10 @@ export function aimPull(f, yaw, pitch, foes, reach) {
   return best;
 }
 
-export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn, royale = () => false, spectate = () => {}, gliding = () => false }) {
+export function controls({ touched = () => {}, playing, pause, practice, pick, leaf: page, browsing, browse, lockOn, royale = () => false, spectate = () => {}, gliding = () => false, scoping = () => false }) {
   let slot = null, cycle = 0; // Battle Royale: gewählter Platz (0 bis 2 Waffe, 3 Heilung, 4 Schild) oder Richtung fürs Mausrad
   const canvas = $('c'), held = new Set(), taps = new Map();
-  let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0, assist = true, near = 0, looked = -9;
+  let yaw = 0, pitch = 0, touch = false, speed = 1, stick = [0, 0], target = null, captured = false, noMouse = false, spin = 0, leafKey = '', leafAt = 0, assist = true, near = 0, looked = -9, zoom = 1, aimed = false; // zoom: durchs Zielfernrohr dreht sich der Blick langsamer
 
   // Anvisieren, Zielhilfe und Spielen ohne Maus gibt es nur in der Arena. Im Battle Royale zielt man selbst.
   const keysOnly = () => noMouse && !royale();
@@ -50,7 +50,8 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     for (const b of document.querySelectorAll('#touch .pressed')) b.classList.remove('pressed');
   };
   const tap = a => taps.set(a, .14); // kurz merken, damit Eingaben während eines Schlags nicht verloren gehen
-  const turn = (dx, dy, k) => { if (target !== null && !touch) return; yaw -= dx * k * speed; pitch = clamp(pitch - dy * k * speed, -1.25, 1.15); };
+  const ability = () => { if (scoping()) held.add('scope'); else tap('ability'); }; // manche Fähigkeit gilt, solange die Taste gehalten wird
+  const turn = (dx, dy, k) => { if (target !== null && !touch) return; k /= zoom; yaw -= dx * k * speed; pitch = clamp(pitch - dy * k * speed, -1.25, 1.15); };
 
   // Wer tot ist, blättert mit A und D, den Pfeilen oder dem Rad durch seine Waffen
   const leaf = dir => { if (performance.now() - leafAt < 90) return; leafAt = performance.now(); browse(dir); };
@@ -71,10 +72,10 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     if (royale() && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); slot = Number(e.code[5]) - 1; return; }
     if (browsing() && (e.code === 'KeyQ' || e.code === 'KeyE')) { e.preventDefault(); if (!e.repeat) page(e.code === 'KeyQ' ? -1 : 1); return; }
     if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); return; }
-    if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) tap(TAPS[e.code]); return; }
+    if (TAPS[e.code]) { e.preventDefault(); if (!e.repeat) { if (TAPS[e.code] === 'ability') ability(); else tap(TAPS[e.code]); } return; }
     if (/^Digit\d$/.test(e.code) && !e.repeat) pick((Number(e.code[5]) + 9) % 10);
   });
-  addEventListener('keyup', e => { if (e.code === leafKey) leafKey = ''; if (KEYS[e.code]) held.delete(KEYS[e.code]); });
+  addEventListener('keyup', e => { if (e.code === leafKey) leafKey = ''; if (KEYS[e.code]) held.delete(KEYS[e.code]); if (TAPS[e.code] === 'ability') held.delete('scope'); });
   addEventListener('blur', reset);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('mousedown', e => {
@@ -82,11 +83,11 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     if (document.pointerLockElement !== canvas) capture();
     if (e.button === 0 && royale() && spectate()) return;
     if (e.button === 0) held.add('attack');
-    if (e.button === 2) tap('ability');
+    if (e.button === 2) ability();
     if (e.button === 1) { e.preventDefault(); if (!royale()) lockOn(); }
   });
   canvas.addEventListener('pointerdown', () => { if (touch && playing() && royale()) spectate(); }); // ausgeschieden: antippen wechselt den Zuschauerplatz
-  addEventListener('mouseup', e => { if (e.button === 0) held.delete('attack'); });
+  addEventListener('mouseup', e => { if (e.button === 0) held.delete('attack'); if (e.button === 2) held.delete('scope'); });
   addEventListener('mousemove', e => { if (playing() && !touch && !keysOnly() && Math.abs(e.movementX) < 400) turn(e.movementX, e.movementY, .0023); });
   document.addEventListener('pointerlockchange', () => {
     const now = document.pointerLockElement === canvas;
@@ -129,7 +130,8 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     const pointers = new Map();
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); b.classList.add('pressed'); touched();
-      if (a === 'attack') held.add(a); else if (a === 'jump' && gliding()) held.add('dive'); else if (a === 'lock') { if (!royale()) lockOn(); }
+      if (a === 'ability' && scoping()) { if (held.has('scope')) held.delete('scope'); else { held.add('scope'); aimed = false; } } // auf Touch ein Schalter
+      else if (a === 'attack') held.add(a); else if (a === 'jump' && gliding()) held.add('dive'); else if (a === 'lock') { if (!royale()) lockOn(); }
       else tap(a === 'roll' ? royale() || stick[0] < -.15 ? 'dodgeL' : 'dodgeR' : a);
     });
     // Der Daumen bleibt auf dem Knopf und zielt beim Ziehen weiter.
@@ -147,6 +149,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     capture, reset,
     release() { captured = false; if (document.pointerLockElement) document.exitPointerLock(); },
     set touch(v) { touch = v; reset(); }, get touch() { return touch; }, set assist(v) { assist = v; }, set speed(v) { speed = v; },
+    set zoom(v) { zoom = v; },
     set noMouse(v) { noMouse = v; target = null; if (v && document.pointerLockElement) { captured = false; document.exitPointerLock(); } }, get noMouse() { return keysOnly(); },
     face(y) { yaw = y; pitch = 0; target = null; },
     set target(t) { target = t; }, get target() { return target; },
@@ -154,7 +157,7 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     track(f, foe, dt, foes = [], reach = 22) {
       // Pfeiltasten drehen die Kamera, erst langsam zum Zielen, dann schneller
       const side = (held.has('lookR') ? 1 : 0) - (held.has('lookL') ? 1 : 0), lift = (held.has('lookU') ? 1 : 0) - (held.has('lookD') ? 1 : 0);
-      spin = side || lift ? Math.min(1, spin + dt * 3) : 0;
+      spin = side || lift ? Math.min(1, spin + dt * 3) : 0; dt /= zoom;
       if (!foe && playing()) { yaw -= side * (.9 + 2.3 * spin) * dt; pitch = clamp(pitch + lift * (.6 + 1 * spin) * dt, -1.25, 1.15); }
       near = 0;
       if (!foe) {
@@ -176,6 +179,8 @@ export function controls({ touched = () => {}, playing, pause, practice, pick, l
     read(aim, dt, f, foe) {
       const axis = (a, b) => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
       let m = [clamp(axis('right', 'left') + stick[0], -1, 1), clamp(axis('up', 'down') + stick[1], -1, 1)];
+      // Beendet das Spiel das Zielen (Rolle, Betäubung, Waffenwechsel), springt der Schalter auf Touch zurück
+      if (touch && held.has('scope')) { aimed ||= !!f?.scope; if (!scoping() || aimed && !f?.scope) held.delete('scope'); }
       let b = 0; for (const a of held) b |= BIT[a] ?? 0; for (const a of taps.keys()) b |= BIT[a];
       if (touch && stick[1] > .82) b |= BIT.sprint;
       if (held.has('dive') && f?.chute) { b |= BIT.sprint; m[1] = Math.max(m[1], .5); } // am Schirm: Sturzflug

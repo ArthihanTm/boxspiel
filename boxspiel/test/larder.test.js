@@ -13,8 +13,8 @@ function duel(id, dist = 1.8, foe = 'wood') {
 function run(m, secs, input = () => []) { const out = []; for (let k = 0; k < Math.round(secs / DT); k++) out.push(...step(m, input(k), DT)); return out; }
 const hit = (m, dmg = 5, o = {}) => hurt(m, m.fighters[1], dmg / WEAPONS[m.fighters[0].weapon].power, 0, { weapon: m.fighters[0].weapon, gore: 0, ...o }, none);
 
-test('Es sind 40 Waffen, jede mit eigenem Namen, sechs der neuen wirken von selbst', () => {
-  assert.equal(WEAPONS.length, 40); assert.equal(new Set(WEAPONS.map(w => w.name)).size, 40);
+test('Es sind 50 Waffen, jede mit eigenem Namen, sechs der neuen wirken von selbst', () => {
+  assert.equal(WEAPONS.length, 50); assert.equal(new Set(WEAPONS.map(w => w.name)).size, 50);
   assert.deepEqual(WEAPONS.filter(w => w.abi.passive).map(w => w.id), ['blowgun', 'snow', 'magnet', 'icecream', 'zombie', 'mirror']);
 });
 test('Kein normaler Treffer und keine Fähigkeit tötet aus vollem Leben', () => {

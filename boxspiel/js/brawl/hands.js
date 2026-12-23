@@ -3,21 +3,22 @@
 import { T, V, C, group, add, oval, band, bake, clamp, lerp } from '../art.js';
 import { BOXERS } from '../roster.js';
 import { weapon, paw, stump } from './models.js';
-import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, swinging } from './grip.js';
+import { GUNS, LONG, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, bowl, prick, mow, riding, stuffed, swinging } from './grip.js';
 import { WEAPONS } from './weapons.js';
 import { rollWay } from './sim.js';
 import { here } from './place.js';
 
 const Y = V(0, 1, 0), Z = V(0, 0, 1), ease = x => x * x * (3 - 2 * x);
-const FACING = new Set(['pizza', 'pan', 'baguette', 'cactus', 'moon', 'zombie', 'mirror']);
+const FACING = new Set(['pizza', 'pan', 'baguette', 'cactus', 'moon', 'zombie', 'mirror', 'piggy', 'paint', 'cuckoo']);
 // Breite Köpfe und weit nach hinten ragende Teile im Hochformat einpassen.
 const COMPACT = { axe: .84, shield: .79, cactus: .8, mirror: .78, magnet: .81, pizza: .77, moon: .84, pan: .92, voodoo: .88,
-  jack: .87, hammer: .93, icecream: .77, laser: .82, guitar: .82, roo: .89, lance: .81, snow: .9, duck: .83 };
+  jack: .87, hammer: .93, icecream: .77, laser: .82, guitar: .82, roo: .89, lance: .81, snow: .9, duck: .83, cement: .84, washer: .84, paint: .84, remote: .72 };
 const WIDE = new Set(['shield', 'pizza', 'pan', 'magnet', 'mirror']);
 // Große Waffen kleiner zeigen, sonst verdecken sie die Gegner
 const SIZE = { axe: .57, wood: .59, hammer: .52, pan: .49, machete: .47, hook: .47, pizza: .53, shield: .49, laser: .48, duck: .51, gnome: .53, bees: .55, bone: .6, saw: .51, flame: .58, lance: .62, guitar: .56, tesla: .64, nailer: .68,
   plunger: .62, stapler: .64, goose: .5, mower: .7, bowling: .6, shark: .48, trident: .6, voodoo: .68, scythe: .46, moon: .46,
-  baguette: .43, cactus: .48, blowgun: .6, jack: .56, snow: .58, roo: .56, magnet: .48, icecream: .42, zombie: .48, mirror: .47 };
+  baguette: .43, cactus: .48, blowgun: .6, jack: .56, snow: .58, roo: .56, magnet: .48, icecream: .42, zombie: .48, mirror: .47,
+  giraffe: .56, pogo: .5, piggy: .5, cement: .42, washer: .45, bungee: .47, paint: .42, plane: .62, remote: .8, cuckoo: .42 };
 
 // Ohne Arme steckt der Griff im eigenen Maul. Von oben sieht man davon nur die Schnauze.
 function snout(parent, skin, spec) {
@@ -78,6 +79,7 @@ export function makeHands() {
       hand.set(k * .32, -.24, .74 + q); dir.set(k * -.14, .12, 1);
       return {};
     }
+    if (id === 'washer') { hand.set(k * .26, -.31, .66 - .1 * recoil(a)); dir.set(k * -.05, .05 + .3 * recoil(a), 1); return { both: true }; }
     if (id === 'bowling') {
       hand.set(k * .24, -.3, .66); dir.set(0, .04, 1); bowl(a, hand);
       return { both: true };
@@ -133,6 +135,7 @@ export function makeHands() {
     return {};
   }
 
+  let ride = 0, fill = 1;
   let free = 0; // wie weit der freie Arm im Bild ist
   function update(f, dt, time, aspect) {
     const id = WEAPONS[f.weapon].id, gun = GUNS.has(id), a = f.act;
@@ -193,6 +196,9 @@ export function makeHands() {
     if (!WIDE.has(id)) hand.z -= narrow * .055;
     hand.y += narrow * (gun ? .008 : .063);
     if (id === 'pizza' || id === 'moon') hand.y -= compact * .039;
+    ride = id === 'pogo' && !teeth ? ride + ((f.air ? 1 : 0) - ride) * (1 - Math.exp(-14 * dt)) : 0;
+    if (ride > .02) { riding(ride, hand, dir, 0, -.38, .64); bar = ride > .5; }
+    fill = id === 'piggy' ? fill + (stuffed(f) - fill) * (1 - Math.exp(-9 * dt)) : 1;
     if (teeth) {
       const bite = a?.kind === 'atk' ? clamp(a.t / a.time) : 0;
       both = bar = false; hand.set(0, -.27, .52);
@@ -201,7 +207,7 @@ export function makeHands() {
     hand.x += (Math.sin(phase) * .022 * walk + sway) * thin;
     if (!here.arena && !teeth) { hand.x += k * raise * .16; dir.y += raise * (gun ? .95 : .2); if (!gun) dir.x += k * raise * .9; dir.y += sink * 1.2; } // Ziehen beim Waffenwechsel
     hand.y += Math.abs(Math.cos(phase)) * .03 * walk + Math.sin(time * 1.9) * .006 - sink - raise * .7 - fall + nod - (f.stun ? .1 + .03 * Math.sin(time * 14) : 0);
-    const s = (SIZE[id] ?? .8) * (1 - .24 * narrow) * lerp(1, COMPACT[id] ?? 1, compact);
+    const s = (SIZE[id] ?? .8) * (1 - .24 * narrow) * lerp(1, COMPACT[id] ?? 1, compact) * fill;
     if (FACING.has(id)) spin += Math.PI;
     if (!panel) low = 0; hand.y -= low;
     hold(held, id, hand, dir, s, tilt, spin, teeth ? null : edge, k);

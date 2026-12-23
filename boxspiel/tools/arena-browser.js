@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { arenaServer } from '../server.js';
 import { WEAPONS, gunList } from '../js/brawl/weapons.js';
 import { PERKS, perkText } from '../js/brawl/perks.js';
+import { dayOf, pickFor } from '../js/brawl/quests.js';
 import { BOXERS } from '../js/roster.js';
 
 const server = arenaServer({ royaleWait: 4000 });
@@ -15,6 +16,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const errors = [];
 const page = async (o = {}) => {
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 }, ...o }), p = await context.newPage();
+  // Die Tagesaufgaben gelten als geschafft, sonst hängt das verdiente Geld vom Datum ab
+  await context.addInitScript(([day, have]) => localStorage.setItem('box-quests', JSON.stringify({ day, have })), [dayOf(), Object.fromEntries(pickFor(dayOf()).map(q => [q.id, q.goal]))]);
   p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error' || m.text().includes('GL_INVALID')) errors.push(m.text()); });
   await p.goto(url); await p.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return p;
 };
@@ -32,6 +35,42 @@ const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 40000 });
 const fight = p => until(p, () => window.arena.match?.phase === 'fight');
 const me = (p, key) => p.evaluate(k => { const f = arena.match.fighters[arena.me]; return k ? f[k] : { x: f.x, y: f.y, z: f.z, yaw: f.yaw }; }, key);
 const calm = p => p.evaluate(() => { arena.setBots(arena.match.fighters.map((f, i) => i ? () => ({ move: [0, 0], yaw: f.yaw, pitch: 0 }) : null)); });
+
+// Zielfernrohr des Giraffengewehrs: gehalten mit Maus oder Taste, auf Touch ein Schalter, die Rolle beendet es
+async function checkScope(touch) {
+  const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page(), screen = held ? held.page : p, on = () => p.locator('#scope').isVisible();
+  await click(p, 'practice'); await p.waitForTimeout(400); await p.evaluate(async () => { const { indexOf } = await import('/js/brawl/weapons.js'); arena.match.fighters[0].weapon = indexOf('giraffe'); arena.tick(.3); });
+  const tick = s => p.evaluate(s => arena.tick(s), s), mouse = (type, button) => p.locator('#c').dispatchEvent(type, { button });
+  if (touch) {
+    assert.equal(await p.locator('#touchAbility span').textContent(), 'Scope'); await p.locator('#touchAbility').tap(); await tick(.4); assert(await on()); assert.equal(await p.locator('#touchAbility').getAttribute('aria-pressed'), 'true'); await shot(screen, 'scope-touch');
+    await p.locator('#touchAbility').tap(); await tick(.3); assert(!await on(), 'zweites Tippen beendet es');
+    await p.locator('#touchAbility').tap(); await tick(.3); await p.locator('#touch [data-do=roll]').tap(); await tick(1.2); assert(!await on(), 'die Rolle beendet es'); await p.locator('#touchAbility').tap(); await tick(.3); assert(await on(), 'ein Tippen genügt danach');
+  } else {
+    assert.match(await p.locator('#hintLine').textContent(), /scope|capture/i); await mouse('mousedown', 2); await tick(.4); assert(await on()); assert(await p.evaluate(() => arena.view.zoom > 1.8 && arena.view.cam.fov < 45)); await shot(p, 'scope'); await p.evaluate(() => dispatchEvent(new MouseEvent('mouseup', { button: 2 }))); await tick(.4); assert(!await on());
+    await screen.keyboard.down('k'); await tick(.3); assert(await on()); await screen.keyboard.press('q'); await tick(1.2); assert(!await on(), 'die Rolle beendet es'); await screen.keyboard.up('k'); await tick(.1); await screen.keyboard.down('c'); await tick(.3); assert(await on()); await screen.keyboard.up('c'); await tick(.3); assert(!await on());
+  }
+  await p.evaluate(() => document.getElementById('pauseKey').click()); await p.waitForSelector('#pause[open]'); await p.waitForTimeout(300); // sonst baut das Spiel die Pause erst beim Schließen, und Chrome meldet deren Bilder als Fehler
+  await screen.context().close(); console.log('Zielfernrohr bestanden' + (touch ? ' (Touch)' : ''));
+}
+
+// Die Anzeigen der sieben Waffen aus gadget-skills.js und works-skills.js: Flug, Schweben, Takt, Schaum, Tarnung, Stummschaltung, Mauer
+async function checkGadgets(touch) {
+  const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page(), screen = held ? held.page : p, name = touch ? 'gadget-touch-' : 'gadget-';
+  await click(p, 'practice'); await p.waitForTimeout(400); const tick = s => p.evaluate(s => arena.tick(s), s), seen = id => p.locator('#' + id).isVisible(), text = id => p.locator('#' + id).textContent();
+  const take = id => p.evaluate(async id => { const { indexOf } = await import('/js/brawl/weapons.js'), { swap } = await import('/js/brawl/practice.js'), m = arena.match; swap(m, indexOf(id)); m.zones = []; m.shots = []; Object.assign(m.fighters[0], { x: 0, z: -9, y: 0, ult: 100, cd: 0, act: null, ch: null }); Object.assign(m.fighters[1], { x: 0, z: -3 }); arena.input.face(0); arena.tick(.2); }, id);
+  const press = async (sel, key) => touch ? p.locator(sel).tap() : screen.keyboard.press(key), ability = () => press('#touchAbility', 'c'), ult = () => press('#touchUlt', 'f'), jump = () => press('#touch [data-do=jump]', 'Space');
+  // Auf Touch zählt der Druck aufs Glas, mit der Maus der Knopf. tick treibt die Uhr, also reicht je ein Ereignis.
+  const fire = async () => { if (touch) { await p.locator('#touch [data-do=attack]').dispatchEvent('pointerdown', { pointerId: 7, clientX: 700, clientY: 300 }); await tick(.25); await p.locator('#touch [data-do=attack]').dispatchEvent('pointerup', { pointerId: 7 }); } else { await screen.keyboard.down('j'); await tick(.25); await screen.keyboard.up('j'); } await tick(.05); };
+  if (touch) await p.evaluate(() => { Element.prototype.setPointerCapture = () => {}; }); // den gestellten Finger kennt Chrome nicht
+  await take('plane'); await p.evaluate(() => { arena.match.fighters[1].x = 9; }); await fire(); assert(await seen('flight'), 'Flug'); assert.match(await text('hintLine'), /hover/i); assert.match(await text('flightBody'), /Your body/); await p.evaluate(() => { const a = arena.view.eye, f = arena.match.fighters[0]; if (Math.hypot(a.x - f.x, a.z - f.z) < .5) throw Error('Kamera sitzt nicht im Flugzeug'); });
+  await ability(); await tick(.2); assert.match(await text('flightTime'), /Hovering/); await shot(screen, name + 'plane'); await jump(); await tick(.2); assert(!await seen('flight'), 'zurück im Körper');
+  await take('plane'); await ult(); await tick(.2); assert(await seen('flight')); assert.match(await text('hintLine'), /drop them/); await jump(); await tick(.3);
+  await take('cuckoo'); assert(await seen('beat')); await ult(); await tick(.2); assert.match(await text('beatText'), /10|9/); await take('washer'); assert(!await seen('beat')); assert.match(await text('weaponName'), /6\/6/); await fire(); assert.match(await text('weaponName'), /5\/6/);
+  await ult(); await tick(1); assert(await seen('foam')); assert.equal(await p.locator('#tags .tag:not([hidden])').count(), 0, 'kein Name im Schaum'); await shot(screen, name + 'foam');
+  await take('paint'); assert(!await seen('foam')); await ability(); await tick(1); assert(await p.locator('#camo.on').isVisible(), 'getarnt'); await p.evaluate(() => { arena.match.fighters[0].mute = 5; }); await tick(.1); assert(await p.locator('#abi.muted').count(), 'stumm');
+  await take('cement'); await p.evaluate(() => { arena.match.fighters[0].mute = undefined; }); await tick(.1); await ability(); await tick(.4); assert.equal(await p.evaluate(() => arena.match.walls?.length), 1); assert.equal(await p.locator('#tags .tag:not([hidden])').count(), 0, 'kein Name hinter der Mauer'); await shot(screen, name + 'wall');
+  await p.evaluate(() => document.getElementById('pauseKey').click()); await p.waitForSelector('#pause[open]'); await p.waitForTimeout(300); await screen.context().close(); console.log('Neue Waffen: Anzeigen bestanden' + (touch ? ' (Touch)' : ''));
+}
 
 // Battle Royale gegen Bots: Truhe, Waffenplatz, Karte, Treffer von der Seite, ausscheiden, zuschauen, gehen
 async function checkRoyale(touch) {
@@ -282,7 +321,7 @@ try {
   await k.evaluate(() => { arena.match.fighters[0].score = arena.match.goal; }); await k.waitForSelector('#replay:not([hidden])'); await k.waitForTimeout(1200); await k.keyboard.press('Space'); await k.waitForSelector('#end[open]', { timeout: 1500 }); await k.context().close();
   // Gun Game: Axt, dann nächste Waffe, Geld auch ohne Sieg
   const g = await page(); await click(g, 'solo'); await g.locator('#soloOptions label', { hasText: 'Gun Game' }).click();
-  assert.deepEqual(await g.locator('#soloOptions fieldset', { hasText: 'Goal (weapons)' }).locator('label').allTextContents().then(l => l.map(t => t.trim())), ['10', '20', '30', '40']);
+  assert.deepEqual(await g.locator('#soloOptions fieldset', { hasText: 'Goal (weapons)' }).locator('label').allTextContents().then(l => l.map(t => t.trim())), ['10', '20', '30', '40', '50']);
   await g.locator('#soloOptions label', { hasText: /^\s*20\s*$/ }).click(); await shot(g, 'setup-gungame'); await click(g, 'start'); await fight(g); await calm(g);
   assert.equal(await me(g, 'weapon'), index('wood')); assert.equal(await g.locator('#goalText').textContent(), 'Weapon 1 of 20');
   for (let i = 0; i < 12 && !await me(g, 'kills'); i++) { await g.evaluate(() => { const [f, o] = arena.match.fighters; f.safe = o.safe = 0; o.x = f.x + Math.sin(f.yaw) * 1.9; o.z = f.z + Math.cos(f.yaw) * 1.9; o.y = f.y; arena.input.face(f.yaw); }); await g.keyboard.down('j'); await g.waitForTimeout(350); await g.keyboard.up('j'); await g.waitForTimeout(250); }
@@ -340,6 +379,7 @@ try {
   await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await s.locator('#roomOptions fieldset', { has: s.locator('legend', { hasText: 'Perks' }) }).locator('label', { hasText: 'Off' }).click(); await s.waitForTimeout(200);
   await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), undefined); await s.context().close();
   console.log('Perks bestanden');
+  await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true);
   // Pfeiltasten drehen die Kamera
   const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
   const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();

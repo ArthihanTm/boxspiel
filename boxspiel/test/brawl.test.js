@@ -35,13 +35,15 @@ test('Jede Waffe wirkt mit Angriff, Fähigkeit und Ultimate', () => {
     // Nahkämpfer laufen nach, alle anderen bleiben stehen, sonst laufen sie am weggestoßenen Gegner vorbei
     let m = duel(w), ev = run(m, 9, () => [{ ...look, move: [0, def.atk.kind === 'melee' ? 1 : 0], attack: true }]);
     assert.ok(ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Angriff');
+    if (['cement', 'washer', 'bungee', 'paint', 'plane', 'remote', 'cuckoo'].includes(def.id)) continue; // steuern den Kampf, statt zu schaden, siehe gadgets.test.js
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); ev = run(m, 3, k => [{ ...look, ability: k === 0 }]);
-    if (!['shield', 'baguette', 'roo'].includes(def.id) && !def.abi.passive) assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
-    assert.equal(ev.filter(e => e.type === 'ability').length, def.abi.passive ? 0 : 1);
-    if (!def.abi.passive) assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
+    if (!['shield', 'baguette', 'roo', 'pogo', 'piggy'].includes(def.id) && !def.abi.passive && !def.abi.hold) assert.ok(ev.some(e => e.type === 'hit' && e.by === 0), def.name + ' Fähigkeit');
+    assert.equal(ev.filter(e => e.type === 'ability').length, def.abi.passive || def.abi.hold ? 0 : 1);
+    if (!def.abi.passive && !def.abi.hold) assert.ok(m.fighters[0].cd > 0 && m.fighters[0].cd < def.abi.cd);
     m = duel(w, ['flame', 'bees', 'gnome'].includes(def.id) ? 3 : 1.8); m.fighters[0].ult = 100;
     ev = run(m, 5, k => [{ ...look, ult: k === 0, attack: ['hammer', 'wood'].includes(def.id) }]);
     const dmg = ev.reduce((n, e) => n + (e.type === 'hit' && e.by === 0 ? e.dmg : 0), 0);
+    if (['giraffe', 'pogo', 'piggy'].includes(def.id)) continue; // helfen, statt selbst zu treffen, siehe circus.test.js
     assert.ok(dmg >= ({ voodoo: 79, blowgun: 40 }[def.id] ?? 90) || ev.some(e => e.type === 'kill' && e.by === 0), def.name + ' Ultimate');
   }
 });
@@ -57,7 +59,7 @@ test('Der Schild dämpft vorne, der Schildwall blockt und wirft zurück', () => 
 });
 test('Gun Game: alle starten mit der Axt, jeder Kill bringt die nächste, die beste muss töten', () => {
   const tiers = Object.keys(RARITY);
-  for (const goal of [10, 20, 30, 40]) {
+  for (const goal of [10, 20, 30, 40, 50]) {
     const m = createBrawl({ players: players(), mode: 'ladder', goal, events: false }), a = m.fighters[0];
     assert.equal(new Set(m.ladder).size, goal); assert.ok(m.fighters.every(f => WEAPONS[f.weapon].id === 'wood'));
     m.ladder.forEach((w, i) => i && assert.ok(tiers.indexOf(WEAPONS[w].rarity) >= tiers.indexOf(WEAPONS[m.ladder[i - 1]].rarity)));

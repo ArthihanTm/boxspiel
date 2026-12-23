@@ -7,6 +7,8 @@ import { WEAPONS } from './weapons.js';
 import { GUNS } from './grip.js';
 import { newBuilders } from './arsenal-models.js';
 import { larderBuilders } from './larder-models.js';
+import { circusBuilders } from './circus-models.js';
+import { gadgetBuilders } from './gadget-models.js';
 
 const sides = [-1, 1], TAU = Math.PI * 2;
 const RED = 0xd3122f, DARK = 0x8d0c28, MEAT = 0xf0566a, BONE = 0xfff3d6;
@@ -31,7 +33,7 @@ const decal = (parent, points, color, z = 0) => add(parent, new T.ShapeGeometry(
 const collar = (g, z, r, h, color, y = 0, stroke = 1.4) =>
   turned(add(g, band(r, h, .01), color, [0, y, z], undefined, stroke), Math.PI / 2);
 const builders = {
-  ...newBuilders, ...larderBuilders,
+  ...newBuilders, ...larderBuilders, ...circusBuilders, ...gadgetBuilders,
   axe: g => { prop(g, 1).scale.setScalar(1.45); },
   machete: g => { prop(g, 0).scale.setScalar(1.45); },
   pizza: g => { prop(g, 3).scale.setScalar(1.45); },

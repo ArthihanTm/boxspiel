@@ -3,7 +3,7 @@ import { V, group, clamp, lerp } from '../art.js';
 import { makeBoxer, limb } from '../boxers.js';
 import { BOXERS } from '../roster.js';
 import { weapon, paw, stump } from './models.js';
-import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, swinging, present } from './grip.js';
+import { GUNS, OVERHEAD, THRUST, hold, chop, braced, support, muzzlePoint, thrust, recoil, rolling, bowl, prick, mow, reap, riding, stuffed, swinging, present } from './grip.js';
 import { size, rollWay } from './sim.js';
 import { WEAPONS } from './weapons.js';
 
@@ -12,7 +12,7 @@ const ARM = { '1': 1, '-1': 2 }, LEG = { '1': 4, '-1': 8 }, EYE = { '1': 16, '-1
 
 export function gladiator(scene) {
   const holder = group(scene), actors = new Map(), arms = new Map();
-  let actor, held, phase = 0, speed = 0, hurt = 0, yaw = null, lean = 0, side = 0, big = 1, crouch = 0, lastHp = 100;
+  let actor, held, phase = 0, speed = 0, hurt = 0, yaw = null, lean = 0, side = 0, big = 1, crouch = 0, lastHp = 100, ride = 0, fill = 1;
   const muzzle = V(), chest = V();
 
   function outfit(skin, w) {
@@ -200,6 +200,9 @@ export function gladiator(scene) {
 
     // Arme und Waffe
     const teeth = (f.lost & 3) === 3, k = k0, g = grip(f, k, time, o.preview), id = WEAPONS[f.weapon].id;
+    ride = id === 'pogo' && !o.preview ? ride + ((f.air ? 1 : 0) - ride) * (o.exact && !dt ? 1 : 1 - Math.exp(-16 * dt)) : 0;
+    if (ride > .02) { riding(ride, g.hand, g.dir, 0, 1.12, .43); g.bar = ride > .5; }
+    if (id === 'piggy') { fill += (stuffed(f) - fill) * (1 - Math.exp(-9 * dt)); g.scale = 1.1 * fill; }
     if (o.preview) present(g, id, k, act, time);
     if (g.twist && !teeth) { body.rotation.y += g.twist; pivot.rotation.y -= g.twist * .85; } // der Blick bleibt vorne
     if (teeth) { // ohne Arme im Maul, geschlagen wird mit dem ganzen Körper

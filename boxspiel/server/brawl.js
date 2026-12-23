@@ -8,12 +8,13 @@ import { skinId } from '../js/roster.js';
 import { armBots, cleanFits, tidyFits } from '../js/brawl/perks.js';
 import { BOXERS } from '../js/roster.js';
 import { use } from '../js/brawl/place.js';
+import { seatOf } from '../js/brawl/works-skills.js';
 import { createRoyale, ROYALE } from '../js/royale/rules.js';
 import { createRoyaleBot } from '../js/royale/bots.js';
 import { forPlayer, focus, concerns, slim, RATE } from '../js/royale/wire.js';
 import { createPast, delayOf } from '../js/royale/lag.js';
 
-const DT = 1 / 60, HELD = 3; // Bits für Angriff und Sprint gelten, solange sie gehalten werden
+const DT = 1 / 60, HELD = 1 | 2 | 512; // Bits für Angriff, Sprint und Zielfernrohr gelten, solange sie gehalten werden
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('');
 const send = (ws, msg) => { if (ws?.readyState === 1 && ws.bufferedAmount < 256 * 1024) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
@@ -46,7 +47,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
     rooms.delete(room.code);
   }
   // Battle Royale: jeder sieht nur seine Umgebung
-  const stateFor = (room, p) => room.royale ? forPlayer(snapshot(room.match), focus(room.match, p.seat, p.watch)) : snapshot(room.match);
+  const stateFor = (room, p) => room.royale ? forPlayer(snapshot(room.match), seatOf(room.match, focus(room.match, p.seat, p.watch))) : snapshot(room.match);
   function beginRoyale(room) {
     const seed = randomInt(2 ** 32), names = botNames(ROYALE.seats, seed);
     const players = room.seats.map((p, i) => p ? { name: p.name, skin: p.skin, bot: !p.ws }
@@ -80,10 +81,11 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
     broadcast(room, { type: 'start', state: snapshot(room.match) });
   }
   function simulate(room) {
-    use(room.match.place); // Bots vor dem Schritt brauchen schon den richtigen Ort
+    use(room.match.place, room.match.walls); // Bots vor dem Schritt brauchen schon den richtigen Ort
     const m = room.match, inputs = m.fighters.map((_, i) => {
       const p = room.seats[i];
-      if (m.past) m.past.delay[i] = p?.ws ? delayOf(p.ws.rtt, performance.now() - p.heard) : 0;
+      (m.delay ??= [])[i] = p?.ws ? delayOf(p.ws.rtt, performance.now() - p.heard) : 0; // für faire Treffer und den Takt der Kuckucksuhr
+      if (m.past) m.past.delay[i] = m.delay[i];
       if (!p?.ws) return room.bots[i](m, i, DT);
       const input = cleanInput(p.input);
       p.input.b &= HELD; p.input.s = undefined; // jeder Platzwechsel zählt genau einmal
@@ -105,7 +107,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
     if (m.phase === 'end' && !ended || m.tick % RATE && !ended) return;
     const base = snapshot(m), events = slim(room.events);
     for (const p of online(room)) {
-      const at = focus(m, p.seat, p.watch), news = events.filter(e => concerns(e, m, at) || e.who === p.seat || e.by === p.seat);
+      const at = seatOf(m, focus(m, p.seat, p.watch)), news = events.filter(e => concerns(e, m, at) || e.who === p.seat || e.by === p.seat);
       send(p.ws, { type: 'state', state: forPlayer(base, at), events: news });
     }
     room.events = [];
@@ -138,7 +140,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
     const p = ws.player, error = reason => send(ws, { type: 'error', reason });
     if (p) {
       const { room } = p, host = online(room)[0] === p;
-      if (msg.type === 'input') { p.heard = performance.now(); p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & (room.royale ? 511 : 255) : 0), s: room.royale ? msg.s ?? p.input.s : undefined }; return; }
+      if (msg.type === 'input') { p.heard = performance.now(); p.input = { m: msg.m, y: msg.y, p: msg.p, b: (p.input.b & ~HELD) | (Number.isInteger(msg.b) ? msg.b & (room.royale ? 1023 : 767) : 0), s: room.royale ? msg.s ?? p.input.s : undefined }; return; }
       if (msg.type === 'watch' && room.royale && Number.isInteger(msg.id)) { p.watch = msg.id; return; }
       if (msg.type === 'leave') { away(p, true); ws.close(1000); return; }
       if (msg.type === 'pick') {
@@ -220,7 +222,7 @@ export function createArena(wss, { grace = 45000, wait = 12000, after = 20000, r
   });
 
   const probes = setInterval(() => {
-    for (const ws of wss.clients) if (ws.player?.room.match?.past && ws.readyState === 1 && !(ws.probe && performance.now() - ws.probe.at < 3000)) { ws.probe = { id: randomBytes(4).toString('hex'), at: performance.now() }; ws.ping(ws.probe.id); }
+    for (const ws of wss.clients) if (ws.player?.room.match && ws.readyState === 1 && !(ws.probe && performance.now() - ws.probe.at < 3000)) { ws.probe = { id: randomBytes(4).toString('hex'), at: performance.now() }; ws.ping(ws.probe.id); }
   }, 500);
   const health = setInterval(() => {
     for (const ws of wss.clients) {

@@ -9,6 +9,9 @@ import { questLog } from './quests.js';
 import { questMenu } from './quest-menu.js';
 import { slotMachine } from './slots.js';
 import { active } from './events.js';
+import { refresh } from './place.js';
+import { noticed, veiled } from './gadget-skills.js';
+import { CLOCK, planeOf, seatOf } from './works-skills.js';
 import { createBot, botNames, LEVELS } from './bots.js';
 import { createView } from './view.js';
 import { restingAngle } from './grip.js';
@@ -45,7 +48,7 @@ const phone = device({ playing, busy: () => mode === 'play' || mode === 'pause' 
 let R = null;
 const loadRoyale = async () => R ??= (await import('../royale/client.js')).royaleClient({ view, hud, choose: i => input.choose(i), grab: () => input.grab() });
 const spectate = () => { if (!match?.royale || !match.fighters[me]?.out) return false; const id = R.next(match, me); if (online && id != null) net.send({ type: 'watch', id }); return true; };
-const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, gliding: () => !!match?.royale && !!match.fighters[me]?.chute, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
+const input = controls({ royale: () => !!match?.royale && match.phase === 'fight', spectate, gliding: () => !!match?.royale && !!match.fighters[me]?.chute, scoping: () => { const f = match?.fighters[me]; return !!f && !!WEAPONS[f.weapon].abi.hold; }, touched: () => phone.buzz(7), playing, pause, practice: () => !!match?.practice, leaf: dir => hud.leaf(dir), pick: n => { const i = hud.slot(n); if (i !== undefined) pickWeapon(i); }, browsing, browse, lockOn });
 const hud = makeHud(view, pickWeapon, mine);
 
 // --- Auswahl und Einstellungen ---
@@ -334,7 +337,9 @@ function browsing() { const f = match?.fighters[me]; return !!f && !replay && ma
 function browse(dir) { const list = mine(), n = list.indexOf(match?.practice ? match.fighters[0].weapon : pick.weapon); if (list.length > 1) pickWeapon(list[(n + dir + list.length) % list.length]); }
 // Ohne Maus ist immer jemand anvisiert: der Nächste, oder mit Tab der Reihe nach
 let chosen = 0;
-const nearest = () => { const f = match.fighters[me], d = o => Math.hypot(o.x - f.x, o.z - f.z); return enemies(match, f).filter(o => !o.far && d(o) < 30).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
+// Von wo der Spieler gerade schaut und zielt: im Papierflieger aus dem Flugzeug
+const seat = () => seatOf(match, match.fighters[me]);
+const nearest = () => { const f = seat(), d = o => Math.hypot(o.x - f.x, o.z - f.z); return noticed(match, f).filter(o => !o.far && !o.carry && d(o) < (f.fly ? 60 : 30)).map(o => [o.id, d(o)]).sort((a, b) => a[1] - b[1]); };
 function nextTarget() { const ids = nearest().map(o => o[0]).sort((a, b) => a - b); input.target = ids.find(i => i > (input.target ?? -1)) ?? ids[0] ?? null; chosen = 2.5; }
 function autoTarget(dt) {
   chosen -= dt; const list = nearest(), now = list.find(o => o[0] === input.target);
@@ -343,7 +348,7 @@ function autoTarget(dt) {
 function lockOn() {
   if (!match || match.royale) return; // im Battle Royale gibt es kein Anvisieren
   if (input.noMouse) { nextTarget(); return; }
-  const f = match.fighters[me], aim = input.aim(f), list = enemies(match, f).map(o => { const a = Math.atan2(o.x - f.x, o.z - f.z) - aim.yaw; return [Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 8 + Math.hypot(o.x - f.x, o.z - f.z) * .3, o.id]; }).sort((a, b) => a[0] - b[0]);
+  const f = seat(), aim = input.aim(f), list = noticed(match, f).map(o => { const a = Math.atan2(o.x - f.x, o.z - f.z) - aim.yaw; return [Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 8 + Math.hypot(o.x - f.x, o.z - f.z) * .3, o.id]; }).sort((a, b) => a[0] - b[0]);
   input.target = input.target === null ? list[0]?.[1] ?? null : null;
 }
 
@@ -455,6 +460,8 @@ function emit(e) {
   if (!online && e.type === 'kill' && e.by === me) freeze = .07;
   if (e.type === 'kill' && e.who === me) phone.buzz(190); else if (e.type === 'kill' && e.by === me) phone.buzz([35, 45, 70]);
   else if (e.type === 'hit' && e.who === me) phone.buzz(Math.min(70, 18 + e.dmg), 110); else if (e.type === 'hit' && e.by === me) phone.buzz(14, 110);
+  if (e.type === 'home' && e.who === me) { snapView = true; if (!input.noMouse) input.face(f.yaw); } // zurück im eigenen Körper
+  if (e.type === 'flip' && (e.who === me || e.to === me) || e.type === 'rewind' && e.who === me) snapView = true;
   if (e.type === 'spawn' && e.who === me) { input.face(e.yaw); snapView = true; }
   if (e.type === 'blink' && e.who === me) { snapView = true; if (e.yaw !== undefined && !input.noMouse) input.face(e.yaw); }
   if (e.type === 'kill' && e.who === me) killer = e.by;
@@ -466,6 +473,7 @@ function smooth(m, dt) { // Serverkorrekturen weich einblenden
   const k = 1 - Math.exp(-14 * dt);
   return { ...m, fighters: m.fighters.map((f, i) => { const s = shown[i]; if (!s || !f.alive || Math.hypot(s.x - f.x, s.z - f.z) > 3) { shown[i] = { x: f.x, y: f.y, z: f.z }; return f; } for (const a of ['x', 'y', 'z']) { s[a] += f['v' + a] * dt * (a === 'y' && !f.air ? 0 : 1); s[a] += (f[a] - s[a]) * k; } return { ...f, ...s }; }) };
 }
+let scoped = false; // hat das Zielfernrohr schon benutzt, dann braucht es keinen Hinweis mehr
 let manual = false; // Tests treiben die Uhr selbst an
 let menuWidth = 0, menuHeight = 0;
 function frame(now) {
@@ -494,18 +502,19 @@ function advance(real, now) {
   const f = match.fighters[me], foe = () => { const t = match.fighters[input.target]; return t?.alive ? t : null; };
   if (input.target !== null && !foe()) input.target = null;
   if (input.noMouse && f.alive && match.phase !== 'end') autoTarget(real);
-  input.track(f, foe(), real, f.alive && match.phase === 'fight' ? enemies(match, f) : [], active(match, f) === 'dark' ? 11 : 22); let aim = input.aim(f, foe());
+  if (input.target !== null && veiled(match, seat(), foe())) input.target = null; // getarnt oder im Schaum: Anvisieren reißt ab
+  input.zoom = f.alive && f.scope ? view.zoom : 1; input.track(seat(), foe(), real, f.alive && match.phase === 'fight' ? noticed(match, seat()) : [], active(match, f) === 'dark' ? 11 : 22); let aim = input.aim(seat(), foe());
   if (online) {
-    const d = input.read(aim, real, f, foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
+    const d = input.read(aim, real, seat(), foe()); if (!playing()) { d.m = [0, 0]; d.b = 0; }
     if (d.s !== undefined) slotOut = d.s; // Waffenplatz geht nicht verloren, auch wenn gerade nicht gesendet wird
     const bits = d.b, mv = d.m.map(v => v.toFixed(1)).join(); if (now - sentAt > 48 || bits & ~sentBits || mv !== sentMove || slotOut !== null) if (now - sentAt > 12) { net.send({ type: 'input', m: d.m, y: Number((d.y % (Math.PI * 2)).toFixed(4)), p: Number(d.p.toFixed(4)), b: bits, ...(slotOut !== null && { s: slotOut }) }); sentAt = now; sentBits = bits; sentMove = mv; slotOut = null; }
-    match = smooth(ahead(snap, (now - snapAt) / 1000), real);
+    match = smooth(ahead(snap, (now - snapAt) / 1000), real); refresh(match.walls);
   } else if ((freeze -= real) <= 0) {
     acc = Math.min(.1, acc + real);
-    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT, match.fighters[me], foe())) : { move: [0, 0] }; const news = step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT); tape.add(match, news); for (const e of news) emit(e); }
+    for (; acc >= DT && match; acc -= DT) { const mine = playing() ? cleanInput(input.read(aim, DT, seat(), foe())) : { move: [0, 0] }; const news = step(match, match.fighters.map((_, i) => bots[i] ? bots[i](match, i, DT) : mine), DT); tape.add(match, news); for (const e of news) emit(e); }
   }
   if (!match) return;
-  aim = input.aim(match.fighters[me], foe()); aim = { ...aim, pitch: aim.pitch };
+  aim = input.aim(seat(), foe()); aim = { ...aim, pitch: aim.pitch };
   let eyeOf = me; // Battle Royale: Ausgeschiedene schauen anderen über die Schulter
   if (match.royale) { R.sync(match); eyeOf = R.eye(match, me); if (eyeOf !== me) { const w = match.fighters[eyeOf]; aim = { yaw: w.yaw, pitch: w.pitch ?? 0, face: w.yaw, tilt: w.pitch ?? 0 }; } }
   view.draw(match, freeze > 0 ? real * .15 : real, eyeOf, aim, { snap: snapView, killer: killer }); snapView = false; view.watchSpeed(real);
@@ -514,18 +523,28 @@ function advance(real, now) {
 function hint() {
   const p = match.fighters[me]; if (p.alive && p.potato && match.phase === 'fight') return `Bomb goes off in ${Math.max(1, Math.ceil(p.potato.t))}. Touch someone to pass it on!`;
   if (match.phase !== 'fight') return '';
+  if (p.alive && p.carry) return input.touch ? 'Tap Jump again and again to shake loose!' : 'Press Space again and again to shake loose!';
+  const craft = p.alive && planeOf(match, p);
+  if (craft) { const [a, h, j] = input.touch ? ['Attack', 'Ability', 'Jump'] : input.noMouse ? ['J', 'K', 'Space'] : ['Click', 'Right click', 'Space']; return craft.kind === 'jumbo' ? `Fly into enemies to pick them up · ${a}: drop them · ${j}: back to your body` : craft.stop ? `Look around · ${a}: fly on · ${j}: back to your body` : `${input.noMouse ? 'Tab: pick a target' : 'Look to steer'} · ${h}: hover · ${j}: back to your body`; }
   if (input.touch && match.royale) return p.alive && p.chute && lesson < 3 ? 'Left thumb steers · Swipe right to look · Hold Dive to drop faster' : '';
   if (input.touch) return !p.alive || match.t > 16 ? '' : match.practice ? 'Tap pause for all weapons and perks' : lesson < 3 ? 'Left thumb moves · Swipe right to look · Hold Attack and drag to aim' : '';
-  const f = match.fighters[me]; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
+  const f = match.fighters[me]; scoped ||= !!f.scope; if (!input.noMouse && !document.pointerLockElement && playing()) return 'Click the screen to capture the mouse';
   if (!f.alive) return '';
+  if (!scoped && WEAPONS[f.weapon].abi.hold) return input.noMouse ? 'Hold K to look through the scope' : 'Hold right click or C to look through the scope';
   if (match.practice) return 'Scroll or V / B to switch · P for weapons and perks';
   if (match.royale) return f.ult >= 100 ? 'F: Ultimate' : match.t < 25 ? 'E: open chests and take weapons · Q: roll the way you move · 1 to 3: switch weapon · M: map' : '';
   return f.ult >= 100 ? (input.noMouse ? 'L' : 'F') + ': Ultimate' : match.t < 20 ? input.noMouse ? 'J: attack, K: ability, L: ultimate, Tab: next enemy' : 'Tab: lock on to an enemy' : '';
 }
+let lastBeat = 0;
+function ticking(m) { // Kuckucksuhren hört man im Takt, eine mit Alarm viel lauter
+  const n = Math.floor(m.t / CLOCK.beat); if (n === lastBeat) return; lastBeat = n; let best = null;
+  for (const f of m.fighters) if (f.alive && WEAPONS[f.weapon].id === 'cuckoo') { const d = f.id === me ? 0 : Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / (f.alarm ? 34 : 14); if (d < 1 && (!best || d - (f.alarm ? 1 : 0) < best.d - (best.loud ? 1 : 0))) best = { d, loud: !!f.alarm }; }
+  if (best) brawlSound({ type: 'tick', high: n % 2, loud: best.loud }, 1 - best.d);
+}
 function noise(m = match) { // Motoren und Wind nach Entfernung
   const l = { saw: 0, flame: 0, beam: 0, rev: 0, wind: active(m, m.fighters[me]) === 'storm' ? 1 : 0 };
   for (const f of m.fighters) { if (!f.alive) continue; const n = Math.max(0, 1 - Math.hypot(f.x - view.eye.x, f.z - view.eye.z) / 20), w = WEAPONS[f.weapon].id, on = f.act?.kind === 'atk' || f.ch; if (w === 'saw' || w === 'mower') { l.saw = Math.max(l.saw, n * (on ? 1 : .28)); if (on) l.rev = Math.max(l.rev, n); } if (w === 'flame' && on) l.flame = Math.max(l.flame, n); if (f.ch?.kind === 'beam') l.beam = Math.max(l.beam, n); }
-  engines(l);
+  engines(l); ticking(m);
 }
 screen('menu'); $('loading').hidden = true;
 const query = new URL(location.href).searchParams, code = query.get('room') ?? query.get('raum'); // alte Links gelten weiter

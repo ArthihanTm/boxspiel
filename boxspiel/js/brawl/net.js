@@ -59,7 +59,7 @@ export function ahead(m, elapsed) {
   const dt = Math.min(.1, Math.max(0, elapsed));
   if (m.phase === 'end') return m;
   const go = o => ({ ...o, x: o.x + o.vx * dt, z: o.z + o.vz * dt, t: (o.t ?? 0) + dt });
-  return { ...m,
+  return { ...m, t: m.t + dt, ...(m.walls && { walls: m.walls.map(w => ({ ...w, t: w.t + dt })) }),
     fighters: m.fighters.map(f => f.alive ? { ...f, x: f.x + f.vx * dt, z: f.z + f.vz * dt, y: f.air ? Math.max(0, f.y + f.vy * dt) : f.y,
       act: f.act && { ...f.act, t: f.act.t + dt }, ch: f.ch && { ...f.ch, t: f.ch.t + dt } } : f),
     shots: m.shots.map(s => ({ ...go(s), y: s.y + s.vy * dt })), saws: m.saws.map(go),

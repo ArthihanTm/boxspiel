@@ -33,6 +33,15 @@ export function brawlSound(e, near = 1, own = false) {
       else if (id === 'blowgun') { b(2600, .12, .3, 'bandpass', 1.4); o(900, 1400, .06, .06, 'sine'); }
       else if (id === 'zombie') { b(700, .18, .25, 'bandpass', 1.2); o(110, 70, .25, .2, 'sawtooth'); }
       else if (id === 'mirror') { b(3400, .14, .18, 'bandpass', 3); o(1500, 2200, .14, .08, 'sine'); }
+      else if (id === 'giraffe') { b(1500, .22, .75); o(240, 38, .3, .55); b(420, .5, .22, 'bandpass', .8); o(700, 1300, .08, .07, 'triangle', .02); }
+      else if (id === 'pogo') { o(190, 520, .1, .16, 'triangle'); b(1200, .08, .14, 'bandpass', 1.5); }
+      else if (id === 'cement') { b(420, .2, .45); o(160, 60, .2, .3); b(1100, .1, .2, 'bandpass', 2); }
+      else if (id === 'washer') { o(420, 760, .08, .16, 'triangle'); b(1500, .07, .24, 'bandpass', 1.6); }
+      else if (id === 'bungee') { b(2600, .1, .3, 'bandpass', 2.5); o(260, 900, .13, .14, 'triangle'); }
+      else if (id === 'paint') { b(1100, .16, .3, 'bandpass', 1.4); o(320, 190, .1, .1, 'triangle'); }
+      else if (id === 'plane') { b(2400, .35, .28, 'bandpass', .8); o(500, 900, .2, .07, 'sine'); }
+      else if (id === 'remote') { o(1900, 1500, .05, .14, 'square'); b(5200, .07, .16, 'highpass'); }
+      else if (id === 'cuckoo') { b(900, .13, .26, 'bandpass', 1.3); o(220, 110, .1, .2, 'triangle'); }
       else if (id === 'pan') { b(900, .12, .2, 'bandpass', 1.1); }
       else if (id !== 'saw' && id !== 'mower' && id !== 'flame') b(id === 'hammer' || id === 'moon' ? 420 : id === 'axe' ? 750 : 1600, .19, .22, 'bandpass', 1.1);
       break;
@@ -56,6 +65,32 @@ export function brawlSound(e, near = 1, own = false) {
     case 'blink': o(900, 120, .25, .2, 'triangle'); b(2600, .2, .14, 'highpass'); break;
     case 'snack': b(1700, .1, .4, 'bandpass', 2); for (const t of [.12, .25]) o(420, 140, .06, .22, 'square', t); break;
     case 'venom': if (own) o(300 + e.n * 70, 180, .09, .1, 'sine'); break;
+    case 'stomp': o(150, 900, .22, .34, 'triangle'); o(90, 40, .16, .5); b(700, .12, .4); break;
+    case 'boing': o(170, 640, .2, .13, 'triangle'); break;
+    case 'clink': o(1400 + e.n * 140, 1380 + e.n * 140, .12, .13, 'triangle'); o(2300 + e.n * 160, 2300 + e.n * 160, .1, .06, 'sine', .03); if (e.n === 6) o(880, 1760, .25, .12, 'triangle', .06); break;
+    case 'cash': b(2600, .08, .2, 'highpass'); for (const [t, f] of [[0, 1319], [.09, 1760]]) o(f, f, .3, .16, 'triangle', t); break;
+    case 'coins': b(3000, .3, .4, 'bandpass', 1.2); for (let i = 0; i < 9; i++) o(1500 + Math.random() * 1500, 1400, .1, .12, 'triangle', i * .035); break;
+    case 'paid': [784, 988, 1319].forEach((f, i) => o(f, f, .22, .14, 'triangle', i * .07)); break;
+    case 'tick': o(e.high ? 1900 : 1450, 1200, .035, e.loud ? .3 : .13, 'square'); b(3400, .025, e.loud ? .3 : .14, 'bandpass', 3); break;
+    case 'beat': o(1320, 1320, .16, .2, 'triangle'); o(1980, 1980, .12, .1, 'sine', .02); break;
+    case 'ring': for (let i = 0; i < 12; i++) o(i % 2 ? 1760 : 2093, 1760, .06, .32, 'square', i * .055); for (const t of [0, .4]) { o(784, 780, .16, .22, 'triangle', t); o(622, 618, .22, .22, 'triangle', t + .17); } break;
+    case 'rung': o(1568, 1500, .4, .2, 'triangle'); break;
+    case 'rewind': for (let i = 0; i < 7; i++) o(500 + i * 130, 620 + i * 130, .05, .13, 'square', i * .045); b(1800, .35, .2, 'bandpass', 2); break;
+    case 'crack': b(4200, .05, .5, 'highpass'); o(1500, 300, .06, .2, 'square'); break;
+    case 'snapback': o(140, 900, .22, .24, 'triangle'); b(900, .2, .24, 'bandpass', 2); break;
+    case 'slam': b(500, .14, .5); o(180, 60, .14, .35); break;
+    case 'flip': b(5200, .28, .4, 'highpass'); for (const t of [0, .06, .12]) o(1200 - t * 4000, 300, .05, .15, 'square', t); break;
+    case 'masks': b(1300, .5, .4, 'bandpass', .8); o(300, 700, .4, .14, 'triangle'); break;
+    case 'fade': if (own) o(900, 300, .35, .1, 'sine'); break;
+    case 'reveal': if (own) o(300, 700, .15, .1, 'sine'); break;
+    case 'sockup': if (own) o(560, 840, .08, .12, 'triangle'); break;
+    case 'wall': b(300, .45, .7); o(90, 45, .4, .45); break;
+    case 'rubble': b(500, .5, .6, 'bandpass', .7); for (let i = 0; i < 5; i++) o(170 - i * 18, 60, .09, .2, 'triangle', i * .06); break;
+    case 'relaunch': b(2200, .3, .26, 'bandpass', .9); break;
+    case 'dropped': o(900, 200, .5, .14, 'triangle'); break;
+    case 'shake': if (own) o(300 + e.n * 60, 200, .07, .14, 'triangle'); break;
+    case 'loose': o(400, 1000, .16, .18, 'triangle'); break;
+    case 'fizzle': if (own) o(210, 150, .12, .12, 'square'); break;
     case 'evade': b(1800, .12, .16, 'bandpass', 1); break;
     case 'rise': o(70, 130, .6, .4, 'sawtooth'); b(300, .5, .3); break;
     case 'reap': b(1100, .4, .5, 'bandpass', .7); o(500, 90, .4, .25, 'sawtooth'); break;
@@ -75,7 +110,7 @@ export function brawlSound(e, near = 1, own = false) {
     case 'arc': b(4600, .1, .3, 'highpass'); break;
     case 'sever': o(700, 90, .16, .24, 'sawtooth'); b(700, .3, .5, 'bandpass', 2.5); for (let i = 0; i < 4; i++) o(260 - i * 35, 70, .09, .15, 'sine', .08 + i * .05); cheer(.2); break;
     case 'kill': b(900, .4, .7, 'bandpass', .8); o(120, 28, .5, .8); for (let i = 0; i < 7; i++) o(160 + Math.random() * 240, 50, .1, .16, 'sine', .05 + i * .045); cheer(.28); if (own) [523, 659, 880].forEach((f, i) => tone(f, f, .16, .12, 'triangle', i * .06)); break;
-    case 'boom': if (e.kind === 'box') { [392, 523, 659].forEach((f, i) => o(f, f * 1.5, .12, .2, 'square', i * .05)); b(700, .2, .4); break; } if (e.kind === 'baguette') { b(900, .1, .35, 'bandpass', 2); o(160, 60, .12, .3); break; } b(e.kind === 'wave' ? 500 : 900, e.r > 4 ? .9 : .5, .8); o(100, 24, e.r > 4 ? .9 : .5, .85); if (e.kind === 'bolt') b(4200, .2, .6, 'highpass'); if (e.kind === 'duck') { o(440, 900, .12, .3, 'square'); o(800, 300, .2, .3, 'triangle', .1); } break;
+    case 'boom': if (e.kind === 'paper' || e.kind === 'plane') { b(1900, .16, .35, 'bandpass', 1); if (e.kind === 'plane') { b(700, .3, .7); o(120, 40, .3, .5); } break; } if (e.kind === 'box') { [392, 523, 659].forEach((f, i) => o(f, f * 1.5, .12, .2, 'square', i * .05)); b(700, .2, .4); break; } if (e.kind === 'baguette') { b(900, .1, .35, 'bandpass', 2); o(160, 60, .12, .3); break; } b(e.kind === 'wave' ? 500 : 900, e.r > 4 ? .9 : .5, .8); o(100, 24, e.r > 4 ? .9 : .5, .85); if (e.kind === 'bolt') b(4200, .2, .6, 'highpass'); if (e.kind === 'duck') { o(440, 900, .12, .3, 'square'); o(800, 300, .2, .3, 'triangle', .1); } break;
     case 'supply': [330, 415, 494, 659].forEach((f, i) => tone(f, f, .22, .16, 'square', i * .13)); burst(300, 1.6, .16); break;
     case 'thud': b(260, .5, .9); o(110, 28, .5, .8); break;
     case 'crate': [392, 523, 659, 784].forEach((f, i) => o(f, f * 1.2, .14, .2, 'square', i * .06)); b(900, .25, .5); break;

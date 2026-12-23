@@ -11,7 +11,7 @@ const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 const inside = (x, z, margin = 1) => here.clamp(x, z, margin);
 
 // --- Flüche: laufen von selbst ab und stehen nur im Zustand, solange sie wirken ---
-export const CURSES = ['blind', 'root', 'fear', 'dizzy', 'float', 'pain', 'frozen', 'miss'];
+export const CURSES = ['blind', 'root', 'fear', 'dizzy', 'float', 'pain', 'frozen', 'miss', 'small', 'mute', 'stuck'];
 export function curse(f, list, by, emit) {
   if (f.giant) return;
   for (const [kind, time] of Object.entries(list)) {
@@ -27,6 +27,8 @@ export function stepCurses(f, dt) {
 }
 // Flüche verändern die Eingabe
 export function bewitched(m, f, input) {
+  if (f.mute) input = { ...input, ability: false, ult: false, scope: false };
+  if (f.stuck) input = { ...input, jump: false, dodge: 0 }; // im Beton: gehen ja, springen und rollen nein
   let [side, fore] = input.move;
   if (f.dizzy) { side = -side; fore = -fore; }
   if (f.float) { side *= .15; fore *= .15; }
@@ -176,9 +178,9 @@ export function stepDoor(m, z, dt, emit) {
 }
 // Aufprall nach dem falschen Ausgang
 export function crash(m, f, emit) {
-  const { by, weapon } = f.drop; f.drop = undefined;
+  const { by, weapon, dmg = 120 } = f.drop; f.drop = undefined;
   emit('boom', { kind: 'wave', x: f.x, y: f.y, z: f.z, r: 2 });
-  hurt(m, f, 120, by, { weapon, gore: 1.2 }, emit);
+  hurt(m, f, dmg, by, { weapon, gore: 1.2 }, emit);
 }
 // Geteilter Schmerz: was der Puppenspieler abbekommt, spüren alle Gegner
 export function share(m, f, dmg, emit) {

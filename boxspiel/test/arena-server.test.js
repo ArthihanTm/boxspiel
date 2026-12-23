@@ -1,3 +1,4 @@
+import { WEAPONS } from '../js/brawl/weapons.js';
 import { PERKS } from '../js/brawl/perks.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,6 +66,14 @@ test('Privater Raum: Bots füllen auf, Nachzügler ersetzen Bots, Rückkehr nach
   const after = await d.next('state', m => m.state.t > before.state.t + .8);
   const f = after.state.fighters[0];
   assert.ok(before.state.fighters[0].z - f.z > 2.5, 'Sprint nach vorne');
+});
+
+test('Zielfernrohr online: gehalten an, losgelassen aus, andere sehen es', async t => {
+  const connect = await arena(t), a = await connect(), b = await connect(); a.send({ type: 'create', name: 'A', weapon: 40 }); const room = await a.next('room');
+  b.send({ type: 'join', code: room.code, name: 'B' }); await b.next('seat'); a.send({ type: 'options', size: 2, events: false }); a.send({ type: 'begin' }); await a.next('start');
+  await a.next('state', m => m.state.t > 3.2); const hold = b => a.send({ type: 'input', m: [0, 0], y: 0, p: 0, b });
+  hold(512); await b.next('state', m => m.state.fighters[0].scope); await b.next('state', m => m.state.fighters[0].scope && m.state.t > 4);
+  hold(0); await b.next('state', m => !m.state.fighters[0].scope);
 });
 
 test('Privater Raum: eigene Werte und Regeln, Unsinn wird verworfen', async t => {
@@ -137,4 +146,14 @@ test('Der Server liefert den Client, aber keine internen Dateien und kein Boxspi
   const get = async path => (await fetch('http://127.0.0.1:' + server.address().port + path)).status;
   for (const path of ['/', '/js/rng.js', '/js/brawl/sim.js', '/vendor/fredoka.woff2']) assert.equal(await get(path), 200, path);
   for (const path of ['/server.js', '/node_modules/ws/index.js', '/.git/config', '/server/brawl.js', '/boxen.html']) assert.equal(await get(path), 404, path);
+});
+
+test('Papierflieger online: der Server fliegt, der Client lenkt nur', async t => {
+  const connect = await arena(t), a = await connect(), b = await connect(), plane = WEAPONS.findIndex(w => w.id === 'plane');
+  a.send({ type: 'create', name: 'Anna', weapon: plane, owned: WEAPONS.map((_, i) => i) }); await a.next('seat'); const room = await a.next('room'); b.send({ type: 'join', code: room.code, name: 'Ben', weapon: 0 }); await b.next('seat'); await a.next('room', r => r.players.filter(p => p).length > 1);
+  a.send({ type: 'begin' }); await a.next('start'); await a.next('state', m => m.state.phase === 'fight' && m.state.fighters[0].alive); assert.equal((await a.next('state')).state.fighters[0].weapon, plane);
+  const yaw = (await a.next('state')).state.fighters[0].yaw, go = (y, p, k) => a.send({ type: 'input', m: [0, 0], y, p, b: k });
+  go(yaw, .9, 1); const up = await a.next('state', m => m.state.shots.some(s => s.kind === 'plane' && s.by === 0)), body = up.state.fighters[0]; assert.ok(body.fly); go(yaw + 1, .9, 0);
+  const later = await a.next('state', m => { const s = m.state.shots.find(s => s.kind === 'plane' && s.by === 0); return !s || s.y > 5; }), s = later.state.shots.find(s => s.kind === 'plane'); assert.ok(s, 'fliegt noch'); assert.ok(Math.abs(Math.atan2(Math.sin(s.yaw - yaw), Math.cos(s.yaw - yaw))) > .3, 'gelenkt'); assert.ok(Math.hypot(later.state.fighters[0].x - body.x, later.state.fighters[0].z - body.z) < 2.5);
+  assert.ok((await b.next('state', m => m.state.shots.some(s => s.kind === 'plane'))), 'der andere sieht ihn');
 });
