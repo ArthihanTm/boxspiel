@@ -180,6 +180,7 @@ export function* photos(renderer, builders, order, done, edge = 4, size = 192, d
       renderer.setClearColor(color, alpha);
       res.value.copy(old); mood.dim.value = dim; mood.tint.value.copy(tint);
       target.dispose();
+      scene.traverse(o => o.geometry?.dispose()); // gibt nur den Grafikspeicher frei, geteilte Formen lädt three.js bei Bedarf wieder hoch
     }
   }
   function cut(i) {
