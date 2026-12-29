@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Titan;src:url(/vendor/titan.woff2)}@font-face{font-family:Fredoka;src:url(/vendor/fredoka.woff2);font-weight:300 700}body{margin:0;font:16px Fredoka}</style><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script><b style="font-family:Titan">x</b><script type="module">
+import * as S from '/lab/studio.js'; const { T } = S;
+window.shoot = async ({ concept, cam, w, h, look = 'day', shadow, crew, q = .88 }) => {
+  await document.fonts.load('40px Titan'); await document.fonts.load('700 50px Fredoka');
+  const k = (await import('/lab/' + concept + '.js')).default; k.crew = crew ?? []; const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(w, h, false); S.res.value.set(w, h); r.outputColorSpace = T.LinearSRGBColorSpace;
+  r.setClearColor(0x000000); S.goOutside(true); const m = S.MOODS[look]; S.mood.tint.value.set(...m.tint); S.mood.air.value.set(...m.air); S.mood.haze.value = cam.ortho ? 0 : m.haze * (cam.haze ?? 1); S.outdoor.uNight.value = m.night;
+  if (!S.outdoor.uNoise.value) { const n = 256, data = new Uint8Array(n * n); let q = 9; for (let i = 0; i < data.length; i++) { q = Math.imul(q ^ q >>> 15, 2246822519) + 1013904223 | 0; data[i] = q >>> 24; } const t = new T.DataTexture(data, n, n, T.RedFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; S.outdoor.uNoise.value = t; }
+  k.flat = !!cam.ortho; const isle = S.makeIsland(k, r), scene = new T.Scene(); scene.add(isle.group); let c;
+  if (cam.ortho) { c = new T.OrthographicCamera(-cam.ortho * w / h, cam.ortho * w / h, cam.ortho, -cam.ortho, 1, 2000); c.up.set(0, 0, -1); c.position.set(cam.x ?? 0, 900, cam.z ?? 0); c.lookAt(cam.x ?? 0, 0, cam.z ?? 0); }
+  else { c = new T.PerspectiveCamera(cam.fov ?? 60, w / h, .5, 4000); const e = [...cam.eye]; if (cam.ground) e[1] += isle.heightAt(e[0], e[2]); c.position.set(...e); c.lookAt(...cam.at); const dome = S.skyDome(); dome.material.uniforms.uTop.value.set(...m.top); dome.material.uniforms.uMid.value.set(...m.mid); dome.mesh.position.copy(c.position); dome.mesh.scale.setScalar(3); dome.mesh.userData.noShadow = true; scene.add(dome.mesh); }
+  isle.sea.userData.noShadow = true; c.updateMatrixWorld(); S.shadows(r, scene, new T.Vector3(...(shadow?.at ?? [0, 0, 0])), shadow?.half ?? 330);
+  r.setRenderTarget(null); r.render(scene, c); return { url: r.domElement.toDataURL('image/webp', q), triangles: isle.triangles, places: (k.places ?? []).map(p => { const v = new T.Vector3(p.x, isle.heightAt(p.x, p.z), p.z).project(c); return { ...p, u: (v.x + 1) / 2 * w, v: (1 - v.y) / 2 * h }; }) };
+};
+window.ready = true;
+</script>
