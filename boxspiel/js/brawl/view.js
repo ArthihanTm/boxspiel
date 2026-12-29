@@ -6,7 +6,7 @@ import { BOXERS } from '../roster.js';
 import { makeWorld } from './world.js';
 import { makeGore, stains, FIRE, DUST, SMOKE } from './gore.js';
 import { gladiator } from './gladiator.js';
-import { prepare, weapon, iconModel, crown, meteor, sawblade, boneShot, giantDuck, ammo } from './models.js';
+import { prepare, weapon, iconModel, hungWeapon, hungHead, crown, meteor, sawblade, boneShot, giantDuck, ammo } from './models.js';
 import { OVERHEAD } from './grip.js';
 import { makeHands } from './hands.js';
 import { steadySprint } from './steady.js';
@@ -50,21 +50,39 @@ export function createView(canvas, first = []) {
     ...BOXERS.map(portrait),
     ...PERKS.map(p => s => perkModel(s, p.id)),
     ...SKINS.map((k, n) => s => iconModel(s, indexOf(k.weapon), n)),
+    // Ab hier größer und für die Stange im Menü: Waffen, Köpfe mit und ohne Blut, Skins
+    ...WEAPONS.map((_, i) => s => hungWeapon(s, i)),
+    ...[true, false].flatMap(blood => BOXERS.map((_, i) => s => hungHead(s, i, blood))),
+    ...SKINS.map((k, n) => s => hungWeapon(s, indexOf(k.weapon), n)),
   ];
-  const PERK = WEAPONS.length + BOXERS.length, SKIN = PERK + PERKS.length;
+  const PERK = WEAPONS.length + BOXERS.length, SKIN = PERK + PERKS.length, HUNG = SKIN + SKINS.length, HEADS = HUNG + WEAPONS.length;
   // Das Menü wartet nicht auf die 70 Vorschaubilder. Bis eines fertig ist, steht
   // ein leeres Bild mit eigener Nummer an seiner Stelle und wird dann ersetzt.
   const images = builders.map((_, i) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E#${i}`);
   const faces = BOXERS.map((_, i) => WEAPONS.length + i);
-  const order = [...new Set([...first, ...faces, ...SORTED, ...builders.keys()])];
-  let shots = photos(renderer, builders, order, (i, url) => {
+  const order = [...new Set([...first, ...faces, ...SORTED, ...Array(HUNG).keys()])], asked = new Set(), big = Math.min(innerWidth, innerHeight) < 500 ? 320 : 512;
+  const taken = (i, url) => {
     for (const img of document.querySelectorAll(`img[src="${images[i]}"]`)) img.src = url;
     images[i] = url;
-  });
+  };
+  const icons = list => !list.length ? [] : photos(renderer, builders, list, taken), hung = list => !list.length ? [] : photos(renderer, builders, list, taken, 2, big, (2.2 + innerHeight * .0033) * big / innerHeight / .31); // Raster so grob wie auf der großen Figur
+  // Zuerst, was man sofort sieht, dann die Nachbarn an der Stange. Skins und die Köpfe ohne Blut erst, wenn sie jemand braucht.
+  const line = [...new Set([...first, ...SORTED])].map(i => HUNG + i);
+  const missing = i => images[i].startsWith('data:image/svg');
+  // Was gerade jemand braucht, kommt vor allem anderen dran
+  function* wanted() { while (asked.size) { const list = [...asked].filter(missing); asked.clear(); yield* icons(list.filter(i => i < HUNG)); yield* hung(list.filter(i => i >= HUNG)); } }
+  function* album() {
+    yield* icons(order.slice(0, 16)); yield* wanted(); yield* hung(line.slice(0, 12)); yield* wanted(); yield* hung(BOXERS.map((_, i) => HEADS + (blood ? 0 : BOXERS.length) + i));
+    // Danach zuerst, was dem Stück in der Mitte am nächsten hängt
+    for (const rest = line.slice(12); rest.length;) { rest.sort((a, b) => Math.abs(line.indexOf(a) - middle) - Math.abs(line.indexOf(b) - middle)); yield* hung(rest.splice(0, 4)); yield* wanted(); }
+    yield* icons(order.slice(16).filter(missing));
+  }
+  let shots = album(), blood = true, middle = 0;
+  const ask = i => { if (missing(i)) asked.add(i); return images[i]; }, hang = i => i >= HEADS ? ask(i) : images[i];
   // Je Bild ein kleiner Schritt, auf schnellen Geräten mehrere
   function develop(budget = 5) {
     const end = performance.now() + budget;
-    if (!shots) return; const sunny = [outdoor.uShade.value.x, outdoor.uCloudy.value, outdoor.uNight.value]; outdoor.uShade.value.x = outdoor.uCloudy.value = outdoor.uNight.value = 0; // Bilder ohne Schatten und Nacht der Insel
+    if (!shots && asked.size) shots = wanted(); if (!shots) return; const sunny = [outdoor.uShade.value.x, outdoor.uCloudy.value, outdoor.uNight.value]; outdoor.uShade.value.x = outdoor.uCloudy.value = outdoor.uNight.value = 0; // Bilder ohne Schatten und Nacht der Insel
     while (shots && performance.now() < end) if (shots.next().done) shots = null;
     [outdoor.uShade.value.x, outdoor.uCloudy.value, outdoor.uNight.value] = sunny;
   }
@@ -455,7 +473,7 @@ export function createView(canvas, first = []) {
     // Bei reduzierter Bewegung bleibt die Bühne zwischen zwei Eingaben stehen.
     if (calm && still && still.skin === pick.skin && still.weapon === pick.weapon && String(still.coats) === String(pick.coats) &&
         still.turn === pose.turn && still.x === pose.x && still.y === pose.y && still.w === pose.w && still.h === pose.h) return;
-    still = stage.draw(renderer, dt, pick, pose, cam.aspect, calm) ? { ...pick, ...pose } : null;
+    still = stage.draw(renderer, dt, pick, { ...pose, cell: (2.2 + height * .0033) * renderer.getPixelRatio() }, cam.aspect, calm) ? { ...pick, ...pose } : null;
   }
 
   // Grafikstufe der Insel. Auto beginnt am Rechner mit mittel und auf Touchgeräten mit niedrig.
@@ -484,17 +502,19 @@ export function createView(canvas, first = []) {
       stage3d.root.visible = false; next.root.visible = true; stage3d = next;
       far = distance; cam.far = far; cam.updateProjectionMatrix(); stage3d.quality?.(level);
     },
-    taunt() { still = null; stage.taunt(); }, swing: i => stage.swing(i, calm), whenHit: stage.whenHit,
+    taunt() { still = null; stage.taunt(); }, swing(i) { middle = line.indexOf(HUNG + i); stage.swing(i, calm); }, whenHit: stage.whenHit,
     setPanel: hands.setPanel, setQuality(v, onTouch = touch) { wish = v; touch = onTouch; applyQuality(); }, get level() { return level; }, get zoom() { return mag; },
     reset() { stage3d.sparks?.clear(); hands.reset(); circus.reset(); gadget.reset(); mag = 1; rise = 0; gore.clear(); corpses.length = 0; for (const e of fx) scene.remove(e.o); fx.length = 0; shake = 0; },
     tag(i) { actors[i].headTop(screen); return project(screen); }, chest: i => project(screen.copy(actors[i].chest)), project: (x, y, z) => project(screen.set(x, y, z)),
     // coats: angelegte Skins, damit das Bild zur Waffe in der Hand passt
     weapon(id, coats) { const n = coatOf(coats, id); return images[n < 0 ? id : SKIN + n]; },
     skin: n => images[SKIN + n],
+    hang(id, coats) { const n = coatOf(coats, id); return hang(n < 0 ? HUNG + id : HEADS + BOXERS.length * 2 + n); },
+    head: id => hang(HEADS + (blood ? 0 : BOXERS.length) + id),
     face: id => images[WEAPONS.length + id],
-    perk: i => images[PERK + i],
+    perk: (i, now) => now ? ask(PERK + i) : images[PERK + i],
     veiled: (m, me, i) => !!gadget.veil(m, me, m.fighters[i]), soaked: m => gadget.soaked(m),
-    setShake(on) { calm = !on; }, setBlood(on) { gore.set(on); stage.setBlood(on); },
+    setShake(on) { calm = !on; }, setBlood(on) { blood = on; gore.set(on); stage.setBlood(on); },
   };
   function project(p) {
     const d = eye.distanceTo(p); p.project(cam);

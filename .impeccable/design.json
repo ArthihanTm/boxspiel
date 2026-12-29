@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T13:06:58Z",
+  "title": "Design System: Rampaws: Raging Rampage",
+  "extensions": {
+    "colorMeta": {
+      "press-ink": {
+        "role": "primary",
+        "displayName": "Press Ink",
+        "canonical": "#2a1157",
+        "tonalRamp": [
+          "oklch(15% 0.053 292.9)",
+          "oklch(27% 0.082 292.9)",
+          "oklch(38% 0.105 292.9)",
+          "oklch(50% 0.117 292.9)",
+          "oklch(61% 0.117 292.9)",
+          "oklch(73% 0.093 292.9)",
+          "oklch(84% 0.058 292.9)",
+          "oklch(95% 0.023 292.9)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#fff6e3",
+        "tonalRamp": [
+          "oklch(15% 0.012 85.7)",
+          "oklch(27% 0.019 85.7)",
+          "oklch(38% 0.024 85.7)",
+          "oklch(50% 0.027 85.7)",
+          "oklch(61% 0.027 85.7)",
+          "oklch(73% 0.021 85.7)",
+          "oklch(84% 0.013 85.7)",
+          "oklch(95% 0.005 85.7)"
+        ]
+      },
+      "outline-ink": {
+        "role": "neutral",
+        "displayName": "Outline Ink",
+        "canonical": "#1b1f3b",
+        "tonalRamp": [
+          "oklch(15% 0.024 275.7)",
+          "oklch(27% 0.037 275.7)",
+          "oklch(38% 0.048 275.7)",
+          "oklch(50% 0.053 275.7)",
+          "oklch(61% 0.053 275.7)",
+          "oklch(73% 0.042 275.7)",
+          "oklch(84% 0.027 275.7)",
+          "oklch(95% 0.011 275.7)"
+        ]
+      },
+      "cardboard": {
+        "role": "secondary",
+        "displayName": "Cardboard",
+        "canonical": "#e8b36b",
+        "tonalRamp": [
+          "oklch(15% 0.049 73.7)",
+          "oklch(27% 0.076 73.7)",
+          "oklch(38% 0.098 73.7)",
+          "oklch(50% 0.109 73.7)",
+          "oklch(61% 0.109 73.7)",
+          "oklch(73% 0.087 73.7)",
+          "oklch(84% 0.054 73.7)",
+          "oklch(95% 0.022 73.7)"
+        ]
+      },
+      "cardboard-ink": {
+        "role": "secondary",
+        "displayName": "Cardboard Ink",
+        "canonical": "#35164f",
+        "tonalRamp": [
+          "oklch(15% 0.046 305.8)",
+          "oklch(27% 0.071 305.8)",
+          "oklch(38% 0.091 305.8)",
+          "oklch(50% 0.101 305.8)",
+          "oklch(61% 0.101 305.8)",
+          "oklch(73% 0.081 305.8)",
+          "oklch(84% 0.051 305.8)",
+          "oklch(95% 0.020 305.8)"
+        ]
+      },
+      "signal-red": {
+        "role": "secondary",
+        "displayName": "Signal Red",
+        "canonical": "#cf1b38",
+        "tonalRamp": [
+          "oklch(15% 0.094 20.8)",
+          "oklch(27% 0.146 20.8)",
+          "oklch(38% 0.187 20.8)",
+          "oklch(50% 0.208 20.8)",
+          "oklch(61% 0.208 20.8)",
+          "oklch(73% 0.167 20.8)",
+          "oklch(84% 0.104 20.8)",
+          "oklch(95% 0.042 20.8)"
+        ]
+      },
+      "nail-red": {
+        "role": "secondary",
+        "displayName": "Nail Red",
+        "canonical": "#e2364a",
+        "tonalRamp": [
+          "oklch(15% 0.093 20.2)",
+          "oklch(27% 0.145 20.2)",
+          "oklch(38% 0.186 20.2)",
+          "oklch(50% 0.207 20.2)",
+          "oklch(61% 0.207 20.2)",
+          "oklch(73% 0.165 20.2)",
+          "oklch(84% 0.103 20.2)",
+          "oklch(95% 0.041 20.2)"
+        ]
+      },
+      "stamp-red": {
+        "role": "secondary",
+        "displayName": "Stamp Red",
+        "canonical": "#8f1529",
+        "tonalRamp": [
+          "oklch(15% 0.070 19.4)",
+          "oklch(27% 0.108 19.4)",
+          "oklch(38% 0.140 19.4)",
+          "oklch(50% 0.155 19.4)",
+          "oklch(61% 0.155 19.4)",
+          "oklch(73% 0.124 19.4)",
+          "oklch(84% 0.077 19.4)",
+          "oklch(95% 0.031 19.4)"
+        ]
+      },
+      "blood": {
+        "role": "tertiary",
+        "displayName": "Blood",
+        "canonical": "#e5173f",
+        "tonalRamp": [
+          "oklch(15% 0.103 20.2)",
+          "oklch(27% 0.160 20.2)",
+          "oklch(38% 0.205 20.2)",
+          "oklch(50% 0.228 20.2)",
+          "oklch(61% 0.228 20.2)",
+          "oklch(73% 0.182 20.2)",
+          "oklch(84% 0.114 20.2)",
+          "oklch(95% 0.046 20.2)"
+        ]
+      },
+      "blood-dark": {
+        "role": "tertiary",
+        "displayName": "Dark Blood",
+        "canonical": "#d3122f",
+        "tonalRamp": [
+          "oklch(15% 0.097 22.9)",
+          "oklch(27% 0.151 22.9)",
+          "oklch(38% 0.194 22.9)",
+          "oklch(50% 0.216 22.9)",
+          "oklch(61% 0.216 22.9)",
+          "oklch(73% 0.173 22.9)",
+          "oklch(84% 0.108 22.9)",
+          "oklch(95% 0.043 22.9)"
+        ]
+      },
+      "steel": {
+        "role": "neutral",
+        "displayName": "Steel",
+        "canonical": "#c3cdeb",
+        "tonalRamp": [
+          "oklch(15% 0.019 270.9)",
+          "oklch(27% 0.030 270.9)",
+          "oklch(38% 0.039 270.9)",
+          "oklch(50% 0.043 270.9)",
+          "oklch(61% 0.043 270.9)",
+          "oklch(73% 0.035 270.9)",
+          "oklch(84% 0.022 270.9)",
+          "oklch(95% 0.009 270.9)"
+        ]
+      },
+      "steel-light": {
+        "role": "neutral",
+        "displayName": "Light Steel",
+        "canonical": "#eef2ff",
+        "tonalRamp": [
+          "oklch(15% 0.008 272.3)",
+          "oklch(27% 0.013 272.3)",
+          "oklch(38% 0.016 272.3)",
+          "oklch(50% 0.018 272.3)",
+          "oklch(61% 0.018 272.3)",
+          "oklch(73% 0.014 272.3)",
+          "oklch(84% 0.009 272.3)",
+          "oklch(95% 0.004 272.3)"
+        ]
+      },
+      "steel-dark": {
+        "role": "neutral",
+        "displayName": "Dark Steel",
+        "canonical": "#8a97c4",
+        "tonalRamp": [
+          "oklch(15% 0.031 272.0)",
+          "oklch(27% 0.048 272.0)",
+          "oklch(38% 0.061 272.0)",
+          "oklch(50% 0.068 272.0)",
+          "oklch(61% 0.068 272.0)",
+          "oklch(73% 0.055 272.0)",
+          "oklch(84% 0.034 272.0)",
+          "oklch(95% 0.014 272.0)"
+        ]
+      },
+      "sheet-rocko": {
+        "role": "primary",
+        "displayName": "Rocko's Sheet",
+        "canonical": "#ff5256",
+        "tonalRamp": [
+          "oklch(15% 0.094 23.4)",
+          "oklch(27% 0.146 23.4)",
+          "oklch(38% 0.188 23.4)",
+          "oklch(50% 0.209 23.4)",
+          "oklch(61% 0.209 23.4)",
+          "oklch(73% 0.167 23.4)",
+          "oklch(84% 0.105 23.4)",
+          "oklch(95% 0.042 23.4)"
+        ]
+      },
+      "sheet-bruno": {
+        "role": "primary",
+        "displayName": "Bruno's Sheet",
+        "canonical": "#ffbc45",
+        "tonalRamp": [
+          "oklch(15% 0.068 77.9)",
+          "oklch(27% 0.105 77.9)",
+          "oklch(38% 0.136 77.9)",
+          "oklch(50% 0.151 77.9)",
+          "oklch(61% 0.151 77.9)",
+          "oklch(73% 0.120 77.9)",
+          "oklch(84% 0.075 77.9)",
+          "oklch(95% 0.030 77.9)"
+        ]
+      },
+      "sheet-mako": {
+        "role": "primary",
+        "displayName": "Mako's Sheet",
+        "canonical": "#44dcff",
+        "tonalRamp": [
+          "oklch(15% 0.059 216.9)",
+          "oklch(27% 0.092 216.9)",
+          "oklch(38% 0.119 216.9)",
+          "oklch(50% 0.132 216.9)",
+          "oklch(61% 0.132 216.9)",
+          "oklch(73% 0.106 216.9)",
+          "oklch(84% 0.066 216.9)",
+          "oklch(95% 0.026 216.9)"
+        ]
+      },
+      "sheet-gunny": {
+        "role": "primary",
+        "displayName": "Gunny's Sheet",
+        "canonical": "#b8ef62",
+        "tonalRamp": [
+          "oklch(15% 0.081 127.6)",
+          "oklch(27% 0.125 127.6)",
+          "oklch(38% 0.161 127.6)",
+          "oklch(50% 0.179 127.6)",
+          "oklch(61% 0.179 127.6)",
+          "oklch(73% 0.143 127.6)",
+          "oklch(84% 0.090 127.6)",
+          "oklch(95% 0.036 127.6)"
+        ]
+      },
+      "sheet-axel": {
+        "role": "primary",
+        "displayName": "Axel's Sheet",
+        "canonical": "#ff9ccb",
+        "tonalRamp": [
+          "oklch(15% 0.058 350.5)",
+          "oklch(27% 0.091 350.5)",
+          "oklch(38% 0.117 350.5)",
+          "oklch(50% 0.130 350.5)",
+          "oklch(61% 0.130 350.5)",
+          "oklch(73% 0.104 350.5)",
+          "oklch(84% 0.065 350.5)",
+          "oklch(95% 0.026 350.5)"
+        ]
+      },
+      "sheet-nutmeg": {
+        "role": "primary",
+        "displayName": "Nutmeg's Sheet",
+        "canonical": "#e8a15c",
+        "tonalRamp": [
+          "oklch(15% 0.054 63.5)",
+          "oklch(27% 0.084 63.5)",
+          "oklch(38% 0.108 63.5)",
+          "oklch(50% 0.120 63.5)",
+          "oklch(61% 0.120 63.5)",
+          "oklch(73% 0.096 63.5)",
+          "oklch(84% 0.060 63.5)",
+          "oklch(95% 0.024 63.5)"
+        ]
+      },
+      "sheet-rico": {
+        "role": "primary",
+        "displayName": "Rico's Sheet",
+        "canonical": "#9fb0c8",
+        "tonalRamp": [
+          "oklch(15% 0.018 257.0)",
+          "oklch(27% 0.028 257.0)",
+          "oklch(38% 0.036 257.0)",
+          "oklch(50% 0.039 257.0)",
+          "oklch(61% 0.039 257.0)",
+          "oklch(73% 0.032 257.0)",
+          "oklch(84% 0.020 257.0)",
+          "oklch(95% 0.008 257.0)"
+        ]
+      },
+      "sheet-puff": {
+        "role": "primary",
+        "displayName": "Puff's Sheet",
+        "canonical": "#ffd447",
+        "tonalRamp": [
+          "oklch(15% 0.071 91.4)",
+          "oklch(27% 0.111 91.4)",
+          "oklch(38% 0.142 91.4)",
+          "oklch(50% 0.158 91.4)",
+          "oklch(61% 0.158 91.4)",
+          "oklch(73% 0.127 91.4)",
+          "oklch(84% 0.079 91.4)",
+          "oklch(95% 0.032 91.4)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The fighter's name, stretched to fill one box."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The three play lines, stretched to one width."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The name on the tag."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "The joke or the trait on the tag."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Fighter and Weapons."
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Slots and coins in the top bar."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hanging-piece",
+        "value": "drop-shadow(calc(var(--piece) * .045) calc(var(--piece) * .036) 0 #2a115761)",
+        "purpose": "Flat cast shadow of an object on the rail. Used as a filter, so it follows the outline. Never on type, buttons, panels or tags."
+      }
+    ],
+    "motion": [
+      {
+        "name": "sheet-print",
+        "value": "460ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "A new sheet runs in from left to right."
+      },
+      {
+        "name": "tag-land",
+        "value": "420ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "The tag lands on the new piece. Its fade takes 160ms ease-out."
+      },
+      {
+        "name": "tag-lift",
+        "value": "130ms",
+        "purpose": "The tag lifts off while scrolling."
+      },
+      {
+        "name": "press",
+        "value": "120ms ease-out",
+        "purpose": "Color and size changes of buttons."
+      },
+      {
+        "name": "slot-pop",
+        "value": "225ms cubic-bezier(.23,1,.32,1)",
+        "purpose": "A new weapon pops into its loadout slot."
+      },
+      {
+        "name": "logo-jolt",
+        "value": "340ms cubic-bezier(.23,1,.32,1)",
+        "purpose": "The logo jumps when the fighter hits something."
+      },
+      {
+        "name": "splash-dry",
+        "value": "11000ms, full until 80%, then fade",
+        "purpose": "Splashes on the sheet."
+      },
+      {
+        "name": "rail-pendulum",
+        "value": "two links, gravity 38 image heights per second squared, step 1/120 s",
+        "purpose": "Hook on the rail, piece on the hook. Mainly driven by scroll speed."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "low",
+        "value": "(max-height: 499px)",
+        "purpose": "Phones and low windows."
+      },
+      {
+        "name": "narrow",
+        "value": "(max-width: 720px) and (min-aspect-ratio: 11/10)",
+        "purpose": "Small phones, bottom bar moves right."
+      },
+      {
+        "name": "narrowest",
+        "value": "(max-width: 600px) and (min-aspect-ratio: 11/10)",
+        "purpose": "Smallest phones."
+      },
+      {
+        "name": "upright",
+        "value": "(max-aspect-ratio: 11/10) and (min-height: 500px)",
+        "purpose": "Tablets and tall windows, never phones."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Main play block",
+      "kind": "button",
+      "refersTo": "play-main",
+      "description": "The one solid action on the page. One per screen.",
+      "html": "<button class=\"ds-play\" aria-label=\"Vs bots\"><svg viewBox=\"0 0 190 60\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><text y=\"49\" textLength=\"190\" lengthAdjust=\"spacingAndGlyphs\">VS BOTS</text></svg></button>",
+      "css": ".ds-play{border:0;cursor:pointer;display:block;box-sizing:border-box;width:330px;height:104px;padding:0 15px;background:#2a1157;color:#fff6e3;border-radius:8px;transition:background-color 120ms ease-out,color 120ms ease-out,transform 120ms ease-out}.ds-play svg{display:block;width:100%;height:100%;overflow:visible}.ds-play text{font:400 53px Titan,sans-serif;fill:currentColor}.ds-play:hover{background:#cf1b38;color:#fff}.ds-play:focus-visible{outline:3px solid #2a1157;outline-offset:2px;box-shadow:0 0 0 3px #fff6e3}.ds-play:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Plain play line",
+      "kind": "button",
+      "refersTo": "play-line",
+      "description": "A second way to play. Letters only, on the sheet.",
+      "html": "<div class=\"ds-sheet\"><button class=\"ds-line\" aria-label=\"Online\"><svg viewBox=\"0 0 250 60\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><text y=\"49\" textLength=\"250\" lengthAdjust=\"spacingAndGlyphs\">ONLINE</text></svg></button></div>",
+      "css": ".ds-sheet{padding:12px;background:#ffbc45}.ds-line{border:0;cursor:pointer;display:block;box-sizing:border-box;width:330px;height:80px;padding:0;background:none;color:#2a1157;border-radius:8px;transition:background-color 120ms ease-out,color 120ms ease-out,transform 120ms ease-out}.ds-line svg{display:block;width:100%;height:100%;overflow:visible}.ds-line text{font:400 53px Titan,sans-serif;fill:currentColor}.ds-line:hover{background:#2a1157;color:#fff6e3}.ds-line:hover svg{box-sizing:border-box;padding-inline:4.5%}.ds-line:focus-visible{outline:3px solid #2a1157;outline-offset:2px}.ds-line:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Rail with hanging piece",
+      "kind": "custom",
+      "refersTo": "rail",
+      "description": "The hook shaft runs behind the piece, the tip comes out in front. A plain bone stands in for the finished pictures.",
+      "html": "<div class=\"ds-rail\"><span class=\"ds-hang\"><svg viewBox=\"0 0 100 100\" aria-hidden=\"true\"><path d=\"M42 5C43 1.500 50.500 1.500 49.500 6S44.500 10 44.500 15.500C44.500 24.500 55.500 24.500 56 15.500\"/><path d=\"M42 5C43 1.500 50.500 1.500 49.500 6S44.500 10 44.500 15.500C44.500 24.500 55.500 24.500 56 15.500\"/></svg><svg class=\"ds-piece\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><path class=\"ds-bone\" d=\"M46 14h8v66c8-5 16 5 8 10-5 4-10 1-12-3-2 4-7 7-12 3-8-5 0-15 8-10Z\"/></svg><svg viewBox=\"0 0 100 100\" aria-hidden=\"true\"><path d=\"M50 22.250C52.900 22.250 55.750 20 56 15.500\"/><path d=\"M50 22.250C52.900 22.250 55.750 20 56 15.500\"/></svg></span></div>",
+      "css": ".ds-rail{position:relative;width:320px;height:200px;background:#ffbc45;overflow:hidden}.ds-rail::before{content:\"\";position:absolute;left:-9px;right:-9px;top:14px;height:12px;border-block:3px solid #1b1f3b;background:linear-gradient(#c3cdeb 14%,#eef2ff 14% 32%,#c3cdeb 32% 58%,#8a97c4 58%)}.ds-hang{position:absolute;left:75px;top:10px;width:170px;height:170px;transform-origin:46% 4%;transition:transform 420ms cubic-bezier(.16,1,.3,1)}.ds-hang:hover{transform:rotate(4deg)}.ds-hang svg{position:absolute;inset:0;width:100%;height:100%}.ds-hang path{fill:none;stroke:#1b1f3b;stroke-width:5;stroke-linecap:round}.ds-hang path+path{stroke:#dfe7ff;stroke-width:2.5}.ds-hang .ds-bone{fill:#fff3d6;stroke-width:1.5}.ds-piece{filter:drop-shadow(8px 6px 0 #2a115761)}@media (prefers-reduced-motion:reduce){.ds-hang{transition:none}.ds-hang:hover{transform:none}}"
+    },
+    {
+      "name": "Cardboard tag",
+      "kind": "card",
+      "refersTo": "tag",
+      "description": "Facts about the piece in the middle. Tap for details.",
+      "html": "<div class=\"ds-tag\"><button class=\"ds-tag-main\"><strong>Wood Axe</strong><span>Honest craftsmanship</span></button></div>",
+      "css": ".ds-tag{position:relative;box-sizing:border-box;width:320px;margin:24px 16px;background:#e8b36b;color:#35164f;border:3px solid #1b1f3b;border-radius:10px;rotate:-1.6deg;text-align:center}.ds-tag::before{content:\"\";position:absolute;left:50%;top:0;width:24px;aspect-ratio:1;box-sizing:border-box;translate:-50% -60%;background:#e2364a;border:inherit;border-radius:50%;pointer-events:none}.ds-tag-main{border:0;cursor:pointer;display:block;width:100%;padding:20px;background:none;color:inherit}.ds-tag strong{display:block;font:400 32px/1.05 Titan,sans-serif;letter-spacing:-.01em}.ds-tag span{display:block;margin-top:.3em;font:550 17px/1.2 Fredoka,sans-serif}.ds-tag-main:focus-visible{outline:3px solid #2a1157;outline-offset:2px}"
+    },
+    {
+      "name": "Tag action",
+      "kind": "button",
+      "refersTo": "tag-action",
+      "description": "Equip or Slots, on the lower left corner of a tag. The touch area reaches past the edge.",
+      "html": "<button class=\"ds-act\">Equip</button>",
+      "css": ".ds-act{border:0;cursor:pointer;position:relative;min-height:38px;margin:8px;padding:0 .75em .1em;background:#2a1157;color:#fff6e3;border-radius:7px;font:400 18px/1 Titan,sans-serif;transition:background-color 120ms ease-out,transform 120ms ease-out}.ds-act::after{content:\"\";position:absolute;inset:-7px}.ds-act:hover{background:#cf1b38}.ds-act:focus-visible{outline:3px solid #2a1157;outline-offset:2px;box-shadow:0 0 0 3px #fff6e3}.ds-act:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Menu list",
+      "kind": "nav",
+      "refersTo": "more-list",
+      "description": "Everything secondary, behind one button. A red row has something to collect.",
+      "html": "<div class=\"ds-more\"><button class=\"ds-ready\">Rewards<b>1</b></button><button>Shop<b>0</b></button><button>Settings</button></div>",
+      "css": ".ds-more{box-sizing:border-box;width:270px;padding:6px;background:#2a1157;color:#fff6e3;border-radius:8px}.ds-more button{border:0;cursor:pointer;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;padding:2px 14px 4px;background:none;color:inherit;border-radius:5px;font:400 20px/1 Titan,sans-serif;text-align:left}.ds-more b{font-weight:400}.ds-more .ds-ready{background:#cf1b38;color:#fff}.ds-more button:not(.ds-ready):hover{background:#ffffff24}.ds-more button:focus-visible{outline:3px solid #fff6e3;outline-offset:-3px}"
+    },
+    {
+      "name": "Rail tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Switch between fighters and weapons on the rail.",
+      "html": "<div class=\"ds-tabs\"><button aria-pressed=\"false\">Fighter</button><button aria-pressed=\"true\">Weapons</button></div>",
+      "css": ".ds-tabs{display:inline-flex;gap:18px;padding:12px;background:#ffbc45}.ds-tabs button{border:0;cursor:pointer;height:50px;padding:0;background:none;color:#2a1157;font:400 19px/1 Titan,sans-serif;}.ds-tabs [aria-pressed=true]{box-shadow:inset 0 -4px #2a1157}.ds-tabs button:hover{opacity:.72}.ds-tabs button:focus-visible{outline:3px solid #2a1157;outline-offset:2px}.ds-tabs button:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Search bar",
+      "kind": "input",
+      "refersTo": "search-bar",
+      "description": "Takes the place of the bottom bar while it is open.",
+      "html": "<div class=\"ds-seek\"><input type=\"search\" aria-label=\"Search all weapons\" placeholder=\"Find a weapon\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Owned</button></div>",
+      "css": ".ds-seek{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:400px;padding:8px;background:#2a1157;color:#fff6e3;border-radius:8px}.ds-seek input{flex:1;min-width:60px;height:44px;box-sizing:border-box;padding:0 10px;border:0;border-radius:5px;background:#fff6e3;color:#1b1f3b;font:600 16px/1 Fredoka,sans-serif}.ds-seek button{border:0;cursor:pointer;min-width:40px;height:44px;padding:0 11px;background:none;color:inherit;border-radius:5px;font:650 16px/1 Fredoka,sans-serif}.ds-seek [aria-pressed=true]{background:#e8b36b;color:#2a1157}.ds-seek [aria-pressed=false]:hover{background:#ffffff24}.ds-seek :focus-visible{outline:3px solid #fff6e3;outline-offset:-3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Butcher's Fight Poster",
+    "overview": "The menu is a printed fight poster for the fighter you picked. It is not a fighter on a podium between two columns of cards. One flat sheet carries the fighter's own color. One dark violet ink prints the name across the full width. Halftone dots sit behind the body, and blood lands on top.\n\nA steel butcher's rail runs under the name. Weapons and torn-off heads hang from it on hooks. Facts are written on a cardboard tag nailed to the piece in the middle. Everything on the rail has weight, so a small swipe gives a small swing and a hard one makes it all clatter.\n\nThe joke is loud and the menu is quiet. Few things are on screen, and each one is big enough to matter. A crowded menu reads as machine-made filler.",
+    "keyCharacteristics": [
+      "One flat sheet color per fighter, one press ink for all of them.",
+      "Type stretched to fill one measure, like wood letters.",
+      "Real depth from order: sheet, rail, fighter, type.",
+      "Motion that comes from weight, not decoration.",
+      "Gore as a joke, with stuffing and toys as an equal version."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Text and icons on the sheet are press ink, whatever the fighter. A new sheet color must give press ink at least 4.5:1. Rocko's red is the tightest at 5.0:1.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Paper On The Sheet Rule",
+        "body": "Paper-colored text only stands on press ink or signal red. On the sheets it reaches just 1.3:1 to 3.0:1.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blood Says Nothing Rule",
+        "body": "Blood is decoration. It reaches only 1.5:1 on Rocko's sheet, so it never carries information.",
+        "section": "colors"
+      },
+      {
+        "name": "The Wood Letter Rule",
+        "body": "Only the name and the three play lines are stretched. All other type keeps its natural shape.",
+        "section": "typography"
+      },
+      {
+        "name": "The Twelve Pixel Rule",
+        "body": "No text on a phone is smaller than 12px. The lettering inside the logo is a picture and has its own hidden text for screen readers.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Stays Flat Rule",
+        "body": "Only objects hanging in front of the sheet cast a shadow. Type, buttons, panels and tags have none.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Buttons Stay Clean Rule",
+        "body": "Flying gore shrinks away before it reaches the play buttons or the bottom bar. Splashes on the sheet end above the play buttons.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do let one fighter color fill the whole page and print all text on it in Press Ink (`#2a1157`).",
+      "Do keep the order sheet, rail, figure, type, tag, top bar.",
+      "Do keep hook shaft, piece and hook tip in that order from back to front.",
+      "Do let head and bone move as one object.",
+      "Do let motion come from the player's own movement, and let it come to rest.",
+      "Do build the calm version and the no blood version together with every new idea.",
+      "Do keep touch areas at 40px or more in both directions and phone text at 12px or more.",
+      "Do put facts on cardboard and actions on press ink.",
+      "Do write short, cheeky, dry English."
+    ],
+    "donts": [
+      "Don't add columns of cards, a podium or permanent stat bars to the menu.",
+      "Don't add arrow buttons to the rail.",
+      "Don't put a new button on the first screen when it fits behind the menu button or the tag.",
+      "Don't use color gradients on the sheet, on panels or on buttons. The rail's sharp steel bands and the existing logo are the only exceptions.",
+      "Don't put shadows under type, buttons, panels or tags.",
+      "Don't give a hanging head ribs, a spine or a second loose part.",
+      "Don't let gore cover the play buttons or the bottom bar.",
+      "Don't copy the look of the dialogs, rooms or fight displays into new work. They are waiting to be redone."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "ef82157091f97b0a5cadf856facc1defabd43ec8d7b5daa76ce7195e436e6e17"
+  }
+}

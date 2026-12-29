@@ -25,6 +25,7 @@ import { brawlSound, engines } from './sounds.js';
 import { network, ahead } from './net.js';
 import { FIGHTERS, BASE, unlocked } from './fighters.js';
 import { inspect, lobby } from './lobby.js';
+import { makePoster } from './poster.js';
 import { goods } from './goods.js';
 import { rewardMenu } from './reward-menu.js';
 import { shopMenu } from './shop-menu.js';
@@ -105,14 +106,16 @@ const wares = goods({ view, state: stash, inspect, tryOut(i) { closeAll(); previ
 const rewards = rewardMenu({ state: stash, goods: wares, sound: uiSound, call: trade, online: () => acct.mode !== 'down' });
 const shop = shopMenu({ state: stash, goods: wares, account: acct, call: trade, sound: uiSound });
 const skins = skinMenu({ view, state: stash, sound: uiSound, shop: () => shop.open('weekly'), changed() { if (local()) { storage.set('start', WEAPONS[stash.start].id); save(); } else gear(); show(); } });
+const poster = makePoster();
 const menu = lobby({
-  view, pick, look, stash, kit, perks, practice, skins, slots: () => openSlots('weapon'),
+  view, look, stash, kit, perks, practice, skins, poster, slots: () => openSlots('weapon'),
   select(i) {
     uiSound('select');
     if (owns(stash, i)) take(i);
     else preview(i);
   },
-  slot(n) { uiSound('select'); place = n; preview(kit[n]); },
+  browse(i) { if (i !== seen) { uiSound('select'); preview(i); } }, // durch die Stange scrollen wählt noch nichts aus
+  slot(n) { uiSound('select'); place = n; menu.weapons(); preview(kit[n]); },
   choose(i) {
     if (i === look.skin) return;
     look.skin = i; if (unlocked(i, stash.fighters)) { pick.skin = i; storage.set('skin', i); } uiSound('select'); menu.fighter();
@@ -149,8 +152,8 @@ stage.onkeydown = e => {
 let seenAt = -9, pointer = null;
 addEventListener('pointermove', e => { if (mode === 'menu') { pointer = e; seenAt = time; } }, { passive: true });
 const gazeAt = r => pointer && time - seenAt < 4 ? { x: (pointer.clientX - r.x - r.width / 2) / innerWidth * 2.2, y: (pointer.clientY - r.y - r.height * .3) / innerHeight * 2 } : null;
-// Das Logo zuckt mit, wenn auf der Bühne etwas zerplatzt
-view.whenHit(() => document.querySelector('.logo').animate([{ transform: 'none' }, { transform: 'scale(1.035) rotate(-1.2deg)' }, { transform: 'scale(.99) rotate(.6deg)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.23,1,.32,1)' }));
+// Wenn die Figur etwas zerschlägt, klatscht es aufs Plakat und das Logo zuckt mit
+view.whenHit((x, y) => { poster.stain(x, y); document.querySelector('.logo').animate([{ transform: 'none' }, { transform: 'scale(1.035) rotate(-1.2deg)' }, { transform: 'scale(.99) rotate(.6deg)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.23,1,.32,1)' }); });
 
 // Auf dem Handy öffnet die Einladung das Teilen-Menü, sonst landet sie in der Zwischenablage
 const copyText = () => input.touch && phone.can.share ? 'Invite' : 'Copy link';
@@ -159,9 +162,9 @@ function setting(id, key, def, apply) {
   const set = () => { for (const b of all) b.setAttribute('aria-pressed', value); apply(value); };
   for (const b of all) b.onclick = () => { value = !value; storage.set(key, value); set(); uiSound('toggle'); }; set();
 }
-setting('.audio', 'sound', true, v => { setSound(v); $('sound').querySelector('use').setAttribute('href', 'assets/icons.svg#' + (v ? 'sound' : 'mute')); });
+setting('.audio', 'sound', true, v => { setSound(v); });
 setting('#shake', 'shake', !matchMedia('(prefers-reduced-motion: reduce)').matches, v => { view.setShake(v); document.body.classList.toggle('calm', !v); });
-setting('#blood', 'blood', true, v => { view.setBlood(v); document.body.classList.toggle('noBlood', !v); });
+setting('#blood', 'blood', true, v => { view.setBlood(v); poster.setBlood(v); menu.heads(); document.body.classList.toggle('noBlood', !v); });
 for (const [id, ok] of [['#fullMode', phone.can.full], ['#buzzMode', phone.can.buzz]]) document.querySelector(id).hidden = !ok;
 setting('#fullMode', 'full', true, v => { phone.full = v; });
 setting('#buzzMode', 'buzz', true, v => { phone.buzzing = v; phone.buzz(25); });
@@ -555,7 +558,7 @@ function smooth(m, dt) { // Serverkorrekturen weich einblenden
 }
 let scoped = false; // hat das Zielfernrohr schon benutzt, dann braucht es keinen Hinweis mehr
 let manual = false; // Tests treiben die Uhr selbst an
-let menuWidth = 0, menuHeight = 0;
+let menuWidth = 0, menuHeight = 0, quiet = null; // quiet: Spielknöpfe links und Leiste rechts als Anteil des Bildschirms
 function frame(now) {
   requestAnimationFrame(frame); const real = Math.min(.1, (now - last) / 1000 || DT); last = now; if (!manual) advance(real, now); view.develop(mode === 'play' ? 2 : 6);
 }
@@ -564,6 +567,7 @@ function advance(real, now) {
   if (mode === 'menu' || !match) {
     // Bei verdeckter Bühne nur nach einer Größenänderung neu zeichnen.
     if (menuWidth === innerWidth && menuHeight === innerHeight && document.querySelector('dialog[open]')) return;
+    if (!quiet || menuWidth !== innerWidth || menuHeight !== innerHeight) { const a = $('solo').parentNode.getBoundingClientRect(), b = $('foot').getBoundingClientRect(); quiet = a.width ? [a.right / innerWidth, a.top / innerHeight, b.left / innerWidth, b.top / innerHeight] : null; }
     menuWidth = innerWidth; menuHeight = innerHeight;
     const calm = document.body.classList.contains('calm');
     if (!drag && (coast -= real) <= 0) {
@@ -571,7 +575,7 @@ function advance(real, now) {
       turn += Math.atan2(Math.sin(diff), Math.cos(diff)) * (calm ? 1 : 1 - Math.exp(-7 * real));
     }
     const r = $('stage').getBoundingClientRect();
-    view.menu(real, { skin: look.skin, weapon: seen, coats: stash.coats }, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, w: r.width / innerWidth, turn, tall: innerHeight >= 500, gaze: gazeAt(r) });
+    view.menu(real, { skin: look.skin, weapon: seen, coats: stash.coats }, { x: (r.x + r.width / 2) / innerWidth - .5, y: (r.y + r.height / 2) / innerHeight - .5, h: r.height / innerHeight, w: r.width / innerWidth, turn, quiet: quiet ?? [0, 9, 1, 9], gaze: gazeAt(r) });
     return;
   }
   if (replay) { playReplay(real); view.watchSpeed(real); return; }

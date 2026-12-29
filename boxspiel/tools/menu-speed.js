@@ -19,20 +19,22 @@ async function open(phone) {
   const from = Date.now(); await page.goto(url);
   const game = phone ? await (await page.waitForSelector('iframe')).contentFrame() : page;
   await game.waitForFunction(() => window.arena && document.getElementById('loading').hidden, null, { timeout: 60000 });
-  const ready = Date.now() - from; await page.waitForTimeout(3500); // erst sind alle Waffenbilder fertig
-  return { context, game, cdp, load: { readyMs: ready, requests, kB: Math.round(bytes / 1024) } };
+  const ready = Date.now() - from; await game.waitForFunction(() => !document.querySelector('img[src^="data:image/svg"]'), null, { timeout: 90000 }); const pictures = Date.now() - from; await page.waitForTimeout(500); // erst sind alle Vorschaubilder fertig
+  return { context, game, cdp, load: { readyMs: ready, picturesMs: pictures, requests, kB: Math.round(bytes / 1024) } };
 }
-async function measure({ game, cdp }) {
+// change: jede Sekunde ein anderer Kämpfer, sonst steht das Menü still
+async function measure({ game, cdp }, change = false) {
   const read = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
   const a = await read();
-  const seen = await game.evaluate(seconds => new Promise(done => {
+  const seen = await game.evaluate(([seconds, change]) => new Promise(done => {
+    if (change) for (let i = 1; i < seconds; i++) setTimeout(() => document.querySelectorAll('#choices button')[i % 4].click(), i * 1000 - 700);
     const r = arena.view.renderer, info = r.info, gaps = [], calls = [], triangles = []; info.autoReset = false; info.reset();
     let last = performance.now(); const end = last + seconds * 1000;
     requestAnimationFrame(function step(now) {
       gaps.push(now - last); last = now; calls.push(info.render.calls); triangles.push(info.render.triangles); info.reset();
       if (now < end) requestAnimationFrame(step); else { info.autoReset = true; done({ gaps: gaps.slice(2), calls: calls.slice(2), triangles: triangles.slice(2), textures: info.memory.textures, geometries: info.memory.geometries, scale: r.getPixelRatio(), nodes: document.querySelectorAll('*').length }); }
     });
-  }), SECONDS);
+  }), [SECONDS, change]);
   const b = await read(), n = seen.gaps.length, per = k => round((b[k] - a[k]) * 1000 / n);
   return { frames: n, drawCalls: median(seen.calls), triangles: median(seen.triangles), scriptMsPerFrame: per('ScriptDuration'), styleMsPerFrame: per('RecalcStyleDuration'), layoutMsPerFrame: per('LayoutDuration'), layouts: b.LayoutCount - a.LayoutCount, frameMs: round(median(seen.gaps), 1), textures: seen.textures, geometries: seen.geometries, pixelRatio: seen.scale, nodes: seen.nodes };
 }
@@ -40,13 +42,14 @@ const middle = list => Object.fromEntries(Object.keys(list[0]).map(k => [k, medi
 
 const out = {};
 for (const [name, phone] of [['phoneMenu', true], ['desktopMenu', false]]) {
-  const runs = [], loads = [], fights = [];
+  const runs = [], loads = [], fights = [], swaps = [];
   for (let i = 0; i < RUNS; i++) {
     const o = await open(phone); loads.push(o.load); runs.push(await measure(o));
+    await o.game.evaluate(() => document.getElementById('showFighters')?.click()); swaps.push(await measure(o, true));
     if (phone) { await o.game.evaluate(() => { document.getElementById('solo').click(); document.getElementById('start').click(); }); await o.game.waitForFunction(() => arena.match?.phase === 'fight', null, { timeout: 40000 }); fights.push(await measure(o)); }
     await o.context.close();
   }
-  out[name] = { ...middle(loads), ...middle(runs) }; if (fights.length) out.phoneFight = middle(fights);
+  out[name] = { ...middle(loads), ...middle(runs) }; out[name + 'Switching'] = middle(swaps); if (fights.length) out.phoneFight = middle(fights);
 }
 console.table(out); if (process.argv[2]) await writeFile(process.argv[2], JSON.stringify(out, null, 2) + '\n');
 await browser.close(); server.close(); process.exit(0);

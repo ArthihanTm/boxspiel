@@ -14,6 +14,8 @@ export const lerp = (a, b, k) => a + (b - a) * k;
 export const mood = { dim: { value: 0 }, tint: { value: new T.Vector3(1, 1, 1) },
   // Nur draußen im Battle Royale: Dunst in der Ferne
   haze: { value: 0 }, air: { value: new T.Vector3(.73, .9, 1) } };
+// Plakat im Menü: Der Schatten wird zum Druckraster, Punktabstand in Bildpunkten. 0 überall sonst.
+export const press = { value: 0 };
 const LAMP = { value: new T.Vector3(-.54, .82, .57) }; // Scheinwerfer, dreht sich mit der Kamera
 export const AIR = 'uniform float uHaze; uniform vec3 uAir; vec3 hazy(vec3 c, float d){ return mix(c, uAir, uHaze * smoothstep(50., 520., d)); }';
 // Licht im Freien, nur auf der Insel: echte Schatten der Sonne nahe der Kamera, Wolkenschatten und Lampen in der Nacht.
@@ -42,7 +44,7 @@ const rgb = color => new T.Color(color).convertLinearToSRGB();
 function paint(color) {
   if (palette.has(color)) return palette.get(color);
   const material = new T.ShaderMaterial({
-    uniforms: { uColor: { value: rgb(color) }, uTint: mood.tint, uDim: mood.dim, uHaze: mood.haze, uAir: mood.air, uSun: LAMP, ...outdoor },
+    uniforms: { uColor: { value: rgb(color) }, uTint: mood.tint, uDim: mood.dim, uHaze: mood.haze, uAir: mood.air, uSun: LAMP, uPress: press, ...outdoor },
     defines: { ...(color === null ? { BATCHED: 1 } : {}), ...(outside ? { ISLAND: 1 } : {}) },
     vertexShader: `
       uniform vec3 uColor;
@@ -68,7 +70,7 @@ function paint(color) {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
-      uniform vec3 uTint, uSun; uniform float uDim; ${AIR}
+      uniform vec3 uTint, uSun; uniform float uDim, uPress; ${AIR}
       varying vec3 vN, vEye, vTint;
       #ifdef ISLAND
         ${SHADE} uniform vec2 uHand; varying vec3 vW, vNW; varying float vGlow;
@@ -93,6 +95,13 @@ function paint(color) {
         col = mix(col, vTint, smoothstep(.045-aa,.045+aa,light));
         col += max(light - .24, 0.) * vec3(.067,.067,.039);
         float edge = smoothstep(.67, .93, rim) * smoothstep(-.48,.83,n.y + .22*n.x);
+        #ifndef ISLAND
+        if (uPress > 0.) {
+          vec2 cell = fract(mat2(.866,.5,-.5,.866) * gl_FragCoord.xy / uPress) - .5;
+          float inked = smoothstep(.08, -.08, length(cell) - smoothstep(.12, -.5, light) * .78) * step(light, .12);
+          col = mix(vTint, vTint * vec3(.62,.42,.72) + vec3(.03,0.,.1), inked) + max(light - .24, 0.) * vec3(.067,.067,.039); edge = 0.;
+        }
+        #endif
         vec3 glow = mix(vec3(.49,.66,1.), vec3(1.,.965,.72), smoothstep(-.08,.08,light));
         col = mix(col, glow, .62*edge);
         if (vTint.r < .12 && vTint.g < .14) col = vTint;

@@ -1,5 +1,5 @@
 // Waffenmodelle und Vorschaubilder.
-import { T, C, add, oval, rbox, band, group, bake, starShape, res, mood } from './art.js';
+import { T, C, add, oval, rbox, band, group, bake, starShape, res, mood, press } from './art.js';
 
 function badge(g,xyz,size,color) {
   return add(g,starShape(5,size),color,xyz,undefined,0);
@@ -141,8 +141,8 @@ export function fitIcon(model, padding = .04) {
 // Ein Bogen enthält maximal 4 × 4 Kacheln, auch auf einem Mobilgerät.
 // Als Generator: Zwischen zwei Modellen darf das Menü weiterlaufen. done(i, url)
 // meldet jedes fertige Bild, order legt fest, welche zuerst kommen.
-export function* photos(renderer, builders, order, done) {
-  const edge = 4, size = 192, width = edge * size;
+export function* photos(renderer, builders, order, done, edge = 4, size = 192, dots = 0) {
+  const width = edge * size;
   const cam = new T.OrthographicCamera(0, edge, edge, 0, .02, 10);
   cam.position.z = 3;
   const canvas = document.createElement('canvas');
@@ -172,7 +172,7 @@ export function* photos(renderer, builders, order, done) {
       renderer.setClearColor(0, 0);
       res.value.set(width, width); mood.dim.value = 0; mood.tint.value.set(1, 1, 1);
       renderer.setRenderTarget(target);
-      renderer.render(scene, cam);
+      press.value = dots; renderer.render(scene, cam); press.value = 0;
       renderer.setRenderTarget(null);
       renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
     } finally {

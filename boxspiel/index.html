@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#2b1b59">
+  <meta name="theme-color" content="#2a1157">
   <meta name="description" content="Rampaws: Raging Rampage – bloody cartoon carnage for up to four fighters with chainsaw, laser salmon and quantum duck. Online or against bots.">
   <title>Rampaws: Raging Rampage</title>
   <link rel="icon" href="assets/skull.svg">
@@ -13,7 +13,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Rampaws">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="preload" href="assets/arena-night.svg" as="image">
   <link rel="preload" href="vendor/fredoka.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/titan.woff2" as="font" type="font/woff2" crossorigin>
   <link href="style.css" rel="stylesheet">
@@ -21,104 +20,79 @@
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body data-mode="menu">
-<div id="backdrop" aria-hidden="true"><img src="assets/lamp.svg" alt=""><img src="assets/lamp.svg" alt=""></div>
 <canvas id="c" aria-label="3D arena"></canvas>
 <main id="menu" hidden>
+  <div id="poster" aria-hidden="true"><canvas width="0" height="0"></canvas><canvas width="0" height="0"></canvas><div id="stains"><canvas width="0" height="0"></canvas><canvas width="0" height="0"></canvas><canvas width="0" height="0"></canvas></div></div>
+  <div id="headline" aria-hidden="true"></div>
   <header class="topbar">
-    <button class="btn compact" id="controls" aria-label="Controls"><svg><use href="assets/icons.svg#help"/></svg><span>Controls</span></button>
-    <div class="rightTools">
-      <button class="btn" id="openRewards" aria-haspopup="dialog"><svg><use href="assets/icons.svg#trophy"/></svg><b id="trophyCount">0</b><span>Rewards</span></button>
-      <button class="btn" id="openShop" aria-haspopup="dialog"><svg><use href="assets/icons.svg#gem"/></svg><b id="gemCount">0</b><span>Shop</span></button>
-      <button class="btn" id="openQuests" aria-haspopup="dialog"><svg><use href="assets/icons.svg#quest"/></svg><b id="questCount">0/3</b><span>Quests</span></button>
-      <button id="openSlots" class="btn teal" aria-label="Open slot machine"><svg><use href="assets/icons.svg#coin"/></svg><b id="money">0</b><span>Slots</span></button>
-      <button id="sound" class="btn round audio" title="Sound" aria-label="Sound"><svg><use href="assets/icons.svg#sound"/></svg></button>
-      <button id="settings" class="btn round" title="Settings" aria-label="Settings"><svg><use href="assets/icons.svg#gear"/></svg></button>
-    </div>
-  </header>
-  <p id="saveNote" role="status" hidden>Can’t reach the server. Progress isn’t being saved.</p>
-  <p id="movedNote" role="status" hidden><span id="movedText"></span><button type="button" class="btn round" aria-label="Close" onclick="this.parentNode.hidden=true"><svg><use href="assets/icons.svg#close"/></svg></button></p>
-  <section class="playbill" aria-label="Main menu">
     <h1><span class="sr">Rampaws: Raging Rampage</span>
 <svg class="logo" viewBox="0 0 560 270" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ff9a8a"/><stop offset=".3" stop-color="#ff4d5e"/><stop offset="1" stop-color="#c4132f"/></linearGradient>
     <g id="first-word" transform="translate(32 196) skewX(-8)"><text id="rampaws" textLength="496" lengthAdjust="spacingAndGlyphs" font-size="126">RAMPAWS</text></g>
-    <clipPath id="letters"><use href="#rampaws" transform="translate(32 196) skewX(-8)" font-family="Titan, sans-serif"/></clipPath>
   </defs>
   <g stroke="#1b1f3b" stroke-linejoin="round" stroke-width="7" fill="#e2203f">
-    <path class="bolt" d="M190 84 92 40l36 38-38-1 92 36-22-29 30 2Z"/><path class="bolt" d="m370 84 98-44-36 38 38-1-92 36 22-29-30 2Z"/><circle cx="66" cy="70" r="8"/><circle cx="494" cy="70" r="8"/>
+    <path d="M190 84 92 40l36 38-38-1 92 36-22-29 30 2Z"/><path d="m370 84 98-44-36 38 38-1-92 36 22-29-30 2Z"/><circle cx="66" cy="70" r="8"/><circle cx="494" cy="70" r="8"/>
   </g>
-  <image class="skull" href="assets/skull.svg" x="213" y="0" width="134" height="134"/>
+  <image href="assets/skull.svg" x="213" y="0" width="134" height="134"/>
   <g stroke-linejoin="round" font-family="Titan, sans-serif" fill="#1b1f3b">
     <use href="#first-word" stroke="#1b1f3b" stroke-width="24" y="12"/><use href="#first-word" stroke="#1b1f3b" stroke-width="20"/>
     <use href="#first-word" stroke="#7d0c24" stroke-width="4" y="8" fill="#7d0c24"/><use href="#first-word" fill="url(#gold)" stroke="#ff7480" stroke-width="2"/>
-    <g clip-path="url(#letters)"><path class="glint" d="M-90 60h46l-60 150h-46Z" fill="#fff" opacity=".62"/></g>
     <path d="M92 212h392l-10 48H82Z" fill="#fff6e3" stroke="#1b1f3b" stroke-width="7"/>
     <text x="283" y="248" text-anchor="middle" font-size="33" textLength="350" lengthAdjust="spacingAndGlyphs" transform="skewX(-8) translate(35 0)">RAGING RAMPAGE</text>
   </g>
 </svg>
     </h1>
-    <nav>
-      <button class="btn yellow big" id="solo"><svg><use href="assets/icons.svg#bot"/></svg>Vs bots<svg><use href="assets/icons.svg#right"/></svg></button>
-      <button class="btn teal big" id="multi"><svg><use href="assets/icons.svg#duel"/></svg>Online<svg><use href="assets/icons.svg#right"/></svg></button>
-      <button class="btn coral big" id="royale"><svg><use href="assets/icons.svg#crown"/></svg><span><span class="long">Battle </span>Royale</span><svg><use href="assets/icons.svg#right"/></svg></button>
-    </nav>
-    <div id="extras"><button class="btn" id="practice" aria-label="Test weapons"><svg><use href="assets/icons.svg#practice"/></svg><span>Test<span> weapons</span></span></button></div>
+    <button id="openSlots" aria-label="Open slot machine" aria-haspopup="dialog">Slots<svg><use href="assets/icons.svg#coin"/></svg><b id="money">0</b></button>
+    <button id="moreButton" aria-label="Menu" aria-expanded="false" aria-controls="more"><svg><use href="assets/icons.svg#menu"/></svg></button>
+    <div id="more" hidden>
+      <button id="openRewards" aria-haspopup="dialog">Rewards<b id="trophyCount">0</b></button>
+      <button id="openShop" aria-haspopup="dialog">Shop<b id="gemCount">0</b></button>
+      <button id="openQuests" aria-haspopup="dialog">Quests<b id="questCount">0/3</b></button>
+      <button id="practice">Test weapons</button>
+      <button id="controls" aria-haspopup="dialog">Controls</button>
+      <button id="settings" aria-haspopup="dialog">Settings</button>
+    </div>
+  </header>
+  <p id="saveNote" role="status" hidden>Can’t reach the server. Progress isn’t being saved.</p>
+  <p id="movedNote" role="status" hidden><span id="movedText"></span><button type="button" class="btn round" aria-label="Close" onclick="this.parentNode.hidden=true"><svg><use href="assets/icons.svg#close"/></svg></button></p>
+  <button id="stage" aria-label="Taunt with your fighter. Drag to rotate."></button>
+  <nav aria-label="Play">
+    <button id="solo" aria-label="Vs bots"><svg viewBox="0 0 190 60" preserveAspectRatio="none" aria-hidden="true"><text y="49" textLength="190" lengthAdjust="spacingAndGlyphs">VS BOTS</text></svg></button>
+    <button id="multi" aria-label="Online"><svg viewBox="0 0 250 60" preserveAspectRatio="none" aria-hidden="true"><text y="49" textLength="250" lengthAdjust="spacingAndGlyphs">ONLINE</text></svg></button>
+    <button id="royale" aria-label="Battle Royale"><svg viewBox="0 0 330 60" preserveAspectRatio="none" aria-hidden="true"><text y="49" textLength="330" lengthAdjust="spacingAndGlyphs">BATTLE ROYALE</text></svg></button>
+  </nav>
+  <div id="rail">
+    <div id="weapons" class="hooks" role="group" aria-label="Weapon collection"></div>
+    <div id="choices" class="hooks" role="group" aria-label="Choose a fighter" hidden></div>
+  </div>
+  <p id="noWeapons" class="pappe" hidden role="status">No weapons found</p>
+  <p id="fighterLock" aria-live="polite" hidden><svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg><span></span></p>
+  <section id="card" class="pappe" aria-label="Your weapon">
+    <button id="inspectWeapon" aria-haspopup="dialog"><strong id="cardName"></strong><span id="cardTag"></span></button>
+    <p id="cardSays" class="sr" role="status"></p>
+    <button id="equip" hidden>Equip</button>
+    <button id="findWeapon" aria-label="Unlock weapons in Slots" aria-haspopup="dialog" hidden><svg><use href="assets/icons.svg#coin"/></svg>Slots</button>
+    <span id="cardLock" hidden><svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg><span class="sr">Preview</span></span>
+    <b id="cardTier"></b>
   </section>
-  <button id="stage" aria-label="Taunt with your fighter. Drag to rotate.">
-    <span><svg><use href="assets/icons.svg#rotate"/></svg>Drag to rotate · Tap to taunt</span>
-  </button>
-  <section class="picker" aria-label="Your fighter">
-    <button class="btn round" id="prev" aria-label="Previous fighter"><svg><use href="assets/icons.svg#left"/></svg></button>
-    <div class="identity">
-      <p id="fighterLock" aria-live="polite" hidden><svg aria-hidden="true"><use href="assets/icons.svg#lock"/></svg><span></span></p>
-      <button id="fighterBio" aria-haspopup="dialog"><strong id="fighterName" aria-live="polite">Rocko</strong><svg><use href="assets/icons.svg#info"/></svg></button>
-      <div id="choices" role="group" aria-label="Choose a fighter"></div>
-    </div>
-    <button class="btn round" id="next" aria-label="Next fighter"><svg><use href="assets/icons.svg#right"/></svg></button>
+  <section id="bio" class="pappe" aria-label="Your fighter" hidden>
+    <button id="fighterBio" aria-haspopup="dialog"><b id="fighterName" class="sr" aria-live="polite"></b><strong id="statKind"></strong><span id="statTrait"></span></button>
   </section>
-  <section id="stats" aria-label="Fighter stats"><div id="statBars"></div><p><b id="statKind"></b> <span id="statTrait"></span></p></section>
-  <section id="armory" aria-label="Your weapon">
-    <div id="card">
-      <button id="inspectWeapon" class="portrait" aria-haspopup="dialog">
-        <img alt=""><svg><use href="assets/icons.svg#info"/></svg>
-      </button>
-      <button id="skinSlot" type="button" aria-haspopup="dialog" title="Skins" hidden><svg aria-hidden="true"><use href="assets/icons.svg#brush"/></svg></button>
-      <div class="cardTitle" aria-live="polite" aria-atomic="true">
-        <div class="weaponState"><span id="cardTier" class="tier"></span>
-          <span id="equipped"><svg><use href="assets/icons.svg#check"/></svg><b id="equippedText"></b></span>
-          <span id="cardLock" hidden><svg><use href="assets/icons.svg#lock"/></svg>Preview</span>
-        </div>
-        <h2 id="cardName"></h2><p id="cardTag"></p>
-      </div>
-      <button id="perkSlot" type="button"><img alt=""><span></span></button>
-      <button id="findWeapon" aria-label="Unlock weapons in Slots" aria-haspopup="dialog" hidden><svg><use href="assets/icons.svg#coin"/></svg>Slots</button>
-      <dl class="moves">
-        <div><dt><svg><use href="assets/icons.svg#star"/></svg><span id="cardAbi"></span><small id="cardPassive" hidden>Passive</small></dt><dd id="cardAbiText"></dd></div>
-        <div><dt><svg><use href="assets/icons.svg#bolt"/></svg><span id="cardUlt"></span></dt><dd id="cardUltText"></dd></div>
-      </dl>
-    </div>
-    <div class="armoryTitle">
-      <div>Loadout<small id="nextSlot"></small></div>
-      <div id="kit" role="group" aria-label="Choose a slot to replace"></div>
-    </div>
-    <div id="filters">
+  <div id="foot">
+    <div id="tabs" role="group" aria-label="On the rail"><button id="showFighters" aria-pressed="false">Fighter</button><button id="showWeapons" aria-pressed="true">Weapons</button></div>
+    <div id="kit" role="group" aria-label="Choose a slot to replace"></div>
+    <div id="filters" hidden>
+      <input type="search" id="weaponSearch" aria-label="Search all weapons" placeholder="Find a weapon" maxlength="40" autocomplete="off">
       <div id="weaponTypes" role="group" aria-label="Filter weapons">
-        <button data-filter="all" aria-pressed="true">All <span id="totalWeapons"></span></button>
-        <button data-filter="owned" aria-pressed="false">Owned <span id="weaponCount"></span></button>
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="owned" aria-pressed="false">Owned</button>
         <button data-filter="melee" aria-pressed="false">Melee</button>
         <button data-filter="ranged" aria-pressed="false">Ranged</button>
       </div>
-      <input type="search" id="weaponSearch" aria-label="Search all weapons" placeholder="Find a weapon…" maxlength="40" autocomplete="off" hidden>
-      <button id="toggleSearch" aria-controls="weaponSearch" aria-expanded="false" aria-label="Search weapons" aria-keyshortcuts="/"><svg><use href="assets/icons.svg#search"/></svg></button>
     </div>
-    <div id="rack">
-      <div id="weapons" role="group" aria-label="Weapon collection"></div>
-      <i id="scrollMarker" aria-hidden="true" hidden></i>
-      <span id="weaponTip" aria-hidden="true" hidden></span>
-      <p id="noWeapons" hidden role="status">No weapons found</p>
-    </div>
-  </section>
+    <button id="toggleSearch" aria-controls="filters" aria-expanded="false" aria-label="Search weapons" aria-keyshortcuts="/"><svg><use href="assets/icons.svg#search"/></svg></button>
+  </div>
 </main>
 
 <dialog id="details" aria-labelledby="detailsName">
@@ -127,6 +101,10 @@
   <span class="tier" id="detailsKind"></span>
   <h2 id="detailsName"></h2><p id="detailsTag"></p>
   <dl id="detailsList"></dl>
+  <div id="detailsGear" hidden>
+    <button id="perkSlot" type="button" aria-haspopup="dialog"><img alt=""><span></span></button>
+    <button id="skinSlot" type="button" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="assets/icons.svg#brush"/></svg><span>Skin</span></button>
+  </div>
   <button id="detailsTry" class="btn yellow wide"><svg><use href="assets/icons.svg#practice"/></svg>Test this weapon</button>
 </dialog>
 

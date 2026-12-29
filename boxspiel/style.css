@@ -54,22 +54,11 @@ h1,h2,p,dl,dd,fieldset,legend { margin: 0; padding: 0; }
 .btn.wide { display: flex; width: 100%; min-height: 55px; margin-top: 16px; font-size: 1.3rem; }
 @media (hover:hover) and (pointer:fine) {
   .btn:not(:disabled):hover { filter: brightness(1.05); transform: translateY(-3px) rotate(-.8deg); }
-  .btn.big:not(:disabled):hover { transform: translateX(6px) rotate(-.8deg) scale(1.023); }
   .collection:hover { transform: rotate(-1deg) scale(1.03); }
   .setting:hover, .options :is(label,button):hover { background-color: #ffebb8; }
 }
-.btn:not(:disabled):active, .btn.big:not(:disabled):active, .collection:active { transform: translateY(3px) scale(.974); filter: brightness(.96); }
+.btn:not(:disabled):active, .collection:active { transform: translateY(3px) scale(.974); filter: brightness(.96); }
 
-.logo { width: 100%; overflow: visible; filter: drop-shadow(0 7px 0 #1f144650); }
-.btn.big {
-  display: grid; grid-template-columns: 1.33em auto 1em; justify-content: stretch; align-items: center;
-  min-height: 0; height: clamp(50px,9.5dvh,89px); padding: .04em .89em .19em;
-  font-size: min(2.35vw,3.67dvh,34px); letter-spacing: -.015em;
-  --edge-size: 4px; border-radius: .78em; --lift: 5px;
-  box-shadow: inset 0 -.24em 0 var(--shade),inset 0 .153em 0 #ffffff72,0 var(--lift) 0 var(--ink),0 calc(var(--lift) + 5px) 0 #21123b42;
-}
-.btn.big svg:first-child { width: 1.34em; height: 1.34em; }
-.btn.big svg:last-child { width: .93em; height: .93em; }
 /* Dialoge */
 dialog {
   position: fixed; width: min(462px,calc(100vw - 28px)); max-width: none;
@@ -239,7 +228,7 @@ th { font-weight: 700; }
 }
 
 @media (max-height: 655px) and (orientation:landscape) {
-  .btn.round, .btn.compact { width: clamp(35px,7.2dvh,46px); min-height: 0; font-size: 1rem; border-radius: 50%; padding: 0 0 2px; --lift: 2px; border-width: 2px; aspect-ratio: 1; }
+  .btn.round { width: clamp(35px,7.2dvh,46px); min-height: 0; font-size: 1rem; border-radius: 50%; padding: 0 0 2px; --lift: 2px; border-width: 2px; aspect-ratio: 1; }
   .touch .charge { bottom: 133px; }
 }
 @media (max-aspect-ratio: 11/10) and (min-height: 500px) {

@@ -1,6 +1,6 @@
 // Waffen, Pfoten, Innereien und abgetrennte Teile im gemeinsamen Cartoon-Stil.
 import { wearCoat } from './coats.js';
-import { T, V, C, add, oval, rbox, tube, band, line, group, bake, starShape, profile } from '../art.js';
+import { T, V, C, add, oval, rbox, tube, band, line, group, bake, starShape, profile, clamp } from '../art.js';
 import { BOXERS } from '../roster.js';
 import { makeHead, shoe, shorts } from '../boxers.js';
 import { CREATURES } from '../creatures.js';
@@ -355,6 +355,74 @@ export function iconModel(scene, id, coat) {
   const angles = ICONS[name] ?? (GUNS.has(name) ? [.17, 1.26, .52] : [.1, .23, -.49]);
   w.rotation.set(...angles, 'ZYX');
   fitIcon(w);
+}
+
+// Waffen und Köpfe für die Stange im Menü. Alles liegt in einem Feld von 1 x 1, oben bleibt Platz für den Haken.
+// Seine Spitze kommt auf Höhe GRIP in der Mitte nach vorn. Dorthin rückt die Mitte von dem, was auf dieser Höhe liegt, damit er
+// wirklich etwas fasst: Flosse, Kamm, Krone und Bärenschädel sitzen alle anders. Gibt den Punkt an der Oberfläche zurück.
+const GRIP = .2775, corner = [0, 0, 0].map(() => V());
+// Schnitt durch das Modell, entlang x bei einer Höhe (axis 1) oder entlang der Höhe bei einem x (axis 0): Strecken aus [Ort, Tiefe, Ort, Tiefe]
+function cut(model, axis, at) {
+  const out = [], along = axis ? 'x' : 'y', across = axis ? 'y' : 'x';
+  model.traverseVisible(mesh => {
+    if (!mesh.isMesh || mesh.material.side === T.BackSide) return; const { attributes: { position }, index } = mesh.geometry, n = (index ?? position).count, e = mesh.matrixWorld.elements, side = new Float32Array(position.count);
+    for (let i = 0; i < position.count; i++) side[i] = e[axis] * position.getX(i) + e[axis + 4] * position.getY(i) + e[axis + 8] * position.getZ(i) + e[axis + 12] - at;
+    for (let i = 0; i < n; i += 3) {
+      const id = [0, 1, 2].map(k => index ? index.getX(i + k) : i + k), up = id.map(k => side[k] > 0); if (up[0] === up[1] && up[1] === up[2]) continue;
+      id.forEach((k, q) => corner[q].fromBufferAttribute(position, k).applyMatrix4(mesh.matrixWorld)); const ends = [];
+      for (let q = 0; q < 3; q++) { const a = corner[q], b = corner[(q + 1) % 3]; if (up[q] === up[(q + 1) % 3]) continue; const k = (at - a[across]) / (b[across] - a[across]); ends.push(a[along] + (b[along] - a[along]) * k, a.z + (b.z - a.z) * k); }
+      out.push(ends);
+    }
+  });
+  return out;
+}
+// Vorderste Stelle der Oberfläche in einem Schnitt
+const front = (lines, at) => { let z; for (const [a, za, b, zb] of lines) if (a <= at !== b <= at) { const d = za + (zb - za) * (at - a) / (b - a); if (!(z > d)) z = d; } return z; };
+// Gibt den senkrechten Schnitt in der Mitte zurück
+function hangFrom(model, room) {
+  const box = new T.Box3().setFromObject(model, true), size = box.getSize(V()), k = Math.min(room / size.y, .84 / size.x), free = .465 - size.x * k / 2, center = -(box.min.x + box.max.x) / 2 * k;
+  model.scale.setScalar(k); model.position.set(center, .355 - box.max.y * k, 0);
+  const middle = () => {
+    model.updateMatrixWorld(true); const solid = new Uint8Array(102); let best = null, from = -1;
+    for (const [a, , b] of cut(model, 1, GRIP)) for (let i = Math.max(0, Math.round((Math.min(a, b) + .5) * 100)); i <= Math.min(100, Math.round((Math.max(a, b) + .5) * 100)); i++) solid[i] = 1;
+    for (let i = 0; i < 102; i++) if (solid[i]) { if (from < 0) from = i; } else if (from >= 0) { const mid = (from + i - 1) / 200 - .5; if (best === null || Math.abs(mid) < Math.abs(best)) best = mid; from = -1; }
+    model.position.x = clamp(model.position.x - (best ?? 0), center - free, center + free); model.updateMatrixWorld(true); return cut(model, 0, 0);
+  };
+  let lines = middle();
+  // Ragt nur seitlich etwas hoch, etwa Kiemen, rückt das Stück nach, bis der Haken genug zu fassen hat
+  let top = -1; for (const [a, , b] of lines) top = Math.max(top, a, b);
+  if (top > GRIP - .08 && top < GRIP + .045) { model.position.y += GRIP + .045 - top; lines = middle(); }
+  return lines;
+}
+export function hungWeapon(scene, id, coat) {
+  const name = WEAPONS[id].id, gun = GUNS.has(name), all = group(scene), spin = group(all), w = weapon(spin, id, coat);
+  if (gun) w.rotation.x = Math.PI / 2 + .1;
+  spin.rotation.set(.06, gun ? 1.35 : name === 'shield' ? -.35 : -.5, .05);
+  if (name === 'voodoo') all.rotation.z = -Math.PI / 2; // liegt sonst flach am Haken
+  hangFrom(all, .83);
+}
+// Kopf am Haken, alles aus einem Stück. Aus dem Inneren des abgerissenen Halses ragt ein einfacher Knochen, wie ihn ein Hund bekommt.
+// Ohne Blut quellen Füllwatte und eine Sprungfeder heraus.
+export function hungHead(scene, id, blood) {
+  const all = group(scene), h = makeHead(all, id, BOXERS[id]), neck = group(all, [0, CREATURES[id]?.neck ?? (id === 3 ? -.22 : -.29), 0]);
+  h.pivot.position.set(0, 0, 0); h.pivot.rotation.set(.06, -.26, .05); h.surprised.visible = false;
+  for (const e of h.eyes) { e.cross.visible = false; e.brow.rotation.z = e.k * .3; }
+  if (blood) {
+    const { fur } = BOXERS[id]; add(neck, band(.17, .1, .03), fur, [0, 0, 0], undefined, 2.4);
+    const bone = group(neck, [0, -.06, 0]); bone.rotation.set(.1, -.25, .06); add(bone, band(.066, .56), BONE, [0, -.17, 0], undefined, 2.4);
+    for (const side of [-1, 1]) chunk(bone, BONE, [side * .1, -.465, 0], [.1, .087, .084], 2.4, 14);
+    chunk(bone, BONE, [0, -.425, .008], [.1, .045, .08], 0, 12); // verbindet die Knubbel ohne Kante
+    chunk(bone, RED, [0, -.06, .004], [.076, .09, .076], 0, 14); for (const [x, y, long] of [[-.04, -.15, .055], [.01, -.19, .085], [.046, -.14, .04]]) chunk(bone, RED, [x, y, .05], [.02, long, .024], 0, 10);
+    // Von innen nach außen: Knochen, rohes Fleisch, darüber zerrissene Haut
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .2; chunk(neck, i % 3 ? RED : MEAT, [Math.sin(a) * .1, -.085 - (i * 5 % 3) * .014, Math.cos(a) * .075], [.062, .06, .05], 1.8, 10); }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .35, long = .03 + (i * 7 % 4) * .02, o = add(neck, new T.ConeGeometry(.066, .07 + long, 7), fur, [Math.sin(a) * .15, -.06 - long * .5, Math.cos(a) * .115], undefined, 2); o.rotation.set(Math.PI - Math.cos(a) * .22, 0, Math.sin(a) * -.22); }
+  } else {
+    line(neck, Array.from({ length: 34 }, (_, i) => [Math.sin(i * .95) * .085, .02 - i * .0165, Math.cos(i * .95) * .085]), .021, 0xaab6dc, 2.2);
+    for (let i = 0; i < 6; i++) chunk(neck, C.white, [Math.sin(i * 1.05) * .12, -.04 - (i % 2) * .05, Math.cos(i * 1.05) * .08], [.085, .07, .07], 1.8);
+  }
+  const lines = hangFrom(all, .83), hole = front(lines, GRIP); if (!blood || hole === undefined) return;
+  // Die Hakenspitze bricht vorn durch den Schädel, von dort läuft es übers Gesicht
+  const run = [0, .022, .044, .066].map((d, i) => [i % 2 * .006, GRIP - d, front(lines, GRIP - d) + .004]).filter(p => p[2] === p[2]); chunk(scene, RED, [0, GRIP - .004, hole], [.036, .028, .014], 0, 12); if (run.length > 1) line(scene, run, .0085, RED, 0);
 }
 
 // --- Innereien ---

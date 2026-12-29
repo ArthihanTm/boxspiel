@@ -1,9 +1,7 @@
-// Eigene Bühne für die Auswahl. Orthografisch einpassen, damit weder
-// Arenageometrie noch die Perspektive bei schmalen Bildern die Füße verdecken.
-import { T, C, V, add, group, band, oval, bake, starShape, canvasTex, mood, clamp, lerp } from '../art.js';
+// Der Kämpfer auf dem Plakat im Menü. Tiefe Kamera, damit er groß wirkt, die Beine schneidet der Blattrand ab.
+import { T, V, group, starShape, mood, press, clamp, lerp } from '../art.js';
 import { BOXERS } from '../roster.js';
 import { gladiator } from './gladiator.js';
-import { makeBackdrop } from './backdrop.js';
 import { cloud, FIRE, RED, SMOKE, TOY } from './gore.js';
 import { OVERHEAD, THRUST } from './grip.js';
 import { ammo, boneShot, part, weapon } from './models.js';
@@ -12,66 +10,19 @@ import { gadgetAmmo } from './gadget-models.js';
 import { RARITY, WEAPONS, indexOf } from './weapons.js';
 
 const TAU = Math.PI * 2, rand = (a = 1) => (Math.random() - .5) * 2 * a, any = list => list[Math.floor(Math.random() * list.length)];
-function podium(scene) {
-  const base = group(scene);
-  const disk = (r, y, h, color, line = 2) =>
-    add(base, band(r, h, Math.min(.035, h * .35)), color, [0, y, 0], undefined, line);
-  disk(1.005, -.205, .12, 0x382161, 3);
-  disk(.976, -.132, .18, 0x8852d9);
-  disk(1.01, -.046, .09, 0xffb338, 3);
-  disk(.966, -.01, .025, 0xffe490, 0);
-  disk(.897, -.002, .018, 0xc887ff, 1);
-  disk(.853, .004, .013, 0x8253d1, 0);
-  for (let j = -6; j <= 6; j++) {
-    const a = j * TAU / 30;
-    const light = group(base, [Math.sin(a) * .977, -.138, Math.cos(a) * .977]);
-    light.rotation.y = a;
-    if (!(j % 3)) add(light, starShape(5, .053), C.yellow, [0, 0, .005], undefined, 0);
-    else oval(light, C.cream, [0, 0, 0], [.031, .031, .025], 1.3, 10);
-  }
-  bake(base);
-  // Lauflicht: zwei Gruppen Schein über den Birnen, die sich abwechseln
-  const shine = [0, 1].map(() => new T.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, depthWrite: false }));
-  for (let j = -6; j <= 6; j++) {
-    if (!(j % 3)) continue;
-    const a = j * TAU / 30, glow = new T.Mesh(new T.CircleGeometry(.04, 16), shine[j & 1]);
-    glow.position.set(Math.sin(a) * .977, -.128, Math.cos(a) * .977 + .06); scene.add(glow);
-  }
-  const soft = canvasTex(128, 128, g => {
-    const fade = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-    fade.addColorStop(0, '#160e3bee'); fade.addColorStop(.55, '#180d44aa'); fade.addColorStop(1, '#180d4400');
-    g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
-  });
-  for (const [y, w, h] of [[-.28, 2.5, 2.8], [.017, 1.35, 1.02]]) {
-    const shade = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false }));
-    shade.rotation.x = -Math.PI / 2; shade.position.y = y; scene.add(shade);
-  }
-  return (time, cheer) => shine.forEach((m, i) => { m.opacity = .75 * clamp(.5 + 1.6 * Math.sin(time * (3.2 + (cheer > .2 ? 9 : 0)) + i * Math.PI)); });
-}
-
-
-// Teilchen, Spritzer und Trefferstern rund um das Podest
-function effects(scene) {
+// Teilchen, Spritzer und Trefferstern
+// quiet(punkt): Über Knöpfen und Leiste hat Zerfetztes nichts verloren, dort schrumpft es weg
+function effects(scene, quiet) {
   const dir = V(), tone = new T.Color(), up = V(0, 1, 0);
-  const onTop = p => p.y < .02 && p.y > -.12 && Math.hypot(p.x, p.z) < .86;
-  const marks = Array.from({ length: 22 }, () => {
-    const m = new T.Mesh(new T.CircleGeometry(1, 14), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m);
-    return { m, t: 0, r: 0 };
-  });
-  let next = 0;
   const drops = cloud(scene, 260, 0, (d, dt, o) => {
-    d.v.y -= 11 * dt; d.p.addScaledVector(d.v, dt);
-    if (onTop(d.p)) {
-      if (d.r > .028) { const s = marks[next++ % marks.length]; s.t = 3.2; s.r = d.r * (1.5 + Math.random()); s.m.position.set(d.p.x, .02 + next % 22 * .0004, d.p.z); s.m.material.color.copy(d.color); }
-      return false;
-    }
+    d.v.y -= 11 * dt; d.p.addScaledVector(d.v, dt); if (quiet(d.p)) d.r *= Math.exp(-20 * dt);
     o.position.copy(d.p); o.quaternion.setFromUnitVectors(up, dir.copy(d.v).normalize());
     o.scale.set(d.r, d.r * (1 + Math.min(2.5, d.v.length() * .25)), d.r);
-    return d.p.y > -1.6;
+    return d.p.y > -1.6 && d.r > .004;
   });
   const puffs = cloud(scene, 160, 1, (d, dt, o) => {
     const k = 1 - d.t / d.life;
-    d.v.multiplyScalar(Math.exp(-3 * dt)); d.v.y += d.rise * dt; d.p.addScaledVector(d.v, dt);
+    d.v.multiplyScalar(Math.exp(-3 * dt)); d.v.y += d.rise * dt; d.p.addScaledVector(d.v, dt); if (quiet(d.p)) d.r *= Math.exp(-20 * dt);
     o.position.copy(d.p); o.rotation.set(k * 2, d.life * 40, 0); o.scale.setScalar(Math.max(.001, d.r * Math.sin(Math.min(1, k * 1.4 + .25) * Math.PI / 2) * (1 - k * k * k)));
     if (d.ramp) d.color.copy(tone.set(d.ramp[Math.min(d.ramp.length - 1, Math.floor(k * d.ramp.length))]));
     return true;
@@ -94,11 +45,10 @@ function effects(scene) {
     ray(from, to, color) { flash = .11; beam.visible = true; beam.position.copy(from).lerp(to, .5); beam.scale.set(1, from.distanceTo(to), 1); beam.quaternion.setFromUnitVectors(up, dir.copy(to).sub(from).normalize()); beam.material.color.set(color); },
     update(dt) {
       drops.update(dt); puffs.update(dt);
-      for (const s of marks) { s.t = Math.max(0, s.t - dt); s.m.visible = s.t > 0; if (s.m.visible) { s.m.scale.setScalar(s.r * clamp((3.2 - s.t) * 14, .3, 1)); s.m.material.opacity = clamp(s.t / 1.2); } }
       if ((pop -= dt) <= 0) burst.visible = false; else { const k = 1 - pop / .2; burst.scale.setScalar(.55 + .75 * Math.sqrt(k)); for (const m of rays) m.material.opacity = clamp((1 - k) * 2.4); }
       if ((flash -= dt) <= 0) beam.visible = false; else { const k = flash / .11; beam.scale.x = beam.scale.z = k; beam.material.opacity = k; }
     },
-    clear() { drops.clear(); puffs.clear(); pop = flash = 0; burst.visible = beam.visible = false; for (const s of marks) { s.t = 0; s.m.visible = false; } },
+    clear() { drops.clear(); puffs.clear(); pop = flash = 0; burst.visible = beam.visible = false; },
   };
 }
 
@@ -109,11 +59,13 @@ export const SHOT = { pizza: s => weapon(s, indexOf('pizza')), duck: s => weapon
 const FLIGHT = .95, TRAVEL = .15; // Flugzeit des Wurfs und der eigenen Geschosse
 
 export function makeStage() {
-  const scene = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 25);
-  const hero = gladiator(scene), fx = effects(scene), backdrop = makeBackdrop();
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .5, 25);
+  let calmZones = [0, 9, 1, 9]; const at2 = V();
+  const quiet = p => { at2.copy(p).project(cam); const x = at2.x / 2 + .5, y = .56 - at2.y / 2, [right, top, left, foot] = calmZones; return x < right + .03 && y > top || x > left && y > foot; };
+  const hero = gladiator(scene), fx = effects(scene, quiet);
   const idle = { x: 0, y: .018, z: 0, vx: 0, vy: 0, vz: 0, pitch: 0, hp: 100, alive: true, lost: 0, safe: 0, stun: 0, giant: 0, act: null, ch: null, air: false };
-  const lights = podium(scene);
-  cam.position.set(0, 2.67, 10); cam.lookAt(V(0, 1.05, 0));
+  const arm = { a: 0, v: 0, pop: 1, grow: 0 }; // Schwung der Waffe in der Hand
+  cam.position.set(0, .5, 5.55); cam.lookAt(V(0, 1.36, 0));
   let clock = 0, last = -1, held = -1, drop = 0, squash = 0, cheer = 0, hold = 0, wait = 2.4, blood = true, blink = 2, yaw = 0, onHit = () => {};
   let item = null, shot = null, turns = 0, reduced = false;
   const gaze = new T.Vector2(), loose = [], spot = V(), from = V(), tmp = V();
@@ -141,17 +93,19 @@ export function makeStage() {
     const w = WEAPONS[idle.weapon], colors = blood ? RED : TOY;
     fx.star(at, w.color); fx.splash(at, colors, 54, 3); fx.puff(at, 7, { ramp: w.id === 'flame' ? FIRE : blood ? [0xff4058, 0xd3122f, 0xff8e9b] : TOY, speed: 2.6, size: .17, life: .35 });
     for (const kind of blood ? ['meat', 'bone', 'meat', 'eyeball'] : []) { const o = part(kind); o.visible = true; o.scale.setScalar(1.3); o.position.copy(at); scene.add(o); loose.push({ o, v: V(rand(2.2) + Math.sin(yaw), 2 + Math.random() * 2, rand(1.2) + .6), spin: V(rand(9), rand(9), rand(9)) }); }
-    scene.remove(item.o); item = null; cheer = 1; hold = .075; onHit();
+    scene.remove(item.o); item = null; cheer = 1; hold = .075; splash(at);
   }
   function bonk(at) {
     idle.hp = 80; idle.stun = .95; idle.act = null; hold = .05; cheer = .75; squash = .7;
-    fx.star(at, 0xffffff); fx.splash(at, blood ? RED : TOY, 16, 1.7); release(V(Math.sign(Math.sin(yaw)) * 1.7, 2.6, .9)); onHit();
+    fx.star(at, 0xffffff); fx.splash(at, blood ? RED : TOY, 16, 1.7); release(V(Math.sign(Math.sin(yaw)) * 1.7, 2.6, .9)); splash(at);
   }
+  // Der Treffer landet auch auf dem Plakat dahinter, als Anteil des Bildschirms
+  function splash(at) { tmp.copy(at).project(cam); onHit(tmp.x / 2 + .5, .5 - tmp.y / 2); }
 
   function play(dt) {
     const w = WEAPONS[idle.weapon], { kind } = w.atk;
     if (!item && !shot && (wait -= dt) <= 0 && !idle.act && !idle.stun) {
-      turns++; wait = 2.6 + Math.random() * 2.2;
+      turns++; wait = 4.5 + Math.random() * 3.5;
       if (turns % 5 === 3) idle.act = { kind: 'taunt', t: 0, time: 1.5 }; else fling(turns % 5 === 0);
       if (idle.act) cheer = Math.max(cheer, .6);
     }
@@ -184,11 +138,9 @@ export function makeStage() {
         for (const l of loose) scene.remove(l.o);
         loose.length = 0; idle.act = null; drop = squash = hold = 0;
       }
-      reduced = calm;
-      const height = Math.max(2.75 / pose.h, 2.12 / (pose.w * aspect)), width = height * aspect;
-      cam.left = (-.5 - pose.x) * width; cam.right = (.5 - pose.x) * width;
-      cam.top = (.5 + pose.y) * height; cam.bottom = (-.5 + pose.y) * height;
-      cam.updateProjectionMatrix();
+      reduced = calm; calmZones = pose.quiet;
+      // #stage ist der Bildausschnitt der Kamera, gezeichnet wird darüber hinaus bis an den Rand
+      cam.setViewOffset(pose.w * aspect, pose.h, -(pose.x + .5 - pose.w / 2) * aspect, -(pose.y + .5 - pose.h / 2), aspect, 1);
       if (last !== pick.skin) {
         interrupt();
         if (last !== -1) { drop = calm ? 0 : 1; cheer = Math.max(cheer, .5); }
@@ -209,20 +161,19 @@ export function makeStage() {
       if ((blink -= dt) < -.13) blink = Math.random() < .2 ? .12 : 1.6 + Math.random() * 3;
       for (let i = loose.length; i--;) {
         const l = loose[i], p = l.o.position; l.v.y -= 9 * dt; p.addScaledVector(l.v, dt); l.o.rotation.x += l.spin.x * dt; l.o.rotation.z += l.spin.z * dt;
-        if (p.y < .07 && p.y > -.1 && Math.hypot(p.x, p.z) < .95 && l.v.y < 0) { p.y = .07; l.v.y *= -.45; l.v.x *= 1.15; }
-        if (p.y < -2.4) { scene.remove(l.o); loose.splice(i, 1); }
+        if (quiet(p)) l.o.scale.multiplyScalar(Math.exp(-16 * dt)); if (p.y < -2.4 || l.o.scale.x < .08) { scene.remove(l.o); loose.splice(i, 1); }
       }
-      // Ein neuer Kämpfer springt herein und landet mit Staub
-      const was = drop; drop = Math.max(0, drop - dt * 3.4);
-      if (was && !drop) { squash = 1; for (let i = 0; i < 10; i++) fx.puff(tmp.set(Math.sin(i / 10 * TAU) * .4, .06, Math.cos(i / 10 * TAU) * .3), 1, { x: Math.sin(i / 10 * TAU) * 1.6, z: Math.cos(i / 10 * TAU) * 1.2, speed: .2, size: .13, life: .5 }); }
+      // Ein neuer Kämpfer springt herein und federt beim Landen
+      const was = drop; drop = Math.max(0, drop - dt * 3.4); if (was && !drop) { squash = 1; arm.v = 7; }
       squash *= Math.exp(-7 * dt); const flat = squash * Math.cos((1 - squash) * 9) * .16;
       const high = (1 - (1 - drop) ** 2) * 1.1;
-      hero.update({ ...idle, y: idle.y + high, air: drop > 0, yaw: yaw - drop * .5 }, dt, clock, { exact: true, preview: true, gaze, lids: blink < 0 && !calm ? 1 : 0 });
+      // Die Waffe federt auf ihre Größe und pendelt in der Hand aus
+      if (calm) { arm.a = arm.v = arm.grow = 0; arm.pop = 1; }
+      for (let i = 0, h = dt / 4; i < 4; i++) { arm.v += (-80 * arm.a - 4.6 * arm.v) * h; arm.a += arm.v * h; arm.grow += (240 * (1 - arm.pop) - 13 * arm.grow) * h; arm.pop += arm.grow * h; }
+      hero.update({ ...idle, y: idle.y + high, air: drop > 0, yaw: yaw - drop * .5 }, dt, clock, { exact: true, preview: true, gaze, sway: arm.a, pop: arm.pop, lids: blink < 0 && !calm ? 1 : 0 });
       hero.holder.scale.set(1 + flat * .6, 1 - flat, 1 + flat * .6);
-      lights(clock, cheer); fx.update(dt);
-      const auto = renderer.autoClear, tall = aspect <= 1.1 && pose.tall;
-      backdrop.draw(renderer, clock, cheer, gaze, tall ? { h: .6, w: .6 * 16 / 9 / aspect } : { h: 1, w: 1 });
-      renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = auto;
+      fx.update(dt);
+      press.value = pose.cell; renderer.render(scene, cam); press.value = 0;
       return calm && !idle.act;
     },
     taunt() { interrupt(); idle.act = { kind: 'taunt', t: 0, time: 1.3 }; cheer = 1; },
@@ -230,6 +181,7 @@ export function makeStage() {
       const changed = w !== held;
       interrupt(); idle.weapon = held = w;
       if (calm) { idle.act = null; return; }
+      if (changed) { arm.v = 8; arm.pop = .25; squash = Math.max(squash, .55); }
       idle.act = changed ? { kind: 'equip', time: .32, t: 0 } : { ...strike(), time: Math.max(.55, WEAPONS[w].atk.time) };
       cheer = Math.max(cheer, .45);
       fx.puff(tmp.set(-.32, .92, .4), changed ? 9 : 15, { ramp: [RARITY[WEAPONS[w].rarity].color, 0xffffff, WEAPONS[w].color], speed: 2.1, size: .049, life: .38 });

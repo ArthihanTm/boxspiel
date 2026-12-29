@@ -5,7 +5,8 @@ export const closeAll = () => { for (const d of document.querySelectorAll('dialo
 
 // Pro Sammlung ein Tabstopp. Pfeile folgen auch nach Filtern oder Drehen
 // des Bildschirms den sichtbaren Reihen. Erst Enter / Leertaste wählt aus.
-export function tileKeys(grid, above) {
+// row: Alles hängt nebeneinander an einer Stange
+export function tileKeys(grid, above, row = false) {
   function start(button) {
     const first = !button || button.hidden ? grid.querySelector('button:not([hidden])') : button;
     for (const b of grid.children) b.tabIndex = b === first ? 0 : -1;
@@ -17,7 +18,7 @@ export function tileKeys(grid, above) {
     const i = items.indexOf(e.target);
     if (i < 0) return;
     e.preventDefault();
-    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const cols = row ? items.length : getComputedStyle(grid).gridTemplateColumns.split(' ').length;
     if (i < cols && e.key === 'ArrowUp' && above && !above.hidden) { above.focus(); return; }
     const next = { ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - cols, ArrowDown: i + cols, Home: 0, End: items.length - 1 };
     items[next[e.key]]?.focus();

@@ -39,7 +39,11 @@ const handheld = async viewport => {
   await p.goto(url); const frame = await (await p.waitForSelector('iframe')).contentFrame();
   await frame.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return { page: p, frame };
 };
-const click = (p, id) => p.locator('#' + id).click({ timeout: 9000 });
+// Belohnungen, Shop, Aufträge, Waffentest, Steuerung und Einstellungen liegen im Menü hinter einem Knopf
+const unfold = l => l.evaluate(el => { if (el.closest('#more')?.hidden) document.getElementById('moreButton').click(); });
+const click = async (p, id) => { const l = p.locator('#' + id); await unfold(l); await l.click({ timeout: 9000 }); };
+// Perk und Skin einer Waffe stehen in ihren Einzelheiten
+const gear = async (p, id, press = l => l.click()) => { await press(p.locator('#inspectWeapon')); await press(p.locator('#' + id)); assert(await p.locator('#details').isHidden(), 'die Einzelheiten machen Platz'); };
 const shot = (p, name) => process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null;
 const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 40000 });
 const fight = p => until(p, () => window.arena.match?.phase === 'fight');
@@ -139,7 +143,7 @@ async function checkRewards(touch) {
   if (touch) await context.addInitScript(() => { localStorage.setItem('box-blood', 'false'); localStorage.setItem('box-shake', 'false'); }); // Konfetti und ruhige Kamera
   await screen.route('https://checkout.stripe.com/**', r => r.fulfill({ contentType: 'text/html', body: '<title>Stripe</title>Bezahlseite' }));
   const load = async (path = '') => { await screen.goto(home + path); const f = touch ? await (await screen.waitForSelector('iframe')).contentFrame() : screen; await f.waitForFunction(() => window.arena && document.getElementById('loading').hidden); await f.waitForFunction(() => !document.getElementById('openShop').hidden && localStorage.getItem('box-account')); return f; };
-  const press = l => touch ? l.tap() : l.click(), text = l => l.textContent(), note = async (p, id, r) => { await p.waitForFunction(([id, r]) => new RegExp(r).test(document.getElementById(id).textContent), [id, r], { timeout: 8000 }); };
+  const press = async l => { await unfold(l); await (touch ? l.tap() : l.click()); }, text = l => l.textContent(), note = async (p, id, r) => { await p.waitForFunction(([id, r]) => new RegExp(r).test(document.getElementById(id).textContent), [id, r], { timeout: 8000 }); };
   const fits = async (p, id) => assert.deepEqual(await p.evaluate(id => { const d = document.getElementById(id), r = d.getBoundingClientRect(); return [r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, d.scrollWidth <= d.clientWidth + 1]; }, id), [true, true], id + ' passt auf den Bildschirm');
   try {
     let p = await load(); const { rows: [{ id }] } = await db.query('select id from player'), give = (currency, n) => accounts.db.tx(c => accounts.progress.book(c, id, currency, n, 'test', currency + n + Math.random()));
@@ -163,7 +167,7 @@ async function checkRewards(touch) {
     const res = await fetch(home + 'api/pay/stripe', { method: 'POST', headers: { 'Stripe-Signature': `t=${at},v1=${createHmac('sha256', hook).update(at + '.' + raw).digest('hex')}` }, body: raw }); assert.equal(res.status, 200); await note(p, 'shopNote', 'Your 500 gems arrived'); assert.equal(Number((await text(p.locator('#gemCount'))).replace(',', '')), had + 500);
     await press(p.locator('#payHistory')); await p.waitForSelector('#historyBox[open]'); assert.match(await text(p.locator('#historyList')), /500 gems.*CHF 5.*Test · Paid/); await shot(screen, name + 'history'); await press(p.locator('#historyBox [data-close]')); await press(p.locator('#shop [data-close]'));
     // Skin anlegen, Startwaffe wählen, Battle Royale
-    await p.evaluate(() => document.querySelector('#weapons button[aria-label^="Bowling Ball"]').click()); await press(p.locator('#skinSlot')); await fits(p, 'skinBox'); await shot(screen, name + 'skin'); await press(p.locator('#skinPut')); assert.equal(await text(p.locator('#skinPut')), 'Take it off'); await press(p.locator('#skinBox [data-close]')); await screen.waitForTimeout(700); await shot(screen, name + 'skin-menu');
+    await p.evaluate(() => document.querySelector('#weapons button[aria-label^="Bowling Ball"]').click()); await gear(p, 'skinSlot', press); await fits(p, 'skinBox'); await shot(screen, name + 'skin'); await press(p.locator('#skinPut')); assert.equal(await text(p.locator('#skinPut')), 'Take it off'); await press(p.locator('#skinBox [data-close]')); await screen.waitForTimeout(700); await shot(screen, name + 'skin-menu');
     await press(p.locator('#royale')); await fits(p, 'royaleBox'); await press(p.locator('#startGrid [aria-label="Bowling Ball"]')); assert.equal(await text(p.locator('#startName')), 'Bowling Ball'); await shot(screen, name + 'start'); await screen.waitForTimeout(400);
     await press(p.locator('#royaleOnline')); await p.waitForFunction(() => window.arena.match?.royale, null, { timeout: 25000 }); const me = await p.evaluate(() => { const f = arena.match.fighters[arena.me]; return [f.weapon, f.coats, f.bag[0]]; }); assert.deepEqual(me, [WEAPONS.findIndex(w => w.id === 'bowling'), [5], WEAPONS.findIndex(w => w.id === 'bowling')]); await screen.waitForTimeout(2500); await shot(screen, name + 'royale');
     await p.evaluate(() => document.getElementById('quit').click()); await p.waitForFunction(() => document.getElementById('trophyCount').textContent === '325', null, { timeout: 8000 }); // wer geht, verliert fünf
@@ -180,11 +184,11 @@ async function checkPocket(touch) {
   // Mit won endet der nächste Kampf mit einem Sieg, statt Minuten zu dauern
   let seat = 0; await context.routeWebSocket(/api\/arena/, ws => { const up = ws.connectToServer(); up.onMessage(m => { const d = JSON.parse(m); if (d.type === 'seat') seat = d.seat; if (won && d.type === 'state' && d.state.phase === 'fight') { d.state.phase = 'end'; d.state.result = { winners: [seat], how: 'time' }; m = JSON.stringify(d); } ws.send(m); }); });
   const load = async () => { await screen.goto('http://127.0.0.1:' + srv.address().port); const f = touch ? await (await screen.waitForSelector('iframe')).contentFrame() : screen; await f.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return f; };
-  const press = l => touch ? l.tap() : l.click(), text = l => l.textContent(), note = (p, id, r) => p.waitForFunction(([id, r]) => new RegExp(r).test(document.getElementById(id).textContent), [id, r], { timeout: 8000 }), saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('box-arena-wallet')));
+  const press = async l => { await unfold(l); await (touch ? l.tap() : l.click()); }, text = l => l.textContent(), note = (p, id, r) => p.waitForFunction(([id, r]) => new RegExp(r).test(document.getElementById(id).textContent), [id, r], { timeout: 8000 }), saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('box-arena-wallet')));
   const trophies = (p, n) => p.waitForFunction(n => document.getElementById('trophyCount').textContent === n, n, { timeout: 8000 });
   try {
     // Ganz neu: Shop und Belohnungen sind da, das Geschenk wartet, kaufen kann man noch nichts
-    let p = await load(); assert(await p.locator('#openShop').isVisible() && await p.locator('#openRewards').isVisible()); assert(await p.locator('#openAccount').isHidden()); await shot(screen, name + 'menu');
+    let p = await load(); await press(p.locator('#moreButton')); assert(await p.locator('#openShop').isVisible() && await p.locator('#openRewards').isVisible()); assert(await p.locator('#openAccount').isHidden()); await shot(screen, name + 'menu');
     await press(p.locator('#openRewards')); await press(p.locator('#rewardTabs [data-tab=gift]')); await press(p.locator('#claimGift')); await note(p, 'rewardNote', 'You got 25 coins!'); assert(await p.locator('#claimGift').isHidden()); await press(p.locator('#rewards [data-close]'));
     await press(p.locator('#openShop')); await p.waitForFunction(() => document.querySelectorAll('#offers li').length === 6); await press(p.locator('#offers .btn').first()); await note(p, 'shopNote', 'You need'); assert.equal((await saved(p)).gifts, 1);
     await p.evaluate(() => { const w = JSON.parse(localStorage.getItem('box-arena-wallet')); localStorage.setItem('box-arena-wallet', JSON.stringify({ ...w, money: 5000, gems: 900, trophies: 330, owned: ['bowling'], skins: ['galaxy'] })); localStorage.setItem('box-name', '"Tester"'); });
@@ -196,7 +200,7 @@ async function checkPocket(touch) {
     await press(p.locator('#openShop')); await p.waitForFunction(() => document.querySelectorAll('#offers li').length === 6); const buy = async tab => { await press(p.locator(`#shopTabs [data-tab=${tab}]`)); const b = p.locator('#offers .btn:not([disabled])').first(); await press(b); assert.match(await text(b), /Buy\?/); await press(b); await note(p, 'shopNote', 'You got'); };
     await buy('daily'); await shot(screen, name + 'shop'); await buy('fighters'); assert.equal(await p.locator('#offers li').count(), 2); await press(p.locator('#shopTabs [data-tab=gems]')); assert(await p.locator('#gemPacks').isHidden() && await p.locator('#payHistory').isHidden()); assert.match(await text(p.locator('#gemText')), /for free/); await press(p.locator('#shop [data-close]'));
     // Skin anlegen und Startwaffe wählen
-    await p.evaluate(() => document.querySelector('#weapons button[aria-label^="Bowling Ball"]').click()); await press(p.locator('#skinSlot')); await press(p.locator('#skinPut')); assert.equal(await text(p.locator('#skinPut')), 'Take it off'); await press(p.locator('#skinBox [data-close]')); await press(p.locator('#royale')); await press(p.locator('#startGrid [aria-label="Bowling Ball"]')); await press(p.locator('#royaleBox [data-close]'));
+    await p.evaluate(() => document.querySelector('#weapons button[aria-label^="Bowling Ball"]').click()); await gear(p, 'skinSlot', press); await press(p.locator('#skinPut')); assert.equal(await text(p.locator('#skinPut')), 'Take it off'); await press(p.locator('#skinBox [data-close]')); await press(p.locator('#royale')); await press(p.locator('#startGrid [aria-label="Bowling Ball"]')); await press(p.locator('#royaleBox [data-close]'));
     const before = await saved(p); p = await load(); await trophies(p, '330'); assert.deepEqual(await saved(p), before); assert.equal(await p.locator('#choices .locked').count(), 2); assert.deepEqual([before.road, before.coats, before.fighters.length], [[50, 100, 150], ['galaxy'], 2]);
     await press(p.locator('#openShop')); await p.waitForFunction(() => document.querySelectorAll('#offers .bought').length === 1); await press(p.locator('#shop [data-close]'));
     // Battle Royale mit Skin: wer geht, verliert fünf Trophäen
@@ -214,10 +218,10 @@ async function checkPocket(touch) {
 // Die vier Figuren der Trophy Road: gesperrt im Menü, im Waffentest spielbar, Segeln, Nachwachsen, Stacheln und Ricos Gespür
 async function checkFighters(touch) {
   const held = touch && await handheld({ width: 844, height: 390 }), p = held ? held.frame : await page({ viewport: { width: 1300, height: 800 } }), screen = held ? held.page : p, name = touch ? 'fighter-touch-' : 'fighter-', face = i => p.locator('#choices button').nth(i), tick = s => p.evaluate(s => arena.tick(s), s);
-  assert.equal(await p.locator('#choices button').count(), 8); assert.equal(await p.locator('#choices .locked').count(), 4);
+  assert.equal(await p.locator('#choices button').count(), 8); assert.equal(await p.locator('#choices .locked').count(), 4); await (touch ? p.locator('#showFighters').tap() : click(p, 'showFighters'));
   if (touch) { await p.evaluate(() => { document.getElementById('blood').click(); document.getElementById('shake').click(); }); } // Konfetti und ruhige Kamera
   for (const [i, text] of [[4, '150'], [5, '500'], [6, '1,000'], [7, '1,800']]) {
-    if (touch) await face(i).tap(); else if (i === 4) { await face(3).click(); await screen.locator('#next').click(); } else await face(i).click();
+    if (touch) await face(i).tap(); else if (i === 4) { await face(3).click(); await p.locator('#choices').hover(); await screen.mouse.wheel(0, 100); await until(p, () => document.querySelector('#choices .mid')?.dataset.i === '4' && !document.querySelector('#bio.off')); } else await face(i).click();
     assert.equal(await p.locator('#fighterLock span').textContent(), `Trophy road: ${text} trophies`); assert.equal(await p.locator('#fighterName').textContent(), BOXERS[i].name);
   }
   assert.equal(await p.evaluate(() => localStorage.getItem('box-skin')), touch ? null : '3', 'gesperrte Figuren werden nicht gespeichert');
@@ -380,7 +384,7 @@ async function checkLobby(p) {
         const x = i % n, y = Math.floor(i / n);
         edge = Math.min(edge, x, y, n - x - 1, n - y - 1);
       }
-      if (n < 128 || edge < 3 || edge > n * .2) bad.push(img.parentNode.getAttribute('aria-label'));
+      if (n < 128 || edge < 3 || edge > n * .2) bad.push(img.closest('button').getAttribute('aria-label'));
     }
     return { bad, count: new Set(tiles.map(i => i.src)).size };
   });
@@ -390,26 +394,26 @@ async function checkLobby(p) {
   await p.keyboard.press('Escape');
   const visible = p.locator('#weapons button:visible');
   const filter = id => p.locator(`#weaponTypes [data-filter="${id}"]`).click();
-  await filter('owned'); assert.equal(await visible.count(), 3);
+  await click(p, 'toggleSearch'); await filter('owned'); assert.equal(await visible.count(), 3);
   await filter('melee'); const melee = await visible.count(); assert.ok(melee > 0 && melee < WEAPONS.length);
   await filter('ranged'); assert.equal(await visible.count(), WEAPONS.length - melee);
-  await filter('all');
+  await filter('all'); await click(p, 'toggleSearch');
   const kit = () => p.locator('#kit button').evaluateAll(items => items.map(b => b.title));
   const before = await kit();
   await visible.first().focus(); await p.keyboard.press('End');
-  await until(p, () => document.getElementById('weapons').scrollTop > 0);
+  await until(p, () => document.getElementById('weapons').scrollLeft > 0);
   await p.keyboard.press('/'); await p.fill('#weaponSearch', 'zzzz');
   assert(await p.locator('#noWeapons').isVisible());
   await p.fill('#weaponSearch', 'the moon'); await p.keyboard.press('ArrowDown');
   await p.keyboard.press('ArrowUp'); assert(await p.locator('#weaponSearch:focus').count());
   await p.keyboard.press('Enter'); assert.equal(await p.textContent('#cardName'), 'The Moon');
   await p.keyboard.press('Escape'); assert(await p.locator('#weaponSearch').isHidden());
-  assert(await p.locator('#weapons').evaluate(el => el.scrollTop > 0));
+  assert(await p.locator('#weapons').evaluate(el => el.scrollLeft > 0));
   await click(p, 'inspectWeapon'); assert(await p.locator('#detailsTry').isVisible());
-  await p.keyboard.press('Escape'); await click(p, 'fighterBio');
-  assert(await p.locator('#detailsTry').isHidden()); await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape'); await click(p, 'showFighters'); await click(p, 'fighterBio');
+  assert(await p.locator('#detailsTry').isHidden()); await p.keyboard.press('Escape'); await click(p, 'showWeapons');
   assert.deepEqual(await kit(), before, 'Vorschau verändert das Loadout nicht');
-  await visible.first().click(); await click(p, 'perkSlot');
+  await visible.first().click(); await gear(p, 'perkSlot');
   assert(await p.locator('#perkPut').isHidden());
   await p.locator('#perkGrid button').first().focus(); await p.keyboard.press('End'); await p.keyboard.press('Enter');
   assert.equal(await p.textContent('#perkName'), PERKS.at(-1).name);
@@ -620,7 +624,7 @@ try {
   await s.waitForTimeout(500); await checkPerkRewards(s);
   await click(s, 'slotInfo'); await s.waitForTimeout(250); await shot(s, 'perk-odds'); await s.locator('#slotOdds .close').click(); await click(s, 'useWeapon'); await s.waitForSelector('#perkBox[open]'); await s.waitForTimeout(300);
   await s.locator('#perkGrid [aria-label^="Final Form"]').click(); const got = await s.locator('#perkGrid button:not(.locked)').count(); assert([2, 3].includes(got)); await s.locator('#perkGrid [aria-label^="Corpse Bomb"]').click(); await shot(s, 'perk-box'); await click(s, 'perkPut'); await s.waitForSelector('#perkBox:not([open])', { state: 'attached' });
-  assert.deepEqual((await wallet()).worn, { wood: 'corpse' }); await shot(s, 'perk-menu'); await s.reload(); await s.waitForSelector('#menu:not([hidden])'); assert.equal(await s.locator('#kit .badge:visible').count(), 1);
+  assert.deepEqual((await wallet()).worn, { wood: 'corpse' }); await shot(s, 'perk-menu'); await s.reload(); await s.waitForSelector('#menu:not([hidden])'); await s.locator('#kit .badge:visible').first().waitFor(); assert.equal(await s.locator('#kit .badge:visible').count(), 1);
   await click(s, 'solo'); await s.locator('#chaos').evaluate(e => { if (e.getAttribute('aria-pressed') === 'true') e.click(); }); await click(s, 'start'); await fight(s); await calm(s); await s.waitForTimeout(200);
   assert.equal(await me(s, 'perk'), 'corpse'); assert(await s.evaluate(() => arena.match.fighters.slice(1).every(f => f.perk && f.lv === 1)), 'Bots haben auch Perks'); assert(await s.locator('#perkImg').isVisible()); await shot(s, 'perk-fight');
   await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'practice'); await s.waitForTimeout(400); await s.keyboard.press('p'); await s.waitForSelector('#perkTrials:not([hidden])'); await s.locator('#perkTrials button[aria-label="Sharpened"]').click(); await s.locator('#perkTrials').scrollIntoViewIfNeeded(); await shot(s, 'perk-trials');
@@ -683,12 +687,14 @@ try {
   console.log('Eigene Regeln im Raum bestanden');
   console.log('Raum ohne Bots und schnelles Spiel bestanden'); await x.context().close(); await y.context().close();
 
-  // Schmales Fenster am Computer: Auch mit sichtbarer Browserleiste stehen genug Waffen zur Wahl
-  const slim = await page({ viewport: { width: 390, height: 780 } }); await slim.evaluate(owned => localStorage.setItem('box-arena-wallet', JSON.stringify({ money: 0, owned })), WEAPONS.map(d => d.id)); await slim.reload();
-  for (const [height, rows] of [[780, 4], [664, 4], [553, 3]]) {
-    await slim.setViewportSize({ width: 390, height });
-    await until(slim, n => Number(document.getElementById('weapons').style.getPropertyValue('--rows')) >= n, rows);
+  // Schmales Fenster am Computer: Auch mit sichtbarer Browserleiste sind Waffe, Schild und Spielknopf zu sehen, und die ganze Sammlung ist erreichbar
+  const slim = await page({ viewport: { width: 390, height: 780 } });
+  for (const height of [780, 664, 553]) {
+    await slim.setViewportSize({ width: 390, height }); await slim.waitForTimeout(300);
+    assert.deepEqual(await slim.evaluate(() => ['#weapons .mid', '#card', '#solo', '#multi', '#royale', '#kit', '#moreButton'].filter(id => { const r = document.querySelector(id).getBoundingClientRect(); if (id === '#solo') return r.width < innerWidth - 1 || r.top < 0; return !r.width || r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1; })), [], 'alles im Bild bei ' + height);
+    assert(await slim.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'die Seite selbst scrollt nicht');
   }
+  await slim.locator('#weapons button').first().focus(); await slim.keyboard.press('End'); await until(slim, n => document.querySelector('#weapons .mid') === document.querySelector('#weapons').lastElementChild && document.querySelectorAll('#weapons button').length === n, WEAPONS.length);
   await slim.context().close();
   // Handy, hochkant gehalten: Das Spiel läuft trotzdem quer, in einem gedrehten Rahmen
   const { page: held, frame: c } = await handheld({ width: 390, height: 780 });
@@ -697,7 +703,7 @@ try {
   await held.setViewportSize({ width: 780, height: 390 }); await until(c, () => innerWidth === 780 && innerHeight === 390);
   await held.waitForFunction(() => !document.querySelector('iframe').style.transform.includes('rotate')); // quer gehalten dreht sich nichts mehr; die Maße allein sind vorher schon gleich
   await held.setViewportSize({ width: 390, height: 780 }); await held.waitForFunction(() => document.querySelector('iframe').style.transform.includes('rotate')); await c.waitForTimeout(300);
-  await c.locator('#controls').tap(); await c.locator('#help [aria-controls=touchGuide]').tap(); assert(await c.locator('#touchGuide').isVisible()); await c.locator('#help .close').tap();
+  await c.locator('#moreButton').tap(); await c.locator('#controls').tap(); await c.locator('#help [aria-controls=touchGuide]').tap(); assert(await c.locator('#touchGuide').isVisible()); await c.locator('#help .close').tap();
   await shot(held, 'touch-menu'); await click(c, 'openSlots'); await c.waitForTimeout(400); await shot(held, 'touch-slots'); await c.locator('#slots [data-close]').click(); await click(c, 'solo'); await click(c, 'start'); await fight(c); await c.waitForTimeout(900); await shot(held, 'touch');
   assert(await c.locator('#stick').isVisible(), 'Touch-Knöpfe sichtbar');
   assert(await c.locator('#touchWeapon').evaluate(img => img.naturalWidth >= 128));

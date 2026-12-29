@@ -1,6 +1,6 @@
 // Bilder der Entwürfe: node shoot.cjs a b c [Ordner]. Erwartet serve.js auf Port 8791.
 const { chromium } = require('playwright');
-const names = process.argv.slice(2).filter(s => /^[abc]$/.test(s)), out = process.argv.slice(2).find(s => s.includes('/')) ?? __dirname + '/shots', dpr = +(process.env.DPR || 1), extra = process.env.Q || '';
+const names = process.argv.slice(2).filter(s => /^[a-e]$/.test(s)), out = process.argv.slice(2).find(s => s.includes('/')) ?? __dirname + '/shots', dpr = +(process.env.DPR || 1), extra = process.env.Q || '';
 (async () => {
   require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });

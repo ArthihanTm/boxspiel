@@ -50,12 +50,12 @@ export function perkMenu({ view, state, sound, slots, changed }) {
     // Karte der angesehenen Waffe und kleine Abzeichen an den drei gewählten
     show(w, owned, places, kit) {
       const b = $('perkSlot'), p = perkOn(state, w); b.hidden = !owned; b.classList.toggle('empty', p < 0);
-      b.firstElementChild.hidden = p < 0; if (p >= 0) b.firstElementChild.src = view.perk(p);
-      b.lastElementChild.textContent = p < 0 ? '+ Perk' : ''; b.title = p < 0 ? 'Add a perk' : `${PERKS[p].name}: ${perkText(p, perkLevel(state, p))}`; b.setAttribute('aria-label', p < 0 ? `Add a perk to ${WEAPONS[w].name}` : `Perk: ${b.title}`);
+      b.firstElementChild.hidden = p < 0; if (p >= 0) b.firstElementChild.src = view.perk(p, true);
+      b.lastElementChild.textContent = p < 0 ? '+ Perk' : PERKS[p].name; b.title = p < 0 ? 'Add a perk' : `${PERKS[p].name}: ${perkText(p, perkLevel(state, p))}`; b.setAttribute('aria-label', p < 0 ? `Add a perk to ${WEAPONS[w].name}` : `Perk: ${b.title}`);
       b.style.setProperty('--r', p < 0 ? 'transparent' : RARITY[PERKS[p].rarity].color); b.onclick = () => open(w);
       places.forEach((tile, n) => {
         const q = perkOn(state, kit[n]); let img = tile.querySelector('.badge'); if (!img) { img = el('img', 'badge', tile); img.alt = ''; }
-        img.hidden = q < 0; if (q >= 0) img.src = view.perk(q);
+        img.hidden = q < 0; if (q >= 0) img.src = view.perk(q, true);
       });
     },
   };

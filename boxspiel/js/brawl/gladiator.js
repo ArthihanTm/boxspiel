@@ -220,6 +220,11 @@ export function gladiator(scene) {
     if (ride > .02) { riding(ride, g.hand, g.dir, 0, 1.12, .43); g.bar = ride > .5; }
     if (id === 'piggy') { fill += (stuffed(f) - fill) * (1 - Math.exp(-9 * dt)); g.scale = 1.1 * fill; }
     if (o.preview) present(g, id, k, act, time);
+    if (o.sway) { // im Menü: neue Waffe in der Hand, ihr Gewicht reißt erst die Pfote, dann den Körper und zuletzt den Kopf mit
+      g.dir.applyAxisAngle(Z, o.sway); g.edge?.applyAxisAngle(Z, o.sway); g.hand.y -= Math.abs(o.sway) * .16; g.hand.x -= o.sway * .1;
+      body.rotation.z += o.sway * .22; pivot.rotation.z -= o.sway * .5;
+    }
+    if (o.pop) g.scale = (g.scale ?? (GUNS.has(id) ? 1 : 1.1)) * o.pop;
     if (g.twist && !teeth) { body.rotation.y += g.twist; pivot.rotation.y -= g.twist * .85; } // der Blick bleibt vorne
     if (teeth) { // ohne Arme im Maul, geschlagen wird mit dem ganzen Körper
       held.scale.setScalar(1); held.position.set(0, 1.52, .42); held.rotation.set(0, 0, Math.PI / 2 * .96);
