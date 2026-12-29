@@ -1,0 +1,13 @@
+# Nur was der Server braucht. Vor allem keine Geheimnisse und keine lokale Datenbank.
+*
+!boxspiel/package.json
+!boxspiel/package-lock.json
+!boxspiel/server.js
+!boxspiel/server
+!boxspiel/js
+!boxspiel/vendor
+!boxspiel/assets
+!boxspiel/index.html
+!boxspiel/style.css
+!boxspiel/arena.css
+!boxspiel/manifest.webmanifest

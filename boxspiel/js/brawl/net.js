@@ -10,25 +10,34 @@ const errors = {
   offline: 'The game server can’t be reached. You can still play against bots.',
 };
 
+// Der Spielserver kann unter einer eigenen Adresse laufen. tools/build.js trägt sie aus GAME_SERVER in die Seite ein.
+const elsewhere = () => document.querySelector('meta[name="game-server"]')?.content;
+
 export function network(on) {
-  let socket = null, token = null, active = false, retries = 0, timer = 0;
+  let socket = null, token = null, active = false, retries = 0, timer = 0, turn = 0;
   const send = msg => { if (socket?.readyState === 1) socket.send(JSON.stringify(msg)); };
   const remember = t => { token = t; storage.set('arena', t, 'sessionStorage'); };
 
   function stop() {
-    clearTimeout(timer);
+    clearTimeout(timer); turn++;
     send({ type: 'leave' });
     const ws = socket; socket = null; active = false; retries = 0;
     remember(null);
     ws?.close();
   }
   function fail(reason) { stop(); on.fail(errors[reason] ?? errors.offline); }
+  // Das Cookie gilt nur für die Seite. Ein Server woanders bekommt eine Eintrittskarte, ohne sie spielt man als Fremder.
   function connect(request) {
-    const url = new URL('/api/arena', location.href);
-    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const mine = ++turn, server = elsewhere();
+    if (!server) return dial(location.href, request);
+    on.ticket().catch(() => null).then(ticket => { if (mine === turn) dial(server, request, ticket); });
+  }
+  function dial(server, request, ticket) {
+    const url = new URL('/api/arena', server);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = socket = new WebSocket(url);
     const limit = setTimeout(() => { if (ws.readyState === 0) ws.close(); }, 5000);
-    ws.onopen = () => { clearTimeout(limit); if (socket === ws) send(request); };
+    ws.onopen = () => { clearTimeout(limit); if (socket !== ws) return; if (ticket) send({ type: 'ticket', ticket }); send(request); };
     ws.onmessage = e => {
       if (socket !== ws) return;
       const msg = JSON.parse(e.data);

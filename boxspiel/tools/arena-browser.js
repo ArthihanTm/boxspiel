@@ -1,6 +1,7 @@
 // Spielt die Arena in echtem Chrome durch: Tastatur, Verletzungen, Ergebnis, Online-Raum, Touch.
 // CHROME_PATH zeigt auf Chrome oder Chromium, SHOTS=Ordner speichert Bilder, GPU=1 nutzt die Grafikkarte.
 import { createHmac } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { chromium } from 'playwright-core';
 import { once } from 'node:events';
@@ -10,7 +11,7 @@ import { WEAPONS, gunList } from '../js/brawl/weapons.js';
 import { PERKS, perkText } from '../js/brawl/perks.js';
 import { dayOf, pickFor } from '../js/brawl/quests.js';
 import { BOXERS } from '../js/roster.js';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findPostgres, startPostgres } from './pg.js';
@@ -461,11 +462,43 @@ async function checkFull(touch) {
   console.log(`Ganze Runde gegen Bots bestanden (${touch ? 'Touch' : 'Maus'}), Ergebnis nach ${Math.round(now)} s Spielzeit: ${await q.locator('#endTitle').textContent()}`); await screen.context().close();
 }
 
-// Mit PART=main|weapons|accounts|pocket|royale läuft nur ein Teil. So lassen sich die Teile gleichzeitig starten.
+// Seite und Spielserver unter zwei Adressen, wie mit GAME_SERVER online: Beitritt, Abbruch, Rückkehr und Lohn, am Rechner und am Handy
+async function checkSplit() {
+  if (!findPostgres()) { console.log('Getrennter Spielserver übersprungen: kein PostgreSQL gefunden'); return; }
+  const folder = await mkdtemp(join(tmpdir(), 'rampaws-')), own = await startPostgres(join(folder, 'pg')), db = openDb(own.url); await migrate(db);
+  const books = [0, 1].map(() => createAccounts({ ...settings({}), url: own.url, mail: async () => {}, log() {} })), site = arenaServer({ accounts: books[0] }); site.listen(0, '127.0.0.1'); await once(site, 'listening');
+  const at = 'http://127.0.0.1:' + site.address().port, game = arenaServer({ accounts: books[1], sites: [at] }); game.listen(0, '127.0.0.1'); await once(game, 'listening');
+  const joined = [[], []]; [site, game].forEach((s, i) => s.on('upgrade', (req, socket) => joined[i].push(socket)));
+  const contexts = [], visit = async (o, wallet) => {
+    const context = await browser.newContext(o), s = await context.newPage(); contexts.push(context); s.on('pageerror', e => errors.push(e.stack));
+    await context.addInitScript(w => { if (!localStorage.getItem('box-arena-wallet')) localStorage.setItem('box-arena-wallet', JSON.stringify(w)); }, wallet);
+    await s.goto(at);
+    const f = o.isMobile ? await (await s.waitForSelector('iframe')).contentFrame() : s; await f.waitForFunction(() => window.arena && document.getElementById('loading').hidden); return { s, f };
+  };
+  try {
+    execFileSync(process.execPath, ['tools/build.js', join(folder, 'dist')], { env: { ...process.env, GAME_SERVER: 'http://127.0.0.1:' + game.address().port } });
+    const built = await readFile(join(folder, 'dist/index.html')), [rest] = site.listeners('request'); site.removeAllListeners('request'); site.on('request', (req, res) => req.url.split('?')[0] === '/' ? res.writeHead(200, { 'Content-Type': 'text/html' }).end(built) : rest(req, res));
+    const a = await visit({ viewport: { width: 1000, height: 640 } }, { money: 0, owned: ['saw'] }), b = await visit({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, { money: 0, owned: [] });
+    await until(a.f, () => document.querySelector('#weapons button[data-name="Chainsaw"]:not(.locked)')); await a.f.locator('#weapons button[data-name="Chainsaw"]').click();
+    await click(a.f, 'multi'); await click(a.f, 'host'); await a.f.waitForSelector('#room:not([hidden]) #roomCode:not(:empty)'); const code = await a.f.locator('#roomCode').textContent();
+    await b.f.locator('#multi').tap(); await b.f.fill('#code', code); await b.f.locator('#join button').tap();
+    await b.f.waitForSelector('#room:not([hidden]) #roomCode:not(:empty)'); await click(a.f, 'beginRoom'); for (const p of [a, b]) await fight(p.f);
+    assert.deepEqual(joined.map(l => l.length), [0, 2], 'beide sind auf dem Spielserver, keiner bei der Seite'); assert.equal(WEAPONS[await me(a.f, 'weapon')].id, 'saw', 'die Waffe aus dem Konto kommt mit');
+    // Leitung weg: das Spiel meldet es, holt sich eine neue Karte und bringt einen auf den eigenen Platz zurück
+    const seat = await a.f.evaluate(() => arena.me); joined[1][0].destroy(); await a.f.waitForSelector('#connection[open]'); await a.f.waitForFunction(() => !document.getElementById('connection').open, null, { timeout: 9000 });
+    assert.equal(await a.f.evaluate(() => arena.me), seat); assert.equal(joined[1].length, 3); await shot(a.s, 'split');
+    await b.f.evaluate(() => document.getElementById('quit').click()); await a.f.evaluate(() => document.getElementById('quit').click());
+    let rows; for (let i = 0; i < 100 && (rows = (await db.query('select match from settled')).rows).length < 2; i++) await a.s.waitForTimeout(50);
+    assert.equal(rows.length, 2, 'der Spielserver rechnet beide Konten ab'); console.log('Getrennter Spielserver bestanden');
+  } finally { for (const c of contexts) await c.close(); for (const s of [site, game]) { s.closeAllConnections(); s.close(); } await db.end(); for (const x of books) await x.stop(); await own.stop(); await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
+
+// Mit PART=main|weapons|accounts|split|pocket|royale läuft nur ein Teil. So lassen sich die Teile gleichzeitig starten.
 const part = process.env.PART, parts = {
   async weapons() { await checkScope(false); await checkScope(true); await checkGadgets(false); await checkGadgets(true); await checkFighters(false); await checkFighters(true); },
   async pocket() { await checkPocket(false); await checkPocket(true); },
   async accounts() { await checkAccounts(); await checkRewards(false); await checkRewards(true); await checkFinals(); },
+  async split() { await checkSplit(); },
   async royale() { await checkRoyale(false); await checkRoyale(true); await checkRoyaleOnline(); await checkIsland(); },
   async full() { await checkFull(false); }, async fulltouch() { await checkFull(true); }, // nur einzeln, weil sie lange dauern
 };
@@ -597,7 +630,7 @@ try {
   await s.keyboard.press('p'); await click(s, 'quit'); await click(s, 'multi'); await click(s, 'host'); await s.waitForSelector('#roomCode:not(:empty)'); await s.locator('#roomOptions fieldset', { has: s.locator('legend', { hasText: 'Perks' }) }).locator('label', { hasText: 'Off' }).click(); await s.waitForTimeout(200);
   await click(s, 'beginRoom'); await fight(s); await s.waitForTimeout(300); assert.equal(await me(s, 'perk'), undefined); await s.context().close();
   console.log('Perks bestanden');
-  if (!part) { await parts.weapons(); await parts.accounts(); }
+  if (!part) { await parts.weapons(); await parts.accounts(); await parts.split(); }
   // Pfeiltasten drehen die Kamera
   const r = await page(); await click(r, 'solo'); await shot(r, 'setup-zeit'); await click(r, 'start'); await fight(r); await calm(r);
   const turn = (await me(r)).yaw; await r.keyboard.down('ArrowRight'); await r.waitForTimeout(500); await r.keyboard.up('ArrowRight'); assert(Math.abs((await me(r)).yaw - turn) > .3, 'Pfeil dreht'); await r.context().close();

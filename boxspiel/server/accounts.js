@@ -1,5 +1,5 @@
 // Konten: verbindet Anmeldung, Spielstand, Käufe und die Adressen unter /api/auth, /api/game und /api/pay.
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import { openDb } from './db.js';
 import { createAuth } from './auth.js';
@@ -15,7 +15,7 @@ export function originalUrl(url) {
   const path = u.searchParams.getAll('path').join('/'); u.searchParams.delete('area'); u.searchParams.delete('path');
   return `/api/${area}/${path}${u.search}`;
 }
-const MAX_BODY = 32 * 1024, MAX_HOOK = 512 * 1024;
+const MAX_BODY = 32 * 1024, MAX_HOOK = 512 * 1024, TICKET = 120000; // so viele Millisekunden gilt eine Eintrittskarte
 const reply = (res, status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(data)); };
 
 async function readBody(req, max) {
@@ -50,6 +50,14 @@ export function createAccounts(options = settings()) {
   const address = req => (trustProxy ? req.headers['x-real-ip'] : req.socket.remoteAddress) || 'unknown';
   const sameSite = req => { const { origin, host } = req.headers; return !origin || origin === 'https://' + host || !live && origin === 'http://' + host; };
   const session = headers => auth.api.getSession({ headers });
+  // Eintrittskarte: liegt der Spielserver unter einer anderen Adresse, kommt das Cookie dort nicht an. Die Seite holt
+  // sich deshalb eine kurz gültige, unterschriebene Karte und zeigt sie beim Verbinden vor.
+  const clock = () => +(rest.now?.() ?? Date.now()), seal = text => createHmac('sha256', secret).update('arena-ticket:' + text).digest();
+  const ticket = user => { const text = `${user}.${clock() + TICKET}`; return `${text}.${seal(text).toString('base64url')}`; };
+  function redeem(card) {
+    const [, text, user, until, sign] = /^(([\w-]+)\.(\d+))\.([\w-]+)$/.exec(card) ?? [], got = Buffer.from(sign ?? '', 'base64url'), want = seal(text ?? '');
+    return got.length === want.length && timingSafeEqual(got, want) && clock() < Number(until) ? user : null;
+  }
   const cookies = (res, from) => { const list = from.getSetCookie(); if (list.length) res.setHeader('Set-Cookie', list); };
 
   const routes = {
@@ -68,6 +76,7 @@ export function createAccounts(options = settings()) {
       const out = await progress.start(user.id, body.old);
       return { ...out, accounts: true, account: user.isAnonymous ? { linked: false } : { linked: true, email: user.email }, offers: { google: !!google, email: !!mail }, pay: payments.mode };
     },
+    ticket: (req, res, body, user) => ({ ticket: ticket(user.id) }),
     spin: (req, res, body, user) => progress.spin(user.id, body.kind, body.id),
     gear: (req, res, body, user) => progress.gear(user.id, body),
     claim: (req, res, body, user) => progress.claim(user.id, body.step),
@@ -124,7 +133,11 @@ export function createAccounts(options = settings()) {
     enabled: true, handle, auth, db, progress, payments,
     // Für den Spielserver: was darf dieser Spieler mitnehmen? null heißt, es wird nichts gespeichert.
     async who(req) {
-      try { const s = await session(fromNodeHeaders({ cookie: req.headers.cookie ?? '' })); return s ? await progress.profile(s.user.id) : null; }
+      try {
+        if (req.ticket) req.user ??= redeem(req.ticket); // danach gilt sie für die ganze Verbindung
+        const user = req.user ?? (await session(fromNodeHeaders({ cookie: req.headers.cookie ?? '' })))?.user.id;
+        return user ? await progress.profile(user) : null;
+      }
       catch (e) { log('Konten:', e.code ?? '', e.message); return null; }
     },
     async settle(id, key, result) {

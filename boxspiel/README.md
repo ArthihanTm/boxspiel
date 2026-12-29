@@ -147,15 +147,28 @@ You need PostgreSQL 14 or newer installed. `npm run dev` creates its own small d
 2. Set the variables from `.env.example` in the Vercel project. `BETTER_AUTH_SECRET` is required, and Google and email are optional. Use a separate database for previews.
 3. Run `npm run migrate` with `DATABASE_URL_UNPOOLED` set to the direct address. Repeat this after every update that adds a file to `migrations`. Never change a migration that is already applied.
 
+### Run the game server on its own
+
+Vercel cuts every connection after 300 seconds (the most the free plan allows), and a new connection can end up on another instance that doesn't know the room. A Battle Royale takes eight to ten minutes, so online matches need one process that keeps running. The page and the accounts stay on Vercel, so the address and everything saved in the browser stay the same. Until `GAME_SERVER` is set, nothing changes.
+
+1. Create a web service from this repository at a host that runs containers all the time, for example Render, Railway or Fly.io. It builds the `Dockerfile` at the top of the repository, so leave the root directory empty. Pick a region close to the players, such as Frankfurt, **exactly one instance** and no sleeping. Health check: `/healthz`. The host sets `PORT`, otherwise it is 8080.
+2. Set `SITE_ORIGINS` there to every address of the page, separated by commas, for example `https://rampaws.vercel.app,https://boxspiel.vercel.app`. Other pages can't connect, and visitors are sent to the first address.
+3. Only with accounts: also set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `SITE_URL` there, with the same values as in Vercel. Without them online matches would not pay anything.
+4. In Vercel, set `GAME_SERVER` to the address of the new service, for example `https://rampaws-game.example.com`, for Production only. Then redeploy, because the address is written into the page during the build.
+
+Keep both on the same commit: page and game server share the rules, so an old server with a new page can show wrong weapons. Updating or restarting the game server ends the matches that are running. One Battle Royale room needs about a tenth of a CPU core, 150 MB of memory and 60 KB per second for each player.
+
+To go back, remove `GAME_SERVER` and redeploy.
+
 ## Running and testing
 
-- `npm test` checks rules, collection and server. The account tests start their own temporary PostgreSQL and are skipped if none is installed. `npm run test:browser` uses Chromium to check the interface and two separate online players. `PART=main`, `weapons`, `accounts`, `pocket` or `royale` runs only that part, so you can run them side by side. `PART=full` and `PART=fulltouch` play one whole Battle Royale against bots in the browser, which takes a few minutes. Set `CHROME_PATH` to your Chrome file if needed.
+- `npm test` checks rules, collection and server. The account tests start their own temporary PostgreSQL and are skipped if none is installed. `npm run test:browser` uses Chromium to check the interface and two separate online players. `PART=main`, `weapons`, `accounts`, `split` (page and game server on two addresses), `pocket` or `royale` runs only that part, so you can run them side by side. `PART=full` and `PART=fulltouch` play one whole Battle Royale against bots in the browser, which takes a few minutes. Set `CHROME_PATH` to your Chrome file if needed.
 - `node tools/royale-shots.js <folder> [low|medium|high]` photographs six fixed spots on the island by day and night, and measures frame time, draw calls and triangles there.
 - `node tools/stress.js` plays full Battle Royale rounds with all 50 weapons, random perks and constant ultimates. It reports crashes, broken numbers, fighters stuck in walls, the largest message and the time per step.
 - `node tools/royale.js` plays full Battle Royale rounds with 25 bots and lists the win rate and average place of every weapon.
-- `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/arena.js` (matches) and `api/web.js` (accounts). Choose the inner `boxspiel` folder as the project root.
+- `npm run build` creates the static files in `dist`. Vercel uses that folder plus `api/web.js` (accounts) and, without `GAME_SERVER`, `api/arena.js` (matches). Choose the inner `boxspiel` folder as the project root.
 - Perks live in `perks.js` (values), `perk-rules.js` (rules), `perk-view.js` (effects), `perk-menu.js` and `perk-icons.js` (menu). `node tools/arena.js --perks` measures their balance in bot fights.
 - The shop and rewards live in `economy.js` (values), `market.js` (rules), `pocket.js` (saving without an account), `goods.js`, `reward-menu.js`, `shop-menu.js`, `skin-menu.js` and `coats.js` (skin patterns), on the server in `progress.js` and `payments.js`.
-- `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service.
+- `server/brawl.js` processes inputs at 60 simulation steps per second. Rooms are kept in memory and are lost when the process changes. Running several server instances needs a shared state service. If the page has another address than the game server, there is no cookie, so the browser first gets a signed ticket from `/api/game/ticket` that is valid for two minutes.
 - The arena lives in `js/brawl`: `weapons.js` and `events.js` hold the values, `sim.js` and `skills.js` the rules shared by browser and server. Later batches of weapons have their own files: `arsenal-*.js`, `larder-*.js` and `circus-*.js`, each with `skills` (rules), `models` and `view` (effects). `grip.js` holds where the paws sit on every weapon and how it swings, thrusts and recoils, for the arena, the first-person view and the menu alike. `stage.js` runs the show on the title screen and `backdrop.js` draws its crowd, confetti and camera flashes in shaders. `node tools/arena.js` simulates bot matches and shows kills per weapon, and `--tune` balances the damage factors.
 - `npm run vendor` copies Three.js and the fonts with their licenses from the installed packages.

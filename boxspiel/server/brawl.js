@@ -251,6 +251,7 @@ export function createArena(wss, { accounts = null, grace = 45000, wait = 12000,
   // Vor dem ersten Platz fragt der Server die Datenbank, wer da kommt
   const ENTRY = new Set(['resume', 'join', 'create', 'search', 'royale']);
   function receive(ws, msg) {
+    if (msg?.type === 'ticket') { if (typeof msg.ticket === 'string') ws.request.ticket ??= msg.ticket; return; } // von einer Seite unter anderer Adresse, statt Cookie
     if (!checked || ws.player || !ENTRY.has(msg?.type)) return onMessage(ws, msg);
     if (ws.asking) return;
     ws.asking = true;
