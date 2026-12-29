@@ -54,10 +54,10 @@ export async function balanced() {
   const { rows } = await accounts.db.query("select p.id from player p left join ledger l on l.player = p.id group by p.id having p.coins <> coalesce(sum(l.amount) filter (where l.currency = 'coins'), 0) or p.gems <> coalesce(sum(l.amount) filter (where l.currency = 'gems'), 0) or p.trophies <> coalesce(sum(l.amount) filter (where l.currency = 'trophies'), 0)");
   assert.deepEqual(rows, []);
 }
-// Ein Platz im Spielserver
-export async function seat(b) {
-  const ws = new WebSocket(base.replace('http', 'ws') + '/api/arena', { headers: { Cookie: b?.cookie ?? '' } }), queue = [];
-  sockets.push(ws); ws.on('message', d => queue.push(JSON.parse(d))); await once(ws, 'open');
+// Ein Platz im Spielserver. Mit card auf einem Spielserver unter anderer Adresse (at), wo es kein Cookie gibt.
+export async function seat(b, { at = base, card } = {}) {
+  const ws = new WebSocket(at.replace('http', 'ws') + '/api/arena', { headers: card === undefined ? { Cookie: b?.cookie ?? '' } : { Origin: base } }), queue = [];
+  sockets.push(ws); ws.on('message', d => queue.push(JSON.parse(d))); await once(ws, 'open'); if (card !== undefined) ws.send(JSON.stringify({ type: 'ticket', ticket: card }));
   return { ws, send: d => ws.send(JSON.stringify(d)), async next(type, ok = () => true) {
     for (const until = Date.now() + 10000; Date.now() < until;) { const i = queue.findIndex(m => m.type === type && ok(m)); if (i >= 0) return queue.splice(0, i + 1).at(-1); await new Promise(r => setTimeout(r, 10)); }
     assert.fail('Keine Meldung ' + type);

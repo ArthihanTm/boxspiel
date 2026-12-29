@@ -464,6 +464,11 @@ const net = network({
     for (const q of r.done) if ((before[q.id] ?? 0) < (quests.list.find(o => o.id === q.id)?.goal ?? Infinity)) hud.quest(q);
     received(r);
   },
+  // Wartet auf das Konto, aber nicht ewig: ohne Karte geht es auch, nur ohne eigenen Spielstand
+  async ticket() {
+    if (!acct.ready) await Promise.race([acct.open(), new Promise(r => setTimeout(r, 4000))]);
+    return acct.saving ? (await acct.call('ticket')).ticket : null;
+  },
   lost() { if (online) { input.release(); showDialog('connection'); } },
   fail(text) { const playing = online; room = null; if (playing) leave(); showLobby(); $('netError').textContent = text; $('netError').hidden = false; showDialog('online'); },
 });

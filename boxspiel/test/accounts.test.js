@@ -161,6 +161,24 @@ test('Der Server zahlt den Sieger eines Online-Kampfs aus, der Verlierer behält
   await new Promise(r => setTimeout(r, 300)); assert.equal((await player(a)).coins, 150 + bonus); sa.send({ type: 'leave' }); await balanced();
 });
 
+test('Spielserver unter anderer Adresse: die Eintrittskarte ersetzt das Cookie, gefälschte und abgelaufene zählen nicht', { skip }, async t => {
+  const far = createAccounts({ ...settings({}), url, now, log() {} }), srv = arenaServer({ accounts: far, sites: [base], wait: 60, after: 400 }); srv.listen(0, '127.0.0.1'); await once(srv, 'listening'); // eigener Prozess, gleiche Datenbank und gleiches Geheimnis
+  const open = []; t.after(async () => { travel(0); for (const s of open) s.ws.terminate(); srv.closeAllConnections(); await new Promise(r => srv.close(r)); await far.stop(); });
+  const at = 'http://127.0.0.1:' + srv.address().port, a = await rich(0, { owned: ['saw'] }), b = await guest(), saw = indexOf('saw');
+  const enter = async card => { const s = await seat(null, { at, card }); open.push(s); return s; };
+  const first = async card => { const s = await enter(card); s.send({ type: 'create', name: 'A', weapon: saw }); const { players } = await s.next('room'); s.send({ type: 'leave' }); return players[0].weapon; };
+  assert.equal((await browser().raw('/api/game/ticket')).status, 401, 'ohne Konto keine Karte');
+  const { ticket } = await a.game('ticket'); assert.equal(await first(ticket), saw, 'die eigene Waffe kommt mit');
+  const [user, until, sign] = ticket.split('.'), other = (await b.game('ticket')).ticket.split('.');
+  for (const bad of ['', 'x', `${user}.${until}`, `${user}.${until}.`, `${user}.${Number(until) + 1}.${sign}`, `${user}.${other[1]}.${other[2]}`, `${user}.${until}.${sign.slice(0, -2)}`, 7, null, { a: 1 }]) assert.notEqual(await first(bad), saw, String(bad));
+  travel(3 * 60000); assert.notEqual(await first(ticket), saw, 'nach zwei Minuten abgelaufen'); travel(0);
+  // Ein ganzer Kampf: der Lohn landet im Konto. Eine Karte gilt für die ganze Verbindung, auch wenn sie unterwegs abläuft.
+  const sa = await enter(ticket), sb = await enter(other.join('.'));
+  sa.send({ type: 'create', name: 'A' }); const { code } = await sa.next('room'); sa.send({ type: 'options', fill: false, end: 'time', time: 180 }); sb.send({ type: 'join', code, name: 'B' }); await sa.next('room', r => r.players.filter(Boolean).length === 2 && r.options.fill === false);
+  sa.send({ type: 'begin' }); await sa.next('start'); await sb.next('state', m => m.state.phase === 'fight'); sb.send({ type: 'leave' });
+  assert.equal((await sa.next('paid')).prize.total, 150); assert.ok((await player(a)).coins >= 150); await balanced();
+});
+
 test('Ohne Datenbank läuft der Spielserver weiter und sagt, dass nichts gespeichert wird', { skip }, async t => {
   const dead = createAccounts({ ...settings({}), url: 'postgres://game@127.0.0.1:1/x', log() {} }), srv = arenaServer({ accounts: dead }); srv.listen(0, '127.0.0.1'); await once(srv, 'listening');
   t.after(async () => { srv.closeAllConnections(); await new Promise(r => srv.close(r)); await dead.stop(); });
