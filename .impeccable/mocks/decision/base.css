@@ -1,0 +1,6 @@
+@font-face { font-family: Fredoka; src: url('/game/vendor/fredoka.woff2') format('woff2'); font-weight: 300 700; }
+@font-face { font-family: Titan; src: url('/game/vendor/titan.woff2') format('woff2'); }
+:root { --ink: #1b1f3b; --paper: #fff6e3; --yellow: #ffd45e; --teal: #35d0c8; --coral: #ff7a59; --red: #ff435e; --purple: #553392; }
+* { box-sizing: border-box; margin: 0; } html, body { width: 100%; height: 100%; overflow: hidden; }
+body { font: 600 16px/1.25 Fredoka, sans-serif; color: var(--ink); } button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; } .i { width: 1em; height: 1em; display: inline-block; vertical-align: -.12em; } .logo { display: block; width: 100%; } .abs { position: absolute; }

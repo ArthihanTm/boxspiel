@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>B – Kampfplakat</title><link rel="stylesheet" href="base.css">
+<script type="importmap">{"imports":{"three":"/game/vendor/three.module.min.js"}}</script>
+<style>
+body { --press: #2a1157; color: var(--press); background: var(--yellow); }
+#sheet, #type { position: fixed; inset: 0; width: 100%; height: 100%; } 
+.logoBox { left: 30px; top: 12px; width: 204px; } .phone .logoBox { left: 12px; top: 3px; width: 88px; }
+.tools { right: 32px; top: 24px; display: flex; gap: 26px; font: 650 16px/1 Fredoka; } .tools b { font: 400 17px/1 Titan; margin-left: 5px; } .tools .i { width: 22px; height: 22px; margin-right: 5px; } .tools button { padding: 10px 0; white-space: nowrap; }
+.phone .tools { right: 14px; top: 3px; gap: 15px; font-size: 12.5px; } .phone .tools b { font-size: 13px; } .phone .tools .i { width: 18px; height: 18px; margin-right: 3px; } .phone .tools button { padding: 9px 0; }
+/* Drei Ansetzungen: gleich breit gesetzt wie Holzlettern, die Höhe macht die Rangfolge */
+.bill { left: 38px; top: 500px; width: 412px; display: grid; gap: 10px; } .bill button { position: relative; display: block; background: var(--press); color: var(--c); height: var(--h); border-radius: 6px; overflow: hidden; } .bill svg.t { position: absolute; inset: 0; width: 100%; height: 100%; } .bill .go { position: absolute; right: 14px; top: 50%; width: 22px; height: 22px; margin-top: -11px; }
+.phone .bill { left: 14px; top: 171px; width: 226px; gap: 5px; } .phone .bill button { border-radius: 4px; }
+.weapon { right: 34px; top: 500px; width: 430px; color: var(--press); text-align: right; } .weapon h2 { height: 96px; } .weapon h2 svg { width: 100%; height: 100%; overflow: visible; } .weapon .joke { font: 600 21px/1.15 Fredoka; margin: 6px 0 14px; } .weapon dl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; text-align: left; font: 550 15.5px/1.24 Fredoka; } .weapon dt { font: 700 17px/1.1 Fredoka; margin-bottom: 4px; } .weapon div { border-top: 3px solid var(--press); padding-top: 9px; }
+.phone .weapon { right: 14px; top: 176px; width: 214px; } .phone .weapon h2 { height: 46px; } .phone .weapon .joke { font-size: 13px; margin: 3px 0 6px; } .phone .weapon dl { gap: 10px; font-size: 12px; } .phone .weapon dt { font-size: 13px; margin: 0; } .phone .weapon dd { display: none; } .phone .weapon div { border-width: 2px; padding-top: 5px; }
+.who { left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: var(--paper); border: 3px solid var(--press); border-radius: 6px; padding: 9px 14px; white-space: nowrap; } .who p { font: 600 15px/1.2 Fredoka; } .who strong { font-weight: 700; }
+/* Abreißzettel am unteren Rand */
+.tabs { left: 0; bottom: 0; width: 100%; height: 126px; display: flex; } .tabs button { position: relative; flex: 1; min-width: 0; background: var(--paper); border-left: 2px dashed #2a115766; border-top: 3px solid var(--press); height: 100%; } .tabs button:first-child { border-left: 0; } .tabs img { position: absolute; left: 50%; top: 8px; width: 80px; height: 80px; margin-left: -40px; } .tabs span { position: absolute; left: 4px; right: 4px; bottom: 9px; text-align: center; font: 650 13px/1.05 Fredoka; }
+.tabs .off { background: #dcc9e8; } .tabs .off img { filter: grayscale(1) contrast(1.1); mix-blend-mode: multiply; opacity: .62; } .tabs .off::after { content: ''; } .tabs .lock { position: absolute; right: 8px; top: 8px; width: 17px; height: 18px; color: var(--press); }
+.tabs .on { z-index: 3; background: var(--yellow); border: 3px solid var(--press); transform: translateY(-20px) rotate(-3.5deg); transform-origin: 20% 100%; box-shadow: 0 0 0 0 transparent; height: 118%; } .tabs .on img { width: 92px; height: 92px; margin-left: -46px; } .tabs .on span { bottom: 27px; }
+.tabs .n { position: absolute; left: 7px; top: 7px; width: 25px; height: 25px; border-radius: 50%; background: var(--press); color: var(--paper); display: grid; place-content: center; font: 400 14px/1 Titan; z-index: 1; }
+.phone .tabs { height: 74px; } .phone .tabs img { width: 48px; height: 48px; margin-left: -24px; top: 5px; } .phone .tabs span { font-size: 0; } .phone .tabs .on img { width: 58px; height: 58px; margin-left: -29px; } .phone .tabs .n { width: 19px; height: 19px; left: 4px; top: 4px; font-size: 11px; } .phone .tabs .on { transform: translateY(-12px) rotate(-3.5deg); } .phone .tabs .lock { width: 13px; height: 14px; right: 5px; top: 5px; } .phone .tabs button { border-top-width: 2px; }
+.filters { left: 38px; bottom: 140px; display: flex; gap: 20px; font: 650 15px/1 Fredoka; }
+.faces { left: 50%; transform: translateX(-50%); display: flex; gap: 7px; } .faces div { position: relative; width: 48px; height: 48px; border: 3px solid var(--press); border-radius: 50%; background: var(--paper); } .faces img { width: 100%; height: 100%; object-fit: contain; display: block; } .faces .on { background: var(--press); transform: scale(1.16); } .faces .off img { filter: grayscale(1); opacity: .5; } .faces .off { background: #dcc9e8; }
+.phone .faces { gap: 5px; } .phone .faces div { width: 40px; height: 40px; border-width: 2px; } .phone .faces .on { transform: none; }
+</style></head><body><canvas id="sheet"></canvas><canvas id="type"></canvas><canvas id="c"></canvas><div id="ui"></div>
+<script type="module">
+import { T, V, state, phone, $, icon, stage, pose, relight, weaponShot, faceShot, LOGO, splat, rng, BOXERS, FIGHTERS, WEAPONS, RARITY, SORTED, GUNS } from './kit.js';
+await document.fonts.load('20px Titan'); await document.fonts.load('600 20px Fredoka');
+const W = innerWidth, H = innerHeight, D = devicePixelRatio, b = BOXERS[state.skin], w = WEAPONS[state.weapon], me = FIGHTERS[state.skin], press = '#2a1157';
+const paint = id => { const c = $(id); c.width = W * D; c.height = H * D; const g = c.getContext('2d'); g.scale(D, D); return g; };
+// Bogen: Verlaufswalze in den Farben der Figur, darüber Raster
+const g = paint('#sheet'), roll = g.createLinearGradient(0, 0, 0, H * .92); [[0, '#ffd84f'], [.26, '#ffc344'], [.6, b.color], [1, '#b76cff']].forEach(s => roll.addColorStop(...s)); g.fillStyle = roll; g.fillRect(0, 0, W, H);
+const cx = W * .5, cy = H * .5, s = phone ? 7 : 13;
+g.fillStyle = '#fff3c4'; for (let y = -s, r = 0; y < H; y += s * .87, r++) for (let x = (r % 2) * s / 2 - s; x < W + s; x += s) { const d = Math.hypot((x - cx) / 1.25, y - cy) / (H * .62), q = (1 - d) * .62 * s; if (q > .4) { g.beginPath(); g.arc(x, y, Math.min(q, s * .72), 0, 7); g.fill(); } }
+g.fillStyle = press; g.globalAlpha = 0; for (let y = H * .62, r = 0; y < H; y += s * .87, r++) for (let x = (r % 2) * s / 2 - s; x < W + s; x += s) { const q = ((y - H * .62) / (H * .38)) ** 1.4 * s * .46 * Math.min(1, Math.abs(x - cx) / (W * .36)); if (q > .4) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); } } g.globalAlpha = 1;
+// Name als Holzlettern über die ganze Breite, Farbe liegt satt auf und ist unruhig ausgedruckt
+const t = paint('#type'), word = (text, x, y, wide, tall, color) => { t.save(); t.font = '400 200px Titan'; const m = t.measureText(text), a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent, l = m.actualBoundingBoxLeft, full = l + m.actualBoundingBoxRight; t.translate(x, y); t.scale(wide / full, tall / (a + d)); t.fillStyle = color; t.fillText(text, l, a); t.restore(); };
+const N = phone ? [14, 46, W - 28, 118] : [34, 124, W - 68, 352], up = b.name.toUpperCase();
+word(up, N[0] + (phone ? 3 : 7), N[1] + (phone ? 3 : 6), N[2], N[3], '#ff5a6e'); word(up, ...N, press);
+t.globalCompositeOperation = 'destination-out'; const rnd = rng(9); for (let i = 0; i < (phone ? 240 : 1100); i++) { t.globalAlpha = .25 + rnd() * .6; t.beginPath(); t.ellipse(N[0] + rnd() * N[2], N[1] + rnd() * N[3], .5 + rnd() * rnd() * (phone ? 2 : 4), .5 + rnd() * 1.4, rnd() * 3, 0, 7); t.fill(); } t.globalAlpha = 1; t.globalCompositeOperation = 'source-over';
+splat(t, W * .865, phone ? 120 : 300, phone ? 24 : 66, 31, '#e5173f', 5, null); splat(t, W * .245, phone ? 74 : 178, phone ? 15 : 36, 12, '#d8133a', 2, null);
+
+// Figur: harte Plakatfarben, Schatten als Raster statt als Verlauf
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .1, 60), renderer = stage($('#c'), cam);
+cam.position.set(0, .5, 5.55); cam.lookAt(0, 1.36, 0); if (phone) cam.setViewOffset(W, H, 0, H * -.05, W, H); else cam.setViewOffset(W, H, 0, H * -.09, W, H);
+const gun = GUNS.has(w.id), hero = pose(scene, { yaw: gun ? .5 : -.42, gaze: new T.Vector2(.1, -.1), time: .9, act: null });
+const dots = (phone ? 3.4 : 5.2) * D;
+relight(scene, { sun: [-.62, .66, .5], patch: f => f.replace('vec3 col = mix(dark, mid, smoothstep(-.39-aa, -.39+aa, light));', `
+  vec2 cell = mat2(.866,.5,-.5,.866) * gl_FragCoord.xy / ${dots.toFixed(1)}; vec2 near = fract(cell) - .5; float want = smoothstep(.12, -.5, light);
+  float dotted = smoothstep(.08, -.08, length(near) - want * .78); vec3 inked = vTint * vec3(.62,.42,.72) + vec3(.03,0.,.1);
+  vec3 col = mix(vTint, inked, dotted * step(light, .12));`).replace('col = mix(col, vTint, smoothstep(.045-aa,.045+aa,light));', '').replace('col = mix(col, glow, .62*edge);', '') });
+renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, cam); window.cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+
+const fit = (text, h, color, wide = 300, right = 0) => `<svg class="t" viewBox="0 0 ${wide} ${h}" preserveAspectRatio="none"><text x="${wide * .045}" y="${h * .815}" font-family="Titan" font-size="${h * .88}" textLength="${wide * (.91 - right)}" lengthAdjust="spacingAndGlyphs" fill="${color}">${text}</text></svg>`;
+const tool = (i, n, l) => `<button>${icon(i)}${l}${n === '' ? '' : `<b>${n}</b>`}</button>`, row = SORTED.slice(0, phone ? 11 : 14), hs = phone ? [46, 40, 40] : [96, 72, 56];
+$('#ui').innerHTML = `
+<div class="abs logoBox">${LOGO}</div>
+<div class="abs tools">${tool('trophy', 0, 'Rewards')}${tool('gem', 0, 'Shop')}${tool('quest', '0/3', 'Quests')}${tool('coin', 0, 'Slots')}${phone ? '' : tool('help', '', 'Controls')}<button aria-label="Sound">${icon('sound')}</button><button aria-label="Settings">${icon('gear')}</button></div>
+<div class="abs bill">${[['VS BOTS', '#ffd84f'], ['ONLINE', '#6ff0e6'], ['BATTLE ROYALE', '#ff9a80']].map(([l, c], i) => `<button style="--h:${hs[i]}px;--c:${c}">${fit(l, 60, c, phone ? 60 * 226 / hs[i] : 60 * 412 / hs[i])}</button>`).join('')}</div>
+<div class="abs weapon"><h2>${`<svg viewBox="0 0 430 96" preserveAspectRatio="none"><text x="430" y="82" text-anchor="end" font-family="Titan" font-size="${w.name.length > 12 ? 60 : 92}" textLength="428" lengthAdjust="spacingAndGlyphs" fill="${press}">${w.name}</text></svg>`}</h2><p class="joke">${w.tag}</p><dl><div><dt>${icon('star')} ${w.abi.name}</dt><dd>${w.abi.text}</dd></div><div><dt>${icon('bolt')} ${w.ult.name}</dt><dd>${w.ult.text}</dd></div></dl></div>
+<div class="abs faces" style="top:${phone ? 264 : 706}px">${BOXERS.map((_, i) => `<div class="${i === state.skin ? 'on' : ''} ${FIGHTERS[i].road ? 'off' : ''}"><img src="${faceShot(i, 160)}"></div>`).slice(0, phone ? 6 : 8).join('')}</div>
+${phone ? '' : `<div class="abs who" style="top:648px"><p><strong>${me.kind}</strong> ${me.trait}</p></div>`}
+<div class="abs tabs">${row.map(i => { const n = state.kit.indexOf(i), own = n >= 0 || i === state.weapon; return `<button class="${i === state.weapon ? 'on' : ''} ${own ? '' : 'off'}">${n >= 0 ? `<b class="n">${n + 1}</b>` : ''}<img src="${weaponShot(i, 256)}">${own ? '' : icon('lock', 'lock')}<span>${WEAPONS[i].name}</span></button>`; }).join('')}</div>`;
+await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); window.ready = true;
+</script></body></html>

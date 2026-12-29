@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>A – Waffenkeller</title><link rel="stylesheet" href="base.css">
+<script type="importmap">{"imports":{"three":"/game/vendor/three.module.min.js"}}</script>
+<style>
+body { background: #2b1a55; }
+.enamel { position: relative; display: inline-flex; align-items: center; gap: .45em; background: var(--paper); border: 3px solid var(--ink); border-radius: 9px; box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px #1b1f3b22, 0 4px 0 #12142c; }
+/* Werkzeugleiste: kleine Blechschilder an der Schiene */
+.tools { right: 32px; top: 20px; display: flex; gap: 9px; } .tools .enamel { height: 42px; padding: 0 12px 1px 10px; font: 650 15px/1 Fredoka; border-width: 2.5px; } .tools b { font: 400 16px/1 Titan; } .tools .i { width: 21px; height: 21px; }
+.logoBox { left: 34px; top: 16px; width: 268px; transform: rotate(-3deg); }
+.filters { display: flex; gap: 8px; font: 650 16px/1 Fredoka; color: var(--paper); } .filters b { font-weight: 650; opacity: .75; margin-left: 3px; } .filters span { padding: 9px 9px 10px; border-radius: 8px; } .filters .on { background: var(--paper); color: var(--ink); }
+/* Der Anhänger an der gewählten Waffe */
+.tag { width: 392px; padding: 20px 24px 18px 26px; background: #e9b872; color: #2a1740; border: 3px solid var(--ink); border-radius: 12px; clip-path: none; transform: rotate(-2deg); box-shadow: inset 0 0 0 5px #e9b872, inset 0 0 0 6.5px #a86b3388, 0 6px 0 #12142c; }
+.tag::before { content: ''; position: absolute; left: 50%; top: -13px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #c93d3d; border: 3px solid var(--ink); box-shadow: inset 0 0 0 4px #ff6a5e; }
+.tag h2 { font: 400 38px/.95 Titan; letter-spacing: -.01em; } .tag .meta { display: flex; gap: 12px; font: 650 14.5px/1 Fredoka; margin-bottom: 9px; } .tag .joke { font: 500 17px/1.2 Fredoka; margin: 5px 0 12px; }
+.tag dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 11px; font: 500 15.5px/1.22 Fredoka; border-top: 2px dashed #7d4c2666; padding-top: 11px; } .tag dt { font-weight: 700; white-space: nowrap; } .tag dt .i { color: #7136b8; } .tag dt.u .i { color: #c1272d; }
+.stamp { position: absolute; right: 16px; top: 15px; padding: 5px 9px; border: 3px solid #b3202c; color: #b3202c; border-radius: 6px; font: 400 15px/1 Titan; transform: rotate(7deg); }
+.price { position: absolute; transform: translateX(-50%); font: 650 13px/1 Fredoka; white-space: nowrap; background: #fff6e3; border: 2px solid var(--ink); border-radius: 5px; padding: 4px 8px 5px; } .price.locked { background: #7d6bb0; color: #f4edff; }
+.price .i { width: 11px; height: 12px; margin-right: 4px; } .phone .locked .i { margin: 0; width: 13px; height: 14px; }
+.pegs { display: flex; gap: 14px; align-items: end; } .pegs div { text-align: center; font: 400 15px/1 Titan; }
+/* Die drei Tafeln über der Bank */
+.play { display: flex; gap: 16px; align-items: stretch; } .play .enamel { height: 112px; padding: 0 26px 4px 24px; border-width: 4px; border-radius: 14px; gap: 15px; font: 400 33px/.95 Titan; box-shadow: inset 0 0 0 4px var(--rim), 0 8px 0 #12142c; background: var(--fill); }
+.play .enamel::before, .play .enamel::after { content: ''; position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); top: 11px; opacity: .8; } .play .enamel::before { left: 11px; } .play .enamel::after { right: 11px; }
+.play .i { width: 42px; height: 42px; flex: none; } .play small { display: block; font: 600 15px/1.15 Fredoka; margin-top: 6px; }
+.play small { white-space: nowrap; } .p1 { --fill: #ffd45e; --rim: #fff0b8; flex: 1.2; } .p2 { --fill: #35d0c8; --rim: #a5f2ea; flex: 1.2; } .p3 { --fill: #ff7a59; --rim: #ffc0ad; flex: 1.1; }
+.who { color: var(--paper); } .who h1 { font: 400 74px/.8 Titan; text-transform: uppercase; color: var(--paper); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; } .who p { margin-top: 13px; display: inline-block; font: 600 16.5px/1.2 Fredoka; color: var(--ink); background: var(--paper); border: 2.5px solid var(--ink); border-radius: 7px; padding: 5px 12px 6px; }
+.faces { display: flex; gap: 8px; } .faces div { width: 50px; height: 50px; border-radius: 9px; border: 2.5px solid var(--ink); background: #6b52ad; position: relative; } .faces img { width: 100%; height: 100%; object-fit: contain; display: block; } .faces .on { background: #ff9a8f; box-shadow: 0 0 0 3px var(--yellow); } .faces .off { background: #3b2c6b; } .faces .off img { opacity: .55; } .faces .i { position: absolute; right: -5px; bottom: -5px; width: 19px; height: 19px; padding: 3px; background: var(--paper); border: 2px solid var(--ink); border-radius: 50%; }
+.kit { display: flex; gap: 12px; } .kit div { position: relative; width: 84px; height: 84px; background: #f7e6c4; border: 3px solid var(--ink); border-radius: 10px; box-shadow: 0 5px 0 #12142c; } .kit img { width: 100%; height: 100%; padding: 4px; display: block; } .kit b { position: absolute; left: -9px; top: -9px; width: 27px; height: 27px; border-radius: 50%; background: var(--paper); border: 2.5px solid var(--ink); display: grid; place-content: center; font: 400 14px/1 Titan; } .kit .next { background: var(--yellow); }
+.phone .tools { top: 9px; right: 14px; gap: 6px; } .phone .tools .enamel { height: 36px; padding: 0 9px; font-size: 12.5px; } .phone .tools b { font-size: 13px; } .phone .tools .i { width: 18px; height: 18px; } .phone .tools span { display: inline; }
+.phone .logoBox { left: 14px; top: 6px; width: 142px; } .phone .filters { gap: 1px; font-size: 12.5px; } .phone .filters span { padding: 8px 6px; } .phone .filters b { display: none; }
+.phone .tag { width: 236px; padding: 11px 14px 10px; border-width: 2.5px; } .phone .tag h2 { font-size: 23px; } .phone .tag .joke { display: none; } .phone .tag .meta { font-size: 12px; margin-bottom: 5px; } .phone .tag dl { font-size: 12.5px; display: flex; gap: 12px; padding-top: 7px; margin-top: 7px; } .phone .tag dd { display: none; } .phone .stamp { font-size: 11px; border-width: 2px; right: 10px; top: 9px; padding: 3px 6px; } .phone .tag::before { width: 17px; height: 17px; margin-left: -8px; top: -10px; border-width: 2.5px; }
+.phone .price { font-size: 12px; padding: 2px 6px 3px; } .phone .play { gap: 9px; } .phone .play .enamel { height: 56px; font-size: 18px; padding: 0 12px 3px; gap: 8px; border-width: 3px; border-radius: 10px; box-shadow: inset 0 0 0 3px var(--rim), 0 5px 0 #12142c; } .phone .play .i { width: 25px; height: 25px; } .phone .play small, .phone .play .enamel::before, .phone .play .enamel::after { display: none; }
+.phone .who h1 { font-size: 36px; -webkit-text-stroke-width: 8px; } .phone .who p { max-width: 238px; font-size: 12px; margin-top: 7px; padding: 3px 8px 4px; border-width: 2px; } .phone .faces { gap: 5px; } .phone .faces div { width: 40px; height: 40px; }
+.phone .kit { gap: 9px; } .phone .kit div { width: 50px; height: 50px; border-width: 2.5px; } .phone .kit b { width: 20px; height: 20px; font-size: 11px; left: -7px; top: -7px; border-width: 2px; }
+</style></head><body><canvas id="c"></canvas><div id="ui"></div>
+<script type="module">
+import { T, V, C, add, group, state, phone, $, icon, stage, pose, relight, weaponShot, faceShot, px, LOGO, splat, rng, BOXERS, FIGHTERS, WEAPONS, RARITY, SORTED, weapon, GUNS } from './kit.js';
+import { band, rbox, tube, line, oval } from '/game/js/art.js';
+await document.fonts.load('20px Titan'); await document.fonts.load('600 20px Fredoka');
+const W = innerWidth, H = innerHeight, scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 60); cam.position.set(0, 1.7, 11); cam.lookAt(0, 1.7, 0);
+const renderer = stage($('#c'), cam), at = (x, y, z) => { const k = 2 * (11 - z) * Math.tan(Math.PI / 12) / H; return V((x - W / 2) * k, 1.7 - (y - H / 2) * k, z); }, unit = z => 2 * (11 - z) * Math.tan(Math.PI / 12) / H;
+// Maße in Bildschirmpunkten, damit Komposition vor Technik steht
+const L = phone ? { rail: 62, step: 84, first: 396, size: 94, big: 1.36, sel: 1, hero: [112, 98, 190] } : { rail: 128, step: 152, first: 640, size: 196, big: 1.42, sel: 1, hero: [276, 262, 440] };
+const around = SORTED.slice(0, 9), order = [around[1], state.weapon, ...around.filter((i, n) => n !== 1 && i !== state.weapon)].slice(0, phone ? 6 : 6), selX = L.first + L.step * L.sel + (phone ? 6 : 14);
+
+// Wand: Kacheln, Fugen, Licht mit harter Kante, Blut
+const wallK = unit(-1), PW = 2 * W, PH = 2 * H, cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; const g = cv.getContext('2d'); g.scale(2, 2);
+const t = phone ? 30 : 58, rnd = rng(5), split = phone ? 262 : 594, x0 = -t * .35;
+g.fillStyle = '#1f6f7d'; g.fillRect(0, 0, W, H);
+for (let r = 0, y = split - Math.ceil(split / t) * t; y < H; y += t, r++) for (let x = x0; x < W; x += t) {
+  const low = y >= split - 1, v = rnd(), c = low ? ['#4d3392', '#553a9d', '#482f8a', '#5a3fa6'][Math.floor(v * 4)] : ['#4fc7bd', '#57cfc4', '#49bfb7', '#62d6cb', '#54cbc1'][Math.floor(v * 5)];
+  const m = phone ? 1.1 : 1.8; g.fillStyle = low ? '#2c1a5c' : '#23808a'; g.fillRect(x, y, t, t); g.fillStyle = c; g.beginPath(); g.roundRect(x + m, y + m, t - 2 * m, t - 2 * m, t * .07); g.fill();
+  g.fillStyle = low ? '#7a5cc655' : '#d6fff655'; g.beginPath(); g.roundRect(x + m + t * .07, y + m + t * .07, t * .5, t * .07, 3); g.fill();
+  if (rnd() < .045) { g.strokeStyle = low ? '#2c1a5c' : '#23808a'; g.lineWidth = phone ? 1 : 1.8; g.beginPath(); const a = x + t * rnd(), b = y + t * .1; g.moveTo(a, b); g.lineTo(a + t * .12, b + t * .32); g.lineTo(a - t * .1, b + t * .55); g.lineTo(a + t * .05, y + t); g.stroke(); }
+}
+// Zierleiste aus gelben Kacheln trennt hell und dunkel
+for (let x = x0; x < W; x += t) { g.fillStyle = '#1b1f3b'; g.fillRect(x, split - t * .28, t, t * .34); g.fillStyle = '#ffb63d'; g.beginPath(); g.roundRect(x + 2, split - t * .24, t - 4, t * .24, 2); g.fill(); }
+// Blut: alter Kampf links, frischer Treffer rechts
+const u = phone ? .46 : 1;
+splat(g, selX + 385 * u, 300 * u, 92 * u, 11, '#c9102f', 5); splat(g, W - 20 * u, 560 * u, 66 * u, 23, '#a50d2c', 3, null); splat(g, 520 * u, 545 * u, 50 * u, 4, '#c9102f', 3); splat(g, 520 * u, 215 * u, 24 * u, 8, '#c9102f', 1);
+// Abwischspuren: hier wurde schon einmal geputzt
+g.save(); g.globalAlpha = .33; g.strokeStyle = '#c01030'; g.lineWidth = 26 * u; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(W - 330 * u, (505 + i * 20) * u); g.quadraticCurveTo(W - 210 * u, (470 + i * 22) * u, W - 80 * u, (512 + i * 17) * u); g.stroke(); } g.restore();
+// Licht: außerhalb des Lampenkegels liegt alles in violettem Schatten, zwei harte Stufen
+const pool = (rx, top) => { const p = new Path2D(); p.rect(0, 0, W, H); p.moveTo(selX - 40 * u, top); p.lineTo(selX - rx, split + 40 * u); p.bezierCurveTo(selX - rx, split + 150 * u, selX + rx, split + 150 * u, selX + rx, split + 40 * u); p.lineTo(selX + 40 * u, top); p.closePath(); return p; };
+g.globalCompositeOperation = 'multiply'; g.fillStyle = '#bdb0ea'; g.fill(pool(500 * u, -20), 'evenodd'); g.fillStyle = '#cdc2f0'; g.fill(pool(340 * u, 0), 'evenodd');
+const v = g.createRadialGradient(selX, H * .42, H * .3, selX, H * .42, W * .85); v.addColorStop(0, '#ffffff'); v.addColorStop(1, '#a592da'); g.fillStyle = v; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+const tex = new T.CanvasTexture(cv); tex.anisotropy = 4; const flat = (o = {}) => new T.MeshBasicMaterial({ toneMapped: false, ...o }); // Farben liegen schon im Ausgaberaum
+const wall = new T.Mesh(new T.PlaneGeometry(W * wallK, H * wallK), new T.ShaderMaterial({ uniforms: { m: { value: tex } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D m; varying vec2 u; void main(){ gl_FragColor=vec4(texture2D(m,u).rgb,1.); }' })); wall.position.set(0, 1.7, -1); scene.add(wall);
+const shade = new T.ShaderMaterial({ vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(.14,.07,.33,.46); }', transparent: true, depthWrite: true, stencilWrite: false });
+
+// Schiene und Haken
+const railY = at(0, L.rail, 0).y, rail = add(scene, tube(.06, 14, .06, 20), 0xaab6dc, [0, railY, 0], undefined, 3); rail.rotation.z = Math.PI / 2;
+for (let x = -4.4; x < 6; x += 2.2) { add(scene, rbox(.16, .34, .9, .05), 0x5d6b9c, [x, railY + .02, -.45], undefined, 2.4); }
+const hung = [];
+order.forEach((id, n) => {
+  const chosen = n === L.sel, x = L.first + L.step * n + (n > L.sel ? (phone ? 28 : 46) : n < L.sel ? (phone ? -14 : -34) : 6), z = chosen ? .75 : 0, p = at(chosen ? selX : x, L.rail, z), k = unit(z), hookLen = .3;
+  const h = group(scene, [p.x, railY, z]); if (chosen) add(h, rbox(.12, .12, .95, .04), 0x5d6b9c, [0, 0, -.38], undefined, 2.2);
+  line(h, [[0, .1, 0], [.09, .02, 0], [.03, -.12, 0], [0, -.24, 0], [0, -.33, 0], [.07, -.41, 0], [.13, -.33, 0]], .024, 0xd9e2fa, 1.8);
+  const w = weapon(new T.Group(), id), holder = new T.Group(), gun = GUNS.has(WEAPONS[id].id), name = WEAPONS[id].id;
+  w.rotation.set(...(gun ? [Math.PI / 2 + .1, 0, 0] : [0, 0, 0])); const spin = new T.Group(); spin.add(w); spin.rotation.set(.06, gun ? 1.35 : name === 'shield' ? -.35 : -.5, (n % 2 ? 1 : -1) * .06); holder.add(spin);
+  const box = new T.Box3().setFromObject(holder, true), s = box.getSize(V()), size = L.size * k * (chosen ? L.big : 1), f = Math.min(size / s.y, size * .82 / s.x); holder.scale.setScalar(f);
+  holder.position.set(-(box.min.x + box.max.x) / 2 * f + .02, -.3 - box.max.y * f, 0); h.add(holder); h.rotation.z = (n - L.sel) * .012;
+  const sh = holder.clone(true); sh.traverse(o => { if (o.material) { if (o.material.userData?.ink) o.visible = false; else o.material = shade; } }); const c2 = group(scene, [p.x + (n - L.sel) * .14 + (chosen ? .2 : 0), railY - .16, -.97]); sh.scale.z = .001; c2.add(sh);
+  hung.push({ id, x: chosen ? selX : x, bottom: L.rail + (.3 / k) * 1 + s.y * f / k, chosen });
+});
+// Figur im Vordergrund, dem Angebot zugewandt
+const zf = 3, [hx, top, scalePx] = L.hero, sf = scalePx * unit(zf), feet = at(hx, top, zf), man = group(scene, [feet.x, feet.y - 2.06 * sf, zf]); man.scale.setScalar(sf);
+const hero = pose(man, { yaw: .42, gaze: new T.Vector2(.75, .15), time: 1.35 });
+// Bank im Vordergrund trägt Ausrüstung und Tafeln
+{ const y = phone ? 366 : 836, z = 2.2, p = at(W * .7, y, z), k = unit(z); add(scene, rbox(W * .72 * k, .24, 1.1, .05), 0xc98a4b, [p.x + .15, p.y, z], undefined, 3); add(scene, rbox(W * .72 * k, .05, 1.12, .02), 0x8a5427, [p.x + .15, p.y - .15, z], undefined, 2); for (const s of [-.31, .33]) add(scene, rbox(.24, 1.2, .3, .04), 0x5d6b9c, [p.x + s * W * k, p.y - .7, z], undefined, 2.4); }
+relight(scene, { sun: [.1, .93, .5] });
+renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, cam); window.cost = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+
+const w = WEAPONS[state.weapon], tier = RARITY[w.rarity], me = FIGHTERS[state.skin], b = BOXERS[state.skin], owned = i => state.kit.includes(i) || i === state.weapon;
+const tool = (i, n, l) => `<button class="enamel">${icon(i)}${n === '' ? '' : `<b>${n}</b>`}<span>${l}</span></button>`;
+const pos = (x, y, extra = '') => `style="left:${x}px;top:${y}px;${extra}"`;
+const P = phone ? { tag: [selX - 116, 206], kit: [642, 206], play: [262, 318, 568], who: [16, 276], faces: [14, 343], filters: [634, 272] } : { tag: [selX - 196, 454], kit: [1076, 512], play: [560, 716, 846], who: [40, 700], faces: [40, 826], filters: [1050, 622] };
+$('#ui').innerHTML = `
+<div class="abs logoBox">${LOGO}</div>
+<div class="abs tools">${tool('trophy', 0, 'Rewards')}${tool('gem', 0, 'Shop')}${tool('quest', '0/3', 'Quests')}${tool('coin', 0, 'Slots')}${phone ? '' : tool('help', '', 'Controls')}<button class="enamel">${icon('sound')}</button><button class="enamel">${icon('gear')}</button></div>
+${hung.filter(h => !h.chosen).map(h => `<div class="price ${owned(h.id) ? '' : 'locked'}" ${pos(h.x, h.bottom + (phone ? 4 : 10))}>${owned(h.id) ? '' : icon('lock')}${phone && !owned(h.id) ? '' : WEAPONS[h.id].name}</div>`).join('')}
+<div class="abs tag" ${pos(...P.tag)}><div class="stamp">${tier.name}</div><div class="meta"><span>${icon('check')} Slot 1</span><span>+ Perk</span></div><h2>${w.name}</h2><p class="joke">${w.tag}</p><dl><dt>${icon('star')} ${w.abi.name}</dt><dd>${w.abi.text}</dd><dt class="u">${icon('bolt')} ${w.ult.name}</dt><dd>${w.ult.text}</dd></dl></div>
+<div class="abs kit" ${pos(...P.kit)}>${state.kit.map((i, n) => `<div class="${n ? '' : 'next'}"><img src="${weaponShot(i, 256)}"><b>${n + 1}</b></div>`).join('')}</div>
+<div class="abs play" ${pos(P.play[0], P.play[1], `width:${P.play[2]}px`)}><button class="enamel p1">${icon('bot')}<span>Vs bots<small>Start right away</small></span></button><button class="enamel p2">${icon('duel')}<span>Online<small>Friends or strangers</small></span></button><button class="enamel p3">${icon('crown')}<span>${phone ? 'Royale' : 'Battle<br>Royale'}</span></button></div>
+<div class="abs who" style="left:${P.who[0]}px;bottom:${phone ? 390 - 336 : 900 - 806}px"><h1>${b.name}</h1><p>${me.kind}: ${me.trait}</p></div>
+<div class="abs faces" ${pos(...P.faces)}>${BOXERS.map((_, i) => `<div class="${i === state.skin ? 'on' : ''} ${FIGHTERS[i].road ? 'off' : ''}"><img src="${faceShot(i, 160)}">${FIGHTERS[i].road ? icon('lock') : ''}</div>`).slice(0, phone ? 5 : 8).join('')}</div>
+<div class="abs filters" ${pos(...P.filters)}><span class="on">All<b>50</b></span><span>Owned<b>3</b></span><span>Melee</span><span>Ranged</span>${phone ? '' : `<span>${icon('search')}</span>`}</div>`;
+await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); window.ready = true;
+</script></body></html>

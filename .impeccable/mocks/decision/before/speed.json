@@ -1,0 +1,50 @@
+{
+  "phoneMenu": {
+    "readyMs": 537,
+    "requests": 215,
+    "kB": 1897,
+    "frames": 43,
+    "drawCalls": 74,
+    "triangles": 113568,
+    "scriptMsPerFrame": 21.3,
+    "styleMsPerFrame": 0.19,
+    "layoutMsPerFrame": 0.1,
+    "layouts": 50,
+    "frameMs": 100,
+    "textures": 2,
+    "geometries": 306,
+    "pixelRatio": 2,
+    "nodes": 2001
+  },
+  "phoneFight": {
+    "frames": 30,
+    "drawCalls": 252,
+    "triangles": 1130368,
+    "scriptMsPerFrame": 8.41,
+    "styleMsPerFrame": 0.65,
+    "layoutMsPerFrame": 0.17,
+    "layouts": 22,
+    "frameMs": 166.6,
+    "textures": 11,
+    "geometries": 487,
+    "pixelRatio": 1.6,
+    "nodes": 2082
+  },
+  "desktopMenu": {
+    "readyMs": 457,
+    "requests": 189,
+    "kB": 1679,
+    "frames": 25,
+    "drawCalls": 75,
+    "triangles": 117106,
+    "scriptMsPerFrame": 42.9,
+    "styleMsPerFrame": 0.22,
+    "layoutMsPerFrame": 0.21,
+    "layouts": 37,
+    "frameMs": 183.4,
+    "textures": 2,
+    "geometries": 279,
+    "pixelRatio": 1.35,
+    "nodes": 2001
+  }
+}
