@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { step } from '../js/brawl/sim.js';
 import { BOXERS } from '../js/roster.js';
 import { MAP, base, blocked, groundAt, inside, coast, solid } from '../js/royale/map.js';
-import { WATER } from '../js/royale/land.js';
+import { WATER } from '../js/royale/map.js';
 import { createRoyaleBot } from '../js/royale/bots.js';
 import { ROYALE, createRoyale } from '../js/royale/rules.js';
 

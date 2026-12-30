@@ -8,7 +8,7 @@ import { RICO } from '../brawl/fighters.js';
 import { weapon } from '../brawl/models.js';
 import { Batch, Pen } from './pen.js';
 import { MAP } from './map.js';
-import { heightAt } from './land.js';
+import { heightAt } from './map.js';
 import { missing, skyOf, SUPPLY } from './rules.js';
 import { buildMap, skyDome, SUN } from './look.js';
 import { meadow } from './meadow.js';

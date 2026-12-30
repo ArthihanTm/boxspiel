@@ -5,7 +5,7 @@ import { here, ARENA } from '../js/brawl/place.js';
 import { createRoyale, ROYALE, STAGES, ITEMS, ARMOR, SUPPLY, choice, lootWeapon, outside, missing, hotspot, chestWeapons } from '../js/royale/rules.js';
 import { ARMS, falloff } from '../js/royale/arms.js';
 import { DRAW } from '../js/royale/things.js';
-import { VIEW } from '../js/royale/map-data.js';
+import { VIEW } from '../js/royale/map.js';
 import { Batch, Pen } from '../js/royale/pen.js';
 import { MAP, groundAt, blocked, pushOut, inside } from '../js/royale/map.js';
 import { forPlayer, spot, unpack, NEAR } from '../js/royale/wire.js';

@@ -121,7 +121,7 @@ test('25 Kämpfer mit zufälligen Perks: keine kaputten Zahlen, keine zu großen
   const rng = makeRng(77), start = WEAPONS.map((_, i) => i).filter(canStart), any = n => Math.floor(rng() * n);
   const players = Array.from({ length: 25 }, (_, i) => { const w = start[any(start.length)]; return { name: 'Kämpfer ' + i, skin: i % 8, bot: true, weapon: w, perks: [[w, i % 26, 3], [any(WEAPONS.length), (i + 13) % 26, 3]], coats: [0, 1, 2, 3, 4, 5, 6, 7] }; });
   const m = createRoyale({ players, seed: 21 }), bots = players.map((_, i) => createRoyaleBot('mittel', 300 + i)); m.log = []; let most = 0;
-  for (let t = 0; t < 150 * 60; t++) {
+  for (let t = 0; t < 240 * 60; t++) {
     for (const e of step(m, bots.map((b, i) => b(m, i, DT)), DT)) if (e.type === 'perk') m.log.push(e);
     if (t % 45 === 0) {
       for (const o of [...m.fighters, ...m.shots, ...m.zones]) for (const k of ['x', 'y', 'z', 'hp', 'ult', 'vx', 'vy', 'vz']) assert(o[k] === undefined || Number.isFinite(o[k]), k);

@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MATERIALS, materialAt, soilAt, wet } from '../js/royale/surface.js';
-import { VIEW, solid } from '../js/royale/map-data.js';
-import { WATER, LAKE, biomes, BIOMES, heightAt, roadGap } from '../js/royale/land.js';
-import { MAP } from '../js/royale/map.js';
+import { MAP, VIEW, solid, WATER, biomes, BIOMES, heightAt, roadGap } from '../js/royale/map.js';
 import { FALL, vn } from '../js/royale/light.js';
 
 const spots = [...MAP.nav.nodes].filter((_, i) => i % 5 === 0);
@@ -16,7 +14,7 @@ test('Wasser, Straße und Gegend bestimmen den Boden', () => {
   const pure = name => spots.find(([x, z]) => biomes(x, z)[BIOMES.indexOf(name)] > .98 && roadGap(x, z) > 1 && !wet(x, z));
   for (const [name, want] of [['snow', 'snow'], ['desert', 'sand'], ['beach', 'sand'], ['meadow', 'grass'], ['city', 'stone']]) { const p = pure(name); assert(p, name); assert.equal(soilAt(p[0], p[1]), want, name); }
   const road = spots.find(([x, z]) => roadGap(x, z) < -.5 && !wet(x, z)); assert.equal(soilAt(road[0], road[1]), 'stone');
-  assert.equal(soilAt(LAKE.x - 9, LAKE.z + 9), 'snow', 'Eis auf dem See');
+  assert.equal(soilAt(...MAP.finals[3]), 'snow', 'Fett auf dem Rücken');
   let sea = 0; for (let a = 0; a < 6.28; a += .4) { const x = Math.sin(a) * 296, z = Math.cos(a) * 296; if (wet(x, z)) { sea++; assert.equal(materialAt(x, WATER, z), 'water'); } } assert(sea > 5);
 });
 

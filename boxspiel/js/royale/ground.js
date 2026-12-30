@@ -1,22 +1,22 @@
 // Boden, Wasser, Himmel und Minimap der Insel
 import { T, mood, AIR, NOISE, SHADE, outdoor, canvasTex } from '../art.js';
 import { FALL } from './light.js';
-import { SIZE, HALF, CELL, N, WATER, BIOMES, LAKE, VOLCANO, RIVER, ROADS, biomes, heights, heightAt, normalAt, bounds } from './land.js';
-import { MAP, VIEW } from './map-data.js';
+import { SIZE, HALF, CELL, N, WATER, BIOMES, LAKE, VOLCANO, RIVER, ROADS, biomes, heights, heightAt, normalAt, bounds, MAP, VIEW } from './map.js';
 
 const TAU = Math.PI * 2, SUN = new T.Vector3(-.5, .74, .46).normalize();
 export { SUN };
+const ring = p => p.round ?? (p.w === p.d && p.kind !== 'crate'); // steht rund da, w ist dann der Radius
 const vec = c => { const k = new T.Color(c).convertLinearToSRGB(); return new T.Vector3(k.r, k.g, k.b); };
 // Je Biom: Grund, dunklere Flecken, helle Sprenkel
 export const SOIL = { meadow: [0x92da58, 0x79c94c, 0xb4ef74], city: [0xcbc3da, 0xa3d26a, 0xded7ea], snow: [0xf3f8ff, 0xdbe7fb, 0xffffff], ash: [0x75606f, 0x5f4c5f, 0x8f7785], desert: [0xf5c97c, 0xe9b566, 0xffdf9f], swamp: [0x5fa593, 0x4a8a86, 0x86d0ac], meat: [0xf28a94, 0xdd6a7c, 0xffc6c2], beach: [0xffe5a8, 0xf8d792, 0xfff3cb] };
 
 // Karte aus drei Farbkanälen: Asphalt (rot), Erde (grün), Schatten (blau)
-function mask(g, size) {
+export function mask(g, size) {
   const k = size / SIZE; g.fillStyle = '#000'; g.fillRect(0, 0, size, size); g.setTransform(k, 0, 0, k, size / 2, size / 2);
   g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
   const path = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); };
   for (const r of ROADS) path(r.pts, r.w, r.dirt ? '#0f0' : '#f00');
-  for (const s of VIEW.streets) { g.save(); g.globalCompositeOperation = s.dust || s.field ? 'source-over' : 'lighter'; g.translate(s.x, s.z); g.rotate(-(s.rot ?? 0)); g.fillStyle = s.dust || s.field ? '#0f0' : '#f00'; g.beginPath(); g.roundRect(-s.w / 2, -s.d / 2, s.w, s.d, s.w > 100 || s.d > 100 ? 0 : 3); g.fill(); g.restore(); }
+  for (const s of VIEW.streets ?? []) { g.save(); g.globalCompositeOperation = s.dust || s.field ? 'source-over' : 'lighter'; g.translate(s.x, s.z); g.rotate(-(s.rot ?? 0)); g.fillStyle = s.dust || s.field ? '#0f0' : '#f00'; g.beginPath(); g.roundRect(-s.w / 2, -s.d / 2, s.w, s.d, s.w > 100 || s.d > 100 ? 0 : 3); g.fill(); g.restore(); }
   // Schatten fallen immer in dieselbe Richtung, kürzer als in echt, damit es hell bleibt
   g.fillStyle = '#00f'; const [sx, sz] = FALL;
   const cast = (x, z, w, d, rot, h) => {
@@ -25,21 +25,21 @@ function mask(g, size) {
     g.fill();
   };
   for (const b of VIEW.buildings) cast(b.x, b.z, b.w, b.d, b.rot, Math.min(24, b.top || b.floors * b.stock + (b.roof === 'gable' ? b.pitch * .5 : .8)));
-  for (const p of VIEW.props) if (p.y < heightAt(p.x, p.z) + .3 && !['mast', 'lamp', 'pole', 'watch', 'umbrella', 'coaster', 'wheel', 'rib', 'tent'].includes(p.kind)) { const round = p.w === p.d && p.kind !== 'crate'; cast(p.x, p.z, p.w * (round ? 1.7 : 1), p.d * (round ? 1.7 : 1), p.rot, Math.min(12, p.h)); }
+  for (const p of VIEW.props) if (p.y < heightAt(p.x, p.z) + .3 && !['mast', 'lamp', 'pole', 'watch', 'umbrella', 'coaster', 'wheel', 'rib', 'tent'].includes(p.kind)) { const round = ring(p); cast(p.x, p.z, p.w * (round ? 1.7 : 1), p.d * (round ? 1.7 : 1), p.rot, Math.min(12, p.h)); }
   for (const p of VIEW.plants) if (p.kind !== 'tuft') { const r = { rock: p.size * .95, cactus: .5, dead: .5, palm: 1.7, pine: 1.7 }[p.kind] ?? 2.2 * p.size, h = p.kind === 'rock' ? p.h * .4 : 2.6; g.beginPath(); g.ellipse(p.x + sx * h, p.z + sz * h, r * 1.25, r, -.75, 0, TAU); g.fill(); }
 }
 
 // Zweite Karte: weicher Schatten am Fuß der Dinge (rot), Lichtinseln in der Nacht (grün), Stellen ohne Gras (blau)
-function footing(g, size) {
+export function footing(g, size) {
   const k = size / SIZE; g.fillStyle = '#000'; g.fillRect(0, 0, size, size); g.setTransform(k, 0, 0, k, size / 2, size / 2); g.globalCompositeOperation = 'lighter';
   const rect = (o, e, c) => { g.save(); g.translate(o.x, o.z); g.rotate(-(o.rot ?? 0)); g.fillStyle = c; g.beginPath(); g.roundRect(-o.w / 2 - e, -o.d / 2 - e, o.w + 2 * e, o.d + 2 * e, Math.max(0, e)); g.fill(); g.restore(); };
   const disc = (x, z, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, z, r, 0, TAU); g.fill(); };
   const low = o => o.y < heightAt(o.x, o.z) + .3, soft = (n, wide, use) => { for (let i = 0; i < n; i++) use(wide * (1 - i / n), `rgb(${Math.ceil(255 / n)},0,0)`); };
   for (const b of VIEW.buildings) { soft(6, 1.5, (e, c) => rect(b, e, c)); rect(b, .5, '#00f'); }
-  for (const p of VIEW.props) if (low(p) && !['rib', 'coaster', 'wheel', 'tent'].includes(p.kind)) { const round = p.w === p.d && p.kind !== 'crate'; if (round) { soft(4, .8, (e, c) => disc(p.x, p.z, p.w + e, c)); disc(p.x, p.z, p.w + .2, '#00f'); } else { soft(4, .7, (e, c) => rect(p, e, c)); rect(p, .15, '#00f'); } }
+  for (const p of VIEW.props) if (low(p) && !['rib', 'coaster', 'wheel', 'tent'].includes(p.kind)) { const round = ring(p); if (round) { soft(4, .8, (e, c) => disc(p.x, p.z, p.w + e, c)); disc(p.x, p.z, p.w + .2, '#00f'); } else { soft(4, .7, (e, c) => rect(p, e, c)); rect(p, .15, '#00f'); } }
   for (const p of VIEW.plants) if (p.kind !== 'tuft') { const r = p.kind === 'rock' ? p.size : .4 * (p.size ?? 1); soft(4, .7, (e, c) => disc(p.x, p.z, r + e, c)); disc(p.x, p.z, r, '#00f'); }
   for (const c of MAP.chests) if (c.y < heightAt(c.x, c.z) + .3) disc(c.x, c.z, .8, '#00f');
-  disc(LAKE.x, LAKE.z, LAKE.r, '#00f'); // auf dem Eis wächst nichts
+  if (LAKE) disc(LAKE.x, LAKE.z, LAKE.r, '#00f'); // auf dem Eis wächst nichts
   const pool = (x, z, r, a) => { const l = g.createRadialGradient(x, z, 0, x, z, r); l.addColorStop(0, `rgb(0,${a},0)`); l.addColorStop(.6, `rgb(0,${a * .5},0)`); l.addColorStop(1, '#000'); g.fillStyle = l; g.fillRect(x - r, z - r, r * 2, r * 2); };
   for (const p of VIEW.props) if (p.kind === 'lamp') pool(p.x + Math.sin(p.rot) * 1.4, p.z + Math.cos(p.rot) * 1.4, 6.5, 235); else if (p.kind === 'fire') pool(p.x, p.z, 7, 235);
   for (const b of VIEW.buildings) for (const w of b.walls) if (!w.k) for (const o of w.opens) { // Licht aus Fenstern und Türen
@@ -47,7 +47,7 @@ function footing(g, size) {
 }
 // Wo wächst etwas? 0 bis 1 aus den beiden Karten: nicht auf Wegen, nicht unter Häusern
 let free = null;
-export const growth = (x, z) => { const k = free.size / SIZE, i = Math.floor((x + HALF) * k), j = Math.floor((z + HALF) * k); return i < 0 || j < 0 || i >= free.size || j >= free.size ? 0 : free.data[j * free.size + i] / 255; };
+export const growth = (x, z) => { if (!free) return 0; const k = free.size / SIZE, i = Math.floor((x + HALF) * k), j = Math.floor((z + HALF) * k); return i < 0 || j < 0 || i >= free.size || j >= free.size ? 0 : free.data[j * free.size + i] / 255; };
 function plots(way, foot) {
   const n = 1200, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), out = new Uint8Array(n * n); c.width = c.height = n;
   const read = t => { g.drawImage(t.image, 0, 0, n, n); return g.getImageData(0, 0, n, n).data; }, a = read(way), b = read(foot);

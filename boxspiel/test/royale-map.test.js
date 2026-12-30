@@ -1,9 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-import { MAP, inside, blocked, solid, pushOut, groundAt, base, ceiling, coast } from '../js/royale/map.js';
-import { VIEW } from '../js/royale/map-data.js';
-import { BIOMES, biomeAt, SIZE } from '../js/royale/land.js';
+import { MAP, VIEW, inside, blocked, solid, pushOut, groundAt, base, ceiling, coast, BIOMES, biomeAt, SIZE } from '../js/royale/map.js';
 import { route } from '../js/royale/bots.js';
 import { createRoyale } from '../js/royale/rules.js';
 import { step, put } from '../js/brawl/sim.js';
@@ -21,7 +19,7 @@ function free(x, z, y, name, radius = R) {
 }
 
 test('Die Insel ist groß, hat alle Biome, Berge und Wasser', () => {
-  assert.equal(MAP.id, 'rampage-island');
+  assert.equal(MAP.id, 'prime-cut');
   assert.equal(MAP.size, SIZE); assert.ok(SIZE >= 600);
   assert.deepEqual(JSON.parse(JSON.stringify(MAP)), MAP);
   const found = {}; let high = 0, wet = 0, n = 0;
@@ -129,7 +127,7 @@ test('Auf Hügeln und in Stockwerken: Flächen am Boden, Schüsse und Decken geh
   // Kopf an der Decke
   Object.assign(f, { x: b.x, z: b.z, y: b.base, vy: 9, air: true }); let top = 0; for (let i = 0; i < 40; i++) { step(m, idle(), DT); top = Math.max(top, f.y); } assert.ok(top < b.base + b.stock - 1.9 + .05, 'sprang durch die Decke: ' + (top - b.base));
   // Bergab bleibt man am Boden
-  let flying = 0; Object.assign(f, { x: 110, z: -190, vy: 0, air: false }); f.y = base(f.x, f.z); for (let i = 0; i < 120; i++) { step(m, [{ move: [0, 1], yaw: -Math.PI / 2, sprint: true }, { move: [0, 0] }], DT); if (f.air) flying++; } assert.ok(flying < 12, 'in der Luft: ' + flying);
+  let flying = 0; Object.assign(f, { x: 120, z: -36, vy: 0, air: false }); f.y = base(f.x, f.z); for (let i = 0; i < 120; i++) { step(m, [{ move: [0, 1], yaw: -Math.PI / 2, sprint: true }, { move: [0, 0] }], DT); if (f.air) flying++; } assert.ok(flying < 12, 'in der Luft: ' + flying);
   assert.ok(WEAPONS.length > 0);
 });
 

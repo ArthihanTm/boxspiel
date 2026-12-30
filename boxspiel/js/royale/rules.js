@@ -66,7 +66,7 @@ export const skyOf = roll => ['day', 'sunset', 'day', 'toxic', 'night', 'candy']
 export function createRoyale({ players, seed = 1 }) {
   players = players.map(p => ({ ...p, weapon: canStart(p.weapon) ? p.weapon : ROYALE.start })); // damit fängt jedes Leben an
   const m = createBrawl({ players, mode: 'ffa', end: 'goal', goal: 100, seed, events: true, respawn: ROYALE.back, seats: ROYALE.seats, place: ROYALE_PLACE });
-  const rng = m.rng, line = rng() * TAU, side = (rng() - .5) * 160;
+  const rng = m.rng, way = MAP.drop ?? { turn: 0, swing: TAU, long: 400, side: 160, x: 0, z: 0 }, line = way.turn + (rng() - .5) * way.swing, side = (rng() - .5) * way.side; // Fluglinie: jede Insel kennt ihre lange Seite
   m.phase = 'fight'; m.royale = true; m.rules = RULES; m.wait = 50 + rng() * 20;
   m.loot = []; m.roll = 1 + Math.floor(rng() * 1e6); m.opened = [...missing(m.roll)]; m.lootId = 1; m.drops = []; m.supply = SUPPLY.first + rng() * 15;
   const goal = MAP.finals[Math.floor(rng() * MAP.finals.length)];
@@ -75,7 +75,7 @@ export function createRoyale({ players, seed = 1 }) {
   // Alle starten aus einer Linie über der Map
   const n = m.fighters.length;
   m.fighters.forEach((f, i) => {
-    const k = (i / Math.max(1, n - 1) - .5) * 400, cx = Math.cos(line) * side, cz = -Math.sin(line) * side;
+    const k = (i / Math.max(1, n - 1) - .5) * way.long, cx = way.x + Math.cos(line) * side, cz = way.z - Math.sin(line) * side;
     Object.assign(f, { x: cx + Math.sin(line) * k, z: cz + Math.cos(line) * k, y: ROYALE.height + (i % 3) * 1.5, vx: 0, vy: 0, vz: 0, air: true, yaw: 0 });
     f.yaw = Math.atan2(-f.x, -f.z); // Blick zur Mitte der Insel
     f.start = f.weapon; arm(f); f.chute = true; f.safe = 0;
@@ -89,7 +89,7 @@ const arm = f => { f.bag = [f.start, -1, -1]; f.own = f.slot = 0; f.weapon = f.s
 
 // Nächstes Ziel der Zone: kleiner Kreis ganz im aktuellen, auf dem Weg zum letzten Kreis
 function aim(m, stage) {
-  const s = m.storm, next = STAGES[stage], r0 = MAP.size * .55, k = 1 - next.r / r0;
+  const s = m.storm, next = STAGES[stage], r0 = MAP.size * .55, k = Math.min(1, (1 - next.r / r0) * (MAP.drop?.pull ?? 1));
   s.from = { x: s.x, z: s.z, r: s.r }; s.to = { x: s.goal[0] * k, z: s.goal[1] * k, r: next.r };
   const gx = s.goal[0] - s.x, gz = s.goal[1] - s.z, room = s.r - next.r;
   if (Math.hypot(s.to.x - s.x, s.to.z - s.z) > room) { const t = Math.min(1, room / (Math.hypot(gx, gz) || 1)); s.to.x = s.x + gx * t; s.to.z = s.z + gz * t; }

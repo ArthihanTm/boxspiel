@@ -10,7 +10,7 @@ import { here, use } from '../js/brawl/place.js';
 import { createBot } from '../js/brawl/bots.js';
 import { createRoyale } from '../js/royale/rules.js';
 import { ROYALE_PLACE } from '../js/royale/place.js';
-import { inside } from '../js/royale/land.js';
+import { inside } from '../js/royale/map.js';
 import { inChests } from '../js/royale/arms.js';
 import { forPlayer, unpack } from '../js/royale/wire.js';
 

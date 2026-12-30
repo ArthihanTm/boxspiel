@@ -4,7 +4,7 @@ import { T, V } from '../art.js';
 import { FIRE } from '../brawl/gore.js';
 import { GUNS } from '../brawl/grip.js';
 import { WEAPONS } from '../brawl/weapons.js';
-import { WATER, heightAt } from './land.js';
+import { WATER, heightAt } from './map.js';
 import { materialAt, soilAt, wet } from './surface.js';
 
 const DROPS = [0xffffff, 0xdcfaff, 0x8fe3ff], SOFT = new Set(['blowgun', 'snow']), COLD = { laser: 0x35f0e4, tesla: 0x9fd0ff };

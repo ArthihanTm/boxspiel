@@ -1,7 +1,7 @@
 // Gras, Blumen und Kleinkram am Boden rund um die Kamera. Reiner Schmuck: niemand bleibt daran hängen, nichts versteckt sich darin.
 // Alles steht fest in Kacheln, die beim Näherkommen entstehen. Wind, Biegen und Ausblenden macht die Grafikkarte.
 import { T, C, mood, AIR, SHADE, outdoor } from '../art.js';
-import { BIOMES, WATER, biomes, heightAt, roadGap } from './land.js';
+import { BIOMES, WATER, biomes, heightAt, roadGap } from './map.js';
 import { growth, SOIL } from './ground.js';
 import { vn } from './light.js';
 

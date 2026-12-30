@@ -10,7 +10,7 @@ import { WEAPONS, RARITY } from '../brawl/weapons.js';
 import { MAP, base } from './map.js';
 import { ROYALE_PLACE } from './place.js';
 import { ARMS } from './arms.js';
-import { ITEMS, ARMOR, ROYALE, choice, outside } from './rules.js';
+import { ITEMS, ARMOR, ROYALE, choice, outside, hotspot } from './rules.js';
 
 // Wie weit ein Bot sich auf einen Kampf einlässt, hängt an seiner Waffe
 // Geübte Schützen nutzen die Reichweite des Giraffengewehrs, andere warten, bis der Gegner nah ist.
@@ -108,7 +108,7 @@ export function createRoyaleBot(level, seed) {
     if (f.chute) {
       if (!drop) { // eine Truhe, wo möglichst wenig andere hinfliegen
         const others = m.fighters.filter(o => o !== f && o.alive), list = MAP.chests.filter(c => Math.hypot(c.x - f.x, c.z - f.z) < 210 && Math.hypot(c.x - m.storm.x, c.z - m.storm.z) < m.storm.r - 10);
-        const score = c => Math.min(45, ...others.map(o => Math.hypot(o.x + o.vx * 3 - c.x, o.z + o.vz * 3 - c.z))) + rng() * 30 - Math.hypot(c.x - f.x, c.z - f.z) * .12;
+        const hot = hotspot(m.roll), score = c => (Math.hypot(c.x - hot.x, c.z - hot.z) < hot.r ? MAP.drop?.hot ?? 0 : 0) + Math.min(MAP.drop?.gap ?? 45, ...others.map(o => Math.hypot(o.x + o.vx * 3 - c.x, o.z + o.vz * 3 - c.z))) + rng() * 30 - Math.hypot(c.x - f.x, c.z - f.z) * .12;
         drop = list.map(c => [score(c), c]).sort((a, b) => b[0] - a[0])[0]?.[1] ?? { x: m.storm.x, z: m.storm.z };
         const n = NODES[nearest(drop.x, drop.z, 0, true)]; if (n) drop = { x: n[0], z: n[1] }; // vor dem Haus landen, nicht auf dem Dach
       }
